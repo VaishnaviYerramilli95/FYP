@@ -1,7 +1,13 @@
 
+
 from fastapi import APIRouter, Depends, HTTPException
 from datetime import datetime, timezone
+from decimal import Decimal
+
+from bson import ObjectId
+from bson.errors import InvalidId
 from bson.decimal128 import Decimal128
+
 from pymongo.errors import PyMongoError, DuplicateKeyError
 
 from backend.app.database import (
@@ -9,6 +15,7 @@ from backend.app.database import (
     transactions_collection,
     client
 )
+
 from backend.app.auth import get_current_user
 from backend.app.schemas.transaction import TransactionCreate
 
@@ -19,7 +26,14 @@ router = APIRouter(
 )
 
 
-def transaction_response(record, message="Money transferred successfully"):
+# --------------------------------------------------
+# Helper: Format transaction response
+# --------------------------------------------------
+
+def transaction_response(
+    record,
+    message="Money transferred successfully"
+):
     return {
         "message": message,
         "transaction_id": str(record["_id"]),
@@ -29,7 +43,15 @@ def transaction_response(record, message="Money transferred successfully"):
     }
 
 
-def check_existing_transaction(existing, transaction, receiver_email):
+# --------------------------------------------------
+# Helper: Check duplicate transaction request
+# --------------------------------------------------
+
+def check_existing_transaction(
+    existing,
+    transaction,
+    receiver_email
+):
     same_request = (
         existing["receiver_email"] == receiver_email
         and existing["amount"].to_decimal() == transaction.amount
@@ -48,20 +70,26 @@ def check_existing_transaction(existing, transaction, receiver_email):
     )
 
 
+# --------------------------------------------------
+# 1. Send Money API
+# --------------------------------------------------
+
 @router.post("/send")
 def send_money(
     transaction: TransactionCreate,
     current_user: dict = Depends(get_current_user)
 ):
+
     sender_id = current_user["_id"]
     sender_email = current_user["email"]
 
     receiver_email = str(transaction.receiver_email).lower()
     idempotency_key = str(transaction.idempotency_key)
+
     amount_decimal = transaction.amount
     amount = Decimal128(str(amount_decimal))
 
-    # Check whether this request was already processed.
+    # Check whether request was already processed
     existing = transactions_collection.find_one({
         "sender_id": sender_id,
         "idempotency_key": idempotency_key
@@ -69,10 +97,12 @@ def send_money(
 
     if existing:
         return check_existing_transaction(
-            existing, transaction, receiver_email
+            existing,
+            transaction,
+            receiver_email
         )
 
-    # Find receiver.
+    # Find receiver
     receiver = users_collection.find_one({
         "email": receiver_email
     })
@@ -83,6 +113,7 @@ def send_money(
             detail="Receiver not found"
         )
 
+    # Prevent self-transfer
     if sender_id == receiver["_id"]:
         raise HTTPException(
             status_code=400,
@@ -106,7 +137,7 @@ def send_money(
         with client.start_session() as session:
             with session.start_transaction():
 
-                # Deduct only if the sender has sufficient balance.
+                # Deduct money from sender
                 sender_update = users_collection.update_one(
                     {
                         "_id": sender_id,
@@ -114,7 +145,9 @@ def send_money(
                     },
                     {
                         "$inc": {
-                            "balance": Decimal128(str(-amount_decimal))
+                            "balance": Decimal128(
+                                str(-amount_decimal)
+                            )
                         }
                     },
                     session=session
@@ -126,10 +159,14 @@ def send_money(
                         detail="Insufficient balance"
                     )
 
-                # Credit receiver.
+                # Add money to receiver
                 receiver_update = users_collection.update_one(
                     {"_id": receiver["_id"]},
-                    {"$inc": {"balance": amount}},
+                    {
+                        "$inc": {
+                            "balance": amount
+                        }
+                    },
                     session=session
                 )
 
@@ -139,7 +176,7 @@ def send_money(
                         detail="Receiver balance update failed"
                     )
 
-                # Save transaction in the same database transaction.
+                # Save transaction
                 result = transactions_collection.insert_one(
                     transaction_document,
                     session=session
@@ -151,7 +188,6 @@ def send_money(
         raise
 
     except DuplicateKeyError:
-        # Another identical request may have completed concurrently.
         existing = transactions_collection.find_one({
             "sender_id": sender_id,
             "idempotency_key": idempotency_key
@@ -159,7 +195,9 @@ def send_money(
 
         if existing:
             return check_existing_transaction(
-                existing, transaction, receiver_email
+                existing,
+                transaction,
+                receiver_email
             )
 
         raise HTTPException(
@@ -175,8 +213,10 @@ def send_money(
 
     return transaction_response(transaction_document)
 
-from bson import ObjectId
 
+# --------------------------------------------------
+# 2. Transaction History API
+# --------------------------------------------------
 
 @router.get("/history")
 def transaction_history(
@@ -184,6 +224,7 @@ def transaction_history(
     limit: int = 20,
     current_user: dict = Depends(get_current_user)
 ):
+
     if skip < 0:
         raise HTTPException(
             status_code=400,
@@ -198,12 +239,19 @@ def transaction_history(
 
     user_id = current_user["_id"]
 
-    transactions = transactions_collection.find({
+    query = {
         "$or": [
             {"sender_id": user_id},
             {"receiver_id": user_id}
         ]
-    }).sort("created_at", -1).skip(skip).limit(limit)
+    }
+
+    transactions = (
+        transactions_collection.find(query)
+        .sort("created_at", -1)
+        .skip(skip)
+        .limit(limit)
+    )
 
     history = []
 
@@ -220,13 +268,116 @@ def transaction_history(
         })
 
     return {
-        "total": transactions_collection.count_documents({
-            "$or": [
-                {"sender_id": user_id},
-                {"receiver_id": user_id}
-            ]
-        }),
+        "total": transactions_collection.count_documents(query),
         "skip": skip,
         "limit": limit,
         "transactions": history
+    }
+
+
+# --------------------------------------------------
+# 3. Business Income and Expense Summary API
+# IMPORTANT: Keep this route above /{transaction_id}
+# --------------------------------------------------
+
+@router.get("/business/summary")
+def get_business_summary(
+    current_user: dict = Depends(get_current_user)
+):
+
+    # Allow only business accounts
+    if current_user.get("account_type") != "business":
+        raise HTTPException(
+            status_code=403,
+            detail="Only business accounts can access this summary"
+        )
+
+    user_id = current_user["_id"]
+
+    # Find completed incoming transactions
+    incoming = transactions_collection.find({
+        "receiver_id": user_id,
+        "status": "completed"
+    })
+
+    # Find completed outgoing transactions
+    outgoing = transactions_collection.find({
+        "sender_id": user_id,
+        "status": "completed"
+    })
+
+    total_income = Decimal("0.00")
+    total_expenses = Decimal("0.00")
+
+    income_count = 0
+    expense_count = 0
+
+    # Calculate total income
+    for transaction in incoming:
+        total_income += transaction["amount"].to_decimal()
+        income_count += 1
+
+    # Calculate total expenses
+    for transaction in outgoing:
+        total_expenses += transaction["amount"].to_decimal()
+        expense_count += 1
+
+    return {
+        "business_name": current_user["full_name"],
+        "total_income": str(total_income),
+        "total_expenses": str(total_expenses),
+        "income_transactions": income_count,
+        "expense_transactions": expense_count,
+        "current_balance": str(
+            current_user["balance"].to_decimal()
+        )
+    }
+
+
+# --------------------------------------------------
+# 4. Transaction Details API
+# --------------------------------------------------
+
+@router.get("/{transaction_id}")
+def get_transaction_details(
+    transaction_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+
+    user_id = current_user["_id"]
+
+    # Validate MongoDB transaction ID
+    try:
+        object_id = ObjectId(transaction_id)
+
+    except InvalidId:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid transaction ID"
+        )
+
+    # Allow access only to transaction participants
+    transaction = transactions_collection.find_one({
+        "_id": object_id,
+        "$or": [
+            {"sender_id": user_id},
+            {"receiver_id": user_id}
+        ]
+    })
+
+    if not transaction:
+        raise HTTPException(
+            status_code=404,
+            detail="Transaction not found"
+        )
+
+    return {
+        "transaction_id": str(transaction["_id"]),
+        "transaction_type": transaction["transaction_type"],
+        "amount": str(transaction["amount"].to_decimal()),
+        "sender_email": transaction["sender_email"],
+        "receiver_email": transaction["receiver_email"],
+        "description": transaction.get("description"),
+        "status": transaction["status"],
+        "created_at": transaction["created_at"].isoformat()
     }
