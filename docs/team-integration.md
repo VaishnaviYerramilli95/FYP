@@ -36,7 +36,7 @@ Implement your modules inside:
 - `frontend/src/features/voice/`
 
 ### Existing Integration Files
-- `frontend/src/features/voice/types.ts` — defines `VoiceCommandIntent`, `VoiceCommandMatch`, `VoiceAssistantCallbacks`, and `VoiceButtonProps`.
+- `frontend/src/features/voice/types.ts` — defines `VoiceCommandIntent`, `VoiceCommandMatch`, `VoiceNavigationCallbacks`, `VoiceAssistantCallbacks`, and `VoiceButtonProps`.
 - `frontend/src/features/voice/VoiceButton.tsx` — microphone button rendered on `HomeScreen`.
 - `frontend/src/features/voice/VoiceAssistantScreen.tsx` — registered in `AppNavigator` as route `VoiceAssistant`.
 
@@ -64,15 +64,15 @@ Implement your modules inside:
 - `frontend/src/features/business/`
 
 ### Existing Integration Files
-- `frontend/src/features/qr/types.ts` — `ParsedQrRecipient` interface (`upiId`, `phone`, `email`, `merchantName`, `presetAmount`, `note`).
+- `frontend/src/features/qr/types.ts` — defines `QrPermissionStatus`, `ParsedQrRecipient` (`upiId`, `phone`, `email`, `merchantName`, `presetAmount`, `note`), `QrParseResult` (for safely rejecting unsupported QR formats), and `QrScannerCallbacks`.
 - `frontend/src/features/qr/ScanQrScreen.tsx` — registered in `AppNavigator` as route `ScanQR`.
 - `frontend/src/features/business/types.ts` — `DailyBusinessSummary` extending `BusinessSummaryResponse`.
 - `frontend/src/features/business/BusinessSummaryScreen.tsx` — registered in `AppNavigator` as route `BusinessSummary` and already wired to `transactionService.getBusinessSummary()`.
 
 ### How to Integrate Without Breaking Common Code
 1. **QR Scanning Flow (`src/features/qr/`):**
-   - Implement camera permissions and QR payload parsing inside `src/features/qr/`.
-   - Extract `ParsedQrRecipient` and either show an inline confirmation step in `ScanQrScreen` or navigate to `SendMoney` with route params (`navigation.navigate('SendMoney', { ... })`).
+   - Implement camera permission handling (`QrPermissionStatus`), QR payload parsing, and format validation (`QrParseResult`) inside `src/features/qr/`, safely rejecting non-payment or unsupported QR formats.
+   - Extract `ParsedQrRecipient`, present an explicit recipient confirmation step, and hand off to `SendMoney` (`navigation.navigate('SendMoney', { ... })`).
    - Do not duplicate `POST /transactions/send`; call `transactionService.sendMoney(...)` from `src/services/api.ts`.
    - Coordinate with Member 2 so `POST /transactions/send` and a recipient lookup endpoint accept `upi_id` / `phone` / `merchant_id` instead of `receiver_email` only.
 2. **Business Module (`src/features/business/`):**

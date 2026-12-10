@@ -58,3 +58,17 @@ export function formatCurrencyINR(amount: string | number): string {
   }
   return `₹${numeric.toFixed(2)}`;
 }
+
+export function formatDateTime(isoString: string): string {
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) {
+    return isoString;
+  }
+  return parsed.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

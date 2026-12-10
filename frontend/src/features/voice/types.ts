@@ -21,7 +21,21 @@ export interface VoiceCommandMatch {
   extractedRecipient?: string;
 }
 
-export interface VoiceAssistantCallbacks {
+/**
+ * Explicit navigation callbacks connecting Member 3's voice engine
+ * to the single shared React Navigation stack.
+ */
+export interface VoiceNavigationCallbacks {
+  onOpenBalance: () => void;
+  onOpenSendMoney: (params?: AppStackParamList['SendMoney']) => void;
+  onOpenTransactionHistory: () => void;
+  onOpenProfile: () => void;
+  onOpenScanQR: () => void;
+  onOpenBusinessSummary: () => void;
+  onShowHelp: () => void;
+}
+
+export interface VoiceAssistantCallbacks extends VoiceNavigationCallbacks {
   onNavigate: (
     route: keyof AppStackParamList,
     params?: AppStackParamList[keyof AppStackParamList]

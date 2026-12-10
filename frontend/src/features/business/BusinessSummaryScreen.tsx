@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -26,7 +26,7 @@ export const BusinessSummaryScreen: React.FC<
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadSummary = async () => {
+  const loadSummary = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -38,13 +38,13 @@ export const BusinessSummaryScreen: React.FC<
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated && !isDemoPreview && session?.accountType === 'business') {
       void loadSummary();
     }
-  }, [isAuthenticated, isDemoPreview, session?.accountType]);
+  }, [isAuthenticated, isDemoPreview, session?.accountType, loadSummary]);
 
   return (
     <ScreenContainer>
@@ -75,14 +75,19 @@ export const BusinessSummaryScreen: React.FC<
       {summary ? (
         <View style={styles.metricsCard}>
           <Text style={styles.businessName}>{summary.business_name}</Text>
+          <View style={styles.scopeBadge}>
+            <Text style={styles.scopeBadgeText}>
+              Scope: All-Time Totals (Daily filter Pending – Member 2)
+            </Text>
+          </View>
           <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Total Income</Text>
+            <Text style={styles.metricLabel}>All-Time Income</Text>
             <Text style={[styles.metricValue, styles.incomeText]}>
               {formatCurrencyINR(summary.total_income)} ({summary.income_transactions} txns)
             </Text>
           </View>
           <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Total Expenses</Text>
+            <Text style={styles.metricLabel}>All-Time Expenses</Text>
             <Text style={[styles.metricValue, styles.expenseText]}>
               {formatCurrencyINR(summary.total_expenses)} ({summary.expense_transactions} txns)
             </Text>
@@ -94,17 +99,17 @@ export const BusinessSummaryScreen: React.FC<
             </Text>
           </View>
           <Text style={styles.noteText}>
-            Note: Backend currently calculates all-time totals; daily today-only
-            filtering is Pending – Member 2.
+            Note: These totals are all-time backend figures, not today-only
+            daily totals. Daily summary filtering is Pending – Member 2.
           </Text>
         </View>
       ) : null}
 
       {isAuthenticated && session?.accountType === 'business' && !loading ? (
         <PrimaryButton
-          title="Refresh Summary"
+          title={error ? 'Retry' : 'Refresh Summary'}
           iconName="refresh-outline"
-          onPress={loadSummary}
+          onPress={() => void loadSummary()}
           variant="secondary"
           style={styles.buttonGap}
         />
@@ -150,7 +155,19 @@ const styles = StyleSheet.create({
   businessName: {
     ...TYPOGRAPHY.subheading,
     color: COLORS.primary,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.xs,
+  },
+  scopeBadge: {
+    backgroundColor: COLORS.warningLight,
+    borderRadius: RADII.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    marginBottom: SPACING.sm,
+  },
+  scopeBadgeText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.warning,
+    fontWeight: '700',
   },
   metricRow: {
     flexDirection: 'row',

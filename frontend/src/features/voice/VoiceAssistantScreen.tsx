@@ -1,50 +1,86 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PrimaryButton, ScreenContainer } from '../../components';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
-import { VoiceCommandIntent } from './types';
+import { VoiceCommandIntent, VoiceNavigationCallbacks } from './types';
 
-const PLANNED_COMMANDS: Array<{
+interface PlannedVoiceAction {
   intent: VoiceCommandIntent;
-  route: 'Balance' | 'SendMoney' | 'TransactionHistory' | 'Profile';
   label: string;
   teluguExample: string;
-}> = [
-  {
-    intent: 'CHECK_BALANCE',
-    route: 'Balance',
-    label: 'Check Balance',
-    teluguExample: 'నా బ్యాలెన్స్ ఎంత?',
-  },
-  {
-    intent: 'SEND_MONEY',
-    route: 'SendMoney',
-    label: 'Send Money',
-    teluguExample: 'డబ్బులు పంపాలి',
-  },
-  {
-    intent: 'TRANSACTION_HISTORY',
-    route: 'TransactionHistory',
-    label: 'Transaction History',
-    teluguExample: 'లావాదేవీల చరిత్ర చూపించు',
-  },
-  {
-    intent: 'OPEN_PROFILE',
-    route: 'Profile',
-    label: 'Open Profile',
-    teluguExample: 'నా ప్రొఫైల్ చూపించు',
-  },
-];
+  onPress: () => void;
+}
 
 /**
  * Placeholder screen for Member 3 (Telugu Voice Assistant).
- * Member 3 will integrate BHASHINI STT, Telugu TTS, and rule-based command matching here.
+ * Member 3 will integrate BHASHINI STT, Telugu TTS, and rule-based command matching here
+ * using the shared VoiceNavigationCallbacks mapped directly to AppNavigator routes.
  */
 export const VoiceAssistantScreen: React.FC<
   AppScreenProps<'VoiceAssistant'>
 > = ({ navigation }) => {
+  const [showHelp, setShowHelp] = useState(false);
+
+  const callbacks: VoiceNavigationCallbacks = useMemo(
+    () => ({
+      onOpenBalance: () => navigation.navigate('Balance'),
+      onOpenSendMoney: (params) => navigation.navigate('SendMoney', params),
+      onOpenTransactionHistory: () => navigation.navigate('TransactionHistory'),
+      onOpenProfile: () => navigation.navigate('Profile'),
+      onOpenScanQR: () => navigation.navigate('ScanQR'),
+      onOpenBusinessSummary: () => navigation.navigate('BusinessSummary'),
+      onShowHelp: () => setShowHelp((prev) => !prev),
+    }),
+    [navigation]
+  );
+
+  const plannedCommands: PlannedVoiceAction[] = [
+    {
+      intent: 'CHECK_BALANCE',
+      label: 'Check Balance',
+      teluguExample: 'నా బ్యాలెన్స్ ఎంత?',
+      onPress: callbacks.onOpenBalance,
+    },
+    {
+      intent: 'SEND_MONEY',
+      label: 'Send Money',
+      teluguExample: 'డబ్బులు పంపాలి',
+      onPress: () => callbacks.onOpenSendMoney(),
+    },
+    {
+      intent: 'TRANSACTION_HISTORY',
+      label: 'Transaction History',
+      teluguExample: 'లావాదేవీల చరిత్ర చూపించు',
+      onPress: callbacks.onOpenTransactionHistory,
+    },
+    {
+      intent: 'OPEN_PROFILE',
+      label: 'Open Profile',
+      teluguExample: 'నా ప్రొఫైల్ చూపించు',
+      onPress: callbacks.onOpenProfile,
+    },
+    {
+      intent: 'SCAN_QR',
+      label: 'Scan QR',
+      teluguExample: 'క్యూఆర్ స్కాన్ చేయి',
+      onPress: callbacks.onOpenScanQR,
+    },
+    {
+      intent: 'BUSINESS_SUMMARY',
+      label: 'Business Summary',
+      teluguExample: 'వ్యాపార వివరాలు చూపించు',
+      onPress: callbacks.onOpenBusinessSummary,
+    },
+    {
+      intent: 'HELP',
+      label: showHelp ? 'Hide Help' : 'Help',
+      teluguExample: 'సహాయం కావాలి',
+      onPress: callbacks.onShowHelp,
+    },
+  ];
+
   return (
     <ScreenContainer>
       <View style={styles.heroCard}>
@@ -58,14 +94,25 @@ export const VoiceAssistantScreen: React.FC<
         </Text>
       </View>
 
+      {showHelp ? (
+        <View style={styles.helpCard}>
+          <Text style={styles.helpTitle}>Voice Help (సహాయం)</Text>
+          <Text style={styles.helpBody}>
+            Tap any Telugu voice command target below to verify shared
+            navigation. Member 3 will connect live microphone input and Telugu
+            speech output to these callbacks.
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.sectionCard}>
         <Text style={styles.sectionTitle}>Supported Voice Navigation Targets</Text>
         <Text style={styles.sectionHint}>
-          Voice intents will route directly to the shared screens below without
-          duplicating navigation or API services:
+          Voice intents route directly through VoiceNavigationCallbacks without
+          duplicating screens or navigation:
         </Text>
 
-        {PLANNED_COMMANDS.map((cmd) => (
+        {plannedCommands.map((cmd) => (
           <View key={cmd.intent} style={styles.commandRow}>
             <View style={styles.commandText}>
               <Text style={styles.commandIntent}>{cmd.intent}</Text>
@@ -73,9 +120,9 @@ export const VoiceAssistantScreen: React.FC<
             </View>
             <PrimaryButton
               title={cmd.label}
-              onPress={() => navigation.navigate(cmd.route)}
+              onPress={cmd.onPress}
               variant="outline"
-              style={styles.smallBtn}
+              style={styles.targetBtn}
             />
           </View>
         ))}
@@ -121,6 +168,23 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: SPACING.xs,
   },
+  helpCard: {
+    backgroundColor: COLORS.secondaryLight,
+    borderRadius: RADII.md,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.secondary,
+    marginBottom: SPACING.md,
+  },
+  helpTitle: {
+    ...TYPOGRAPHY.subheading,
+    color: COLORS.secondaryDark,
+    marginBottom: SPACING.xs,
+  },
+  helpBody: {
+    ...TYPOGRAPHY.body,
+    color: COLORS.secondaryDark,
+  },
   sectionCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADII.lg,
@@ -154,8 +218,8 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.body,
     color: COLORS.textPrimary,
   },
-  smallBtn: {
-    minHeight: 48,
+  targetBtn: {
+    minHeight: 52,
     paddingVertical: SPACING.xs,
   },
 });

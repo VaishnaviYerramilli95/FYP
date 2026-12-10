@@ -7,9 +7,8 @@ import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
 /**
  * Placeholder screen for Member 4 (QR Scanning & Simulated QR Payment).
- * Member 4 will implement camera QR scanning, merchant/recipient extraction,
- * confirmation UI, and connect to shared transactionService once Member 2 supports
- * phone/UPI recipient identifiers.
+ * Member 4 will implement camera permission handling, QR scanning,
+ * unsupported-QR validation, recipient confirmation, and handoff to SendMoney.
  */
 export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
   navigation,
@@ -22,22 +21,27 @@ export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
         </View>
         <Text style={styles.title}>Scan QR to Pay</Text>
         <Text style={styles.description}>
-          Module Ready for Member 4: Camera QR scanning, merchant/recipient
-          detail extraction, recipient confirmation, and simulated UPI payment.
+          Module Ready for Member 4: Camera permission handling, QR scanning,
+          format validation, recipient confirmation, and handoff to Send Money.
         </Text>
 
         <View style={styles.contractBox}>
-          <Text style={styles.contractTitle}>Integration Notes</Text>
+          <Text style={styles.contractTitle}>Member 4 Integration Contract</Text>
           <Text style={styles.contractItem}>
-            • Location: src/features/qr/ScanQrScreen.tsx
+            1. Camera Permission: Request permission safely via{' '}
+            QrPermissionStatus
           </Text>
           <Text style={styles.contractItem}>
-            • Backend dependency: Recipient lookup & phone/UPI transfer support
-            in POST /transactions/send (Pending – Member 2)
+            2. Format Validation: Return QrParseResult (reject non-payment /
+            unsupported QR formats safely)
           </Text>
           <Text style={styles.contractItem}>
-            • Shared route: Can navigate to SendMoney with pre-filled recipient
-            params
+            3. Confirmation & Handoff: Navigate to SendMoney with{' '}
+            ParsedQrRecipient params
+          </Text>
+          <Text style={styles.contractItem}>
+            4. Backend Dependency: Recipient lookup & phone/UPI transfer in
+            POST /transactions/send (Pending – Member 2)
           </Text>
         </View>
 
@@ -102,7 +106,7 @@ const styles = StyleSheet.create({
   },
   contractItem: {
     ...TYPOGRAPHY.caption,
-    marginBottom: 4,
+    marginBottom: 6,
   },
   buttonGap: {
     marginBottom: SPACING.sm,
