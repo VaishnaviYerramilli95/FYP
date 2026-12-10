@@ -22,9 +22,9 @@ export type AppStackParamList = {
     | undefined;
   TransactionHistory: undefined;
   ScanQR: undefined;
-  BusinessSummary: undefined;
+  BusinessSummary: { autoSpeak?: boolean; period?: 'today' | 'all_time' } | undefined;
   ManageAccounts: undefined;
-  Help: undefined;
+  Help: { initialQuestion?: string } | undefined;
   Profile: undefined;
   Settings: undefined;
   VoiceAssistant: undefined;

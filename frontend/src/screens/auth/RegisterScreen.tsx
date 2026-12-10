@@ -15,6 +15,11 @@ import {
   useBankAccounts,
 } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
+import {
+  parseSpokenMobileNumber,
+  parseSpokenNameOrText,
+  parseSpokenUpiId,
+} from '../../features/voice/fieldParsers';
 import { AccountType, AuthScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
@@ -172,7 +177,18 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
           error={nameError}
           editable={!submitting}
           speakOnBlur
-          onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+          enableVoiceInput
+          voiceParser={(transcript) => {
+            const parsed = parseSpokenNameOrText(transcript);
+            return parsed
+              ? { value: parsed }
+              : { error: t.validation.fullNameRequired };
+          }}
+          onVoiceValue={(val) => {
+            setFullName(val);
+            if (nameError) setNameError(null);
+            if (formError) setFormError(null);
+          }}
         />
 
         <InputField
@@ -190,8 +206,23 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
           error={mobileError}
           editable={!submitting}
           speakOnBlur
+          enableVoiceInput
+          voiceParser={(transcript) => {
+            const parsed = parseSpokenMobileNumber(transcript);
+            if (!parsed) {
+              return { error: t.validation.mobileInvalidIndian };
+            }
+            return {
+              value: parsed,
+              readback: `${t.auth.mobileLabel}: ${parsed.split('').join(' ')}`,
+            };
+          }}
+          onVoiceValue={(val) => {
+            setMobile(val);
+            if (mobileError) setMobileError(null);
+            if (formError) setFormError(null);
+          }}
           formatReadback={(val) => `${t.auth.mobileLabel}: ${val.split('').join(' ')}`}
-          onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
         />
 
         <InputField
@@ -248,6 +279,17 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
             error={accountNameError}
             editable={!submitting}
             speakOnBlur
+            enableVoiceInput
+            voiceParser={(transcript) => {
+              const parsed = parseSpokenNameOrText(transcript);
+              return parsed
+                ? { value: parsed }
+                : { error: t.validation.accountNameRequired };
+            }}
+            onVoiceValue={(val) => {
+              setAccountName(val);
+              if (accountNameError) setAccountNameError(null);
+            }}
           />
 
           <Text style={styles.typeLabel}>{t.auth.accountTypeLabel}</Text>
@@ -344,6 +386,12 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
             leftIcon="at-outline"
             editable={!submitting}
             speakOnBlur
+            enableVoiceInput
+            voiceParser={(transcript) => {
+              const parsed = parseSpokenUpiId(transcript);
+              return parsed ? { value: parsed } : { error: t.validation.invalidUpi };
+            }}
+            onVoiceValue={setMockUpiId}
           />
         </View>
 

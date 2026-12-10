@@ -21,6 +21,12 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
+import {
+  parseSpokenAmount,
+  parseSpokenMobileNumber,
+  parseSpokenNameOrText,
+  parseSpokenUpiId,
+} from '../../features/voice/fieldParsers';
 import { authService, transactionService } from '../../services/api';
 import { formatAmountForSpeech } from '../../services/speech';
 import { ApiError, AppScreenProps, SendMoneyRequest } from '../../types';
@@ -408,10 +414,26 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                   maxLength={10}
                   leftIcon="call-outline"
                   speakOnBlur
+                  enableVoiceInput
+                  voiceParser={(transcript) => {
+                    const parsed = parseSpokenMobileNumber(transcript);
+                    if (!parsed) {
+                      return { error: t.validation.mobileInvalidIndian };
+                    }
+                    return {
+                      value: parsed,
+                      readback: `${t.sendMoney.recipientSummaryLabel}: ${parsed.split('').join(' ')}`,
+                    };
+                  }}
+                  onVoiceValue={(val) => {
+                    setRecipientMobile(val);
+                    setSelectedContactName('');
+                    setVerifiedRecipientName(null);
+                    resetIdempotencyKey();
+                  }}
                   formatReadback={(val) =>
                     `${t.sendMoney.recipientSummaryLabel}: ${val.split('').join(' ')}`
                   }
-                  onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
                 />
               </View>
             ) : null}
@@ -430,10 +452,25 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 maxLength={10}
                 leftIcon="call-outline"
                 speakOnBlur
+                enableVoiceInput
+                voiceParser={(transcript) => {
+                  const parsed = parseSpokenMobileNumber(transcript);
+                  if (!parsed) {
+                    return { error: t.validation.mobileInvalidIndian };
+                  }
+                  return {
+                    value: parsed,
+                    readback: `${t.sendMoney.recipientSummaryLabel}: ${parsed.split('').join(' ')}`,
+                  };
+                }}
+                onVoiceValue={(val) => {
+                  setRecipientMobile(val);
+                  setVerifiedRecipientName(null);
+                  resetIdempotencyKey();
+                }}
                 formatReadback={(val) =>
                   `${t.sendMoney.recipientSummaryLabel}: ${val.split('').join(' ')}`
                 }
-                onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
               />
             ) : null}
 
@@ -450,7 +487,18 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 autoCapitalize="none"
                 leftIcon="at-outline"
                 speakOnBlur
-                onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+                enableVoiceInput
+                voiceParser={(transcript) => {
+                  const parsed = parseSpokenUpiId(transcript);
+                  return parsed
+                    ? { value: parsed }
+                    : { error: t.validation.invalidUpi };
+                }}
+                onVoiceValue={(val) => {
+                  setRecipientUpi(val);
+                  setVerifiedRecipientName(null);
+                  resetIdempotencyKey();
+                }}
               />
             ) : null}
 
@@ -468,7 +516,12 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 autoCapitalize="none"
                 leftIcon="mail-outline"
                 speakOnBlur
-                onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+                enableVoiceInput
+                onVoiceValue={(val) => {
+                  setRecipientEmail(val.replace(/\s+/g, '').toLowerCase());
+                  setVerifiedRecipientName(null);
+                  resetIdempotencyKey();
+                }}
               />
             ) : null}
 
@@ -484,13 +537,31 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
               leftIcon="cash-outline"
               editable={!submitting}
               speakOnBlur
+              enableVoiceInput
+              confirmVoiceInput
+              voiceParser={(transcript) => {
+                const parsed = parseSpokenAmount(transcript);
+                if (!parsed) {
+                  return { error: t.validation.invalidAmount };
+                }
+                return {
+                  value: parsed,
+                  readback: `${t.sendMoney.amountSummaryLabel}: ${formatAmountForSpeech(
+                    parsed,
+                    language
+                  )}`,
+                };
+              }}
+              onVoiceValue={(val) => {
+                setAmount(val);
+                resetIdempotencyKey();
+              }}
               formatReadback={(val) =>
                 `${t.sendMoney.amountSummaryLabel}: ${formatAmountForSpeech(
                   val,
                   language
                 )}`
               }
-              onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
             />
 
             <InputField
@@ -504,7 +575,14 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
               leftIcon="chatbubble-ellipses-outline"
               editable={!submitting}
               speakOnBlur
-              onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+              enableVoiceInput
+              voiceParser={(transcript) => ({
+                value: parseSpokenNameOrText(transcript),
+              })}
+              onVoiceValue={(val) => {
+                setDescription(val);
+                resetIdempotencyKey();
+              }}
             />
 
             <PrimaryButton

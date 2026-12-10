@@ -13,6 +13,10 @@ import {
   useBankAccounts,
 } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
+import {
+  parseSpokenNameOrText,
+  parseSpokenUpiId,
+} from '../../features/voice/fieldParsers';
 import { AccountType, ApiError, AppScreenProps, BankAccount } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { normalizeDigits } from '../../utils/validation';
@@ -230,7 +234,14 @@ export const ManageAccountsScreen: React.FC<
           leftIcon="business-outline"
           editable={!submitting}
           speakOnBlur
-          onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+          enableVoiceInput
+          voiceParser={(transcript) => {
+            const parsed = parseSpokenNameOrText(transcript);
+            return parsed
+              ? { value: parsed }
+              : { error: t.validation.accountNameRequired };
+          }}
+          onVoiceValue={setDisplayName}
         />
 
         <Text style={styles.typeLabel}>{t.auth.accountTypeLabel}</Text>
@@ -301,6 +312,12 @@ export const ManageAccountsScreen: React.FC<
           autoCapitalize="none"
           leftIcon="at-outline"
           editable={!submitting}
+          enableVoiceInput
+          voiceParser={(transcript) => {
+            const parsed = parseSpokenUpiId(transcript);
+            return parsed ? { value: parsed } : { error: t.validation.invalidUpi };
+          }}
+          onVoiceValue={setUpiId}
         />
 
         <PrimaryButton

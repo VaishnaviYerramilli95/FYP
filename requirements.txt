@@ -8,6 +8,7 @@ dnspython==2.9.2
 email-validator==2.4.0
 fastapi==0.115.0
 h11==0.16.0
+httpx==0.28.1
 idna==3.21
 pwdlib==0.4.2
 pycparser==3.12

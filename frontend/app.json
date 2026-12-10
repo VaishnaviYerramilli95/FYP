@@ -10,12 +10,19 @@
       "resizeMode": "contain"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "SwarPay uses the microphone for Telugu and English voice commands and voice form input."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0B5ED7"
-      }
+      },
+      "permissions": [
+        "RECORD_AUDIO",
+        "READ_CONTACTS"
+      ]
     },
     "web": {
       "bundler": "metro"

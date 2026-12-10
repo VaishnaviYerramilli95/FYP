@@ -19,13 +19,14 @@ import { formatCurrencyINR } from '../../utils/validation';
 
 export const BusinessSummaryScreen: React.FC<
   AppScreenProps<'BusinessSummary'>
-> = ({ navigation }) => {
+> = ({ navigation, route }) => {
   const { isAuthenticated, isDemoPreview } = useAuth();
   const { activeAccount } = useBankAccounts();
-  const { language, t } = useLanguage();
+  const { language, t, speak } = useLanguage();
   const [summary, setSummary] = useState<BusinessSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [autoSpoken, setAutoSpoken] = useState(false);
 
   const isBusinessActive = activeAccount?.accountType === 'business';
 
@@ -89,6 +90,13 @@ export const BusinessSummaryScreen: React.FC<
         t.business.transactionCount
       }: ${totalTxCount}.`
     : `${t.business.screenTitle}. ${t.business.subtitle}`;
+
+  useEffect(() => {
+    if (route.params?.autoSpeak && summary && isBusinessActive && !autoSpoken) {
+      setAutoSpoken(true);
+      void speak(speechText);
+    }
+  }, [route.params?.autoSpeak, summary, isBusinessActive, autoSpoken, speak, speechText]);
 
   return (
     <ScreenContainer>

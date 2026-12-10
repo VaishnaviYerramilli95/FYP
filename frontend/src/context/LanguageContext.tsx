@@ -7,7 +7,7 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TRANSLATIONS, TranslationDictionary } from '../i18n/translations';
-import { speakText, stopSpeech } from '../services/speech';
+import { checkTtsAvailability, speakText, stopSpeech } from '../services/speech';
 import { AppLanguage } from '../types';
 
 const LANGUAGE_STORAGE_KEY = 'swarpay_selected_language';
@@ -15,6 +15,7 @@ const LANGUAGE_STORAGE_KEY = 'swarpay_selected_language';
 interface LanguageContextValue {
   language: AppLanguage;
   isLanguageLoaded: boolean;
+  ttsVoiceAvailable: boolean;
   t: TranslationDictionary;
   setLanguage: (lang: AppLanguage) => Promise<void>;
   toggleLanguage: () => Promise<void>;
@@ -31,6 +32,19 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [language, setLanguageState] = useState<AppLanguage>('en');
   const [isLanguageLoaded, setIsLanguageLoaded] = useState(false);
+  const [ttsVoiceAvailable, setTtsVoiceAvailable] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void checkTtsAvailability(language).then((availability) => {
+      if (active) {
+        setTtsVoiceAvailable(availability.available && availability.hasMatchingVoice);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [language]);
 
   useEffect(() => {
     let mounted = true;
@@ -71,7 +85,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const speak = useCallback(
     async (text: string, onDone?: () => void) => {
-      await speakText(text, language, { onDone });
+      const availability = await speakText(text, language, { onDone });
+      setTtsVoiceAvailable(availability.available && availability.hasMatchingVoice);
     },
     [language]
   );
@@ -85,6 +100,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
       value={{
         language,
         isLanguageLoaded,
+        ttsVoiceAvailable,
         t: TRANSLATIONS[language],
         setLanguage,
         toggleLanguage,

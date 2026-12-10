@@ -1,4 +1,4 @@
-import { AppStackParamList } from '../../types';
+import { AccountType, AppLanguage, AppStackParamList } from '../../types';
 
 /**
  * Rule-based command intents implemented by Member 3 (Telugu Voice Assistant).
@@ -10,8 +10,18 @@ export type VoiceCommandIntent =
   | 'OPEN_PROFILE'
   | 'SCAN_QR'
   | 'BUSINESS_SUMMARY'
+  | 'MANAGE_ACCOUNTS'
   | 'HELP'
+  | 'OPEN_TUTORIAL'
+  | 'CHANGE_LANGUAGE'
+  | 'SELECT_ACCOUNT'
   | 'UNKNOWN';
+
+export type VoiceRecognitionPhase =
+  | 'idle'
+  | 'listening'
+  | 'processing'
+  | 'error';
 
 export interface VoiceCommandMatch {
   intent: VoiceCommandIntent;
@@ -19,6 +29,13 @@ export interface VoiceCommandMatch {
   confidence: number;
   extractedAmount?: string;
   extractedRecipient?: string;
+  extractedPhone?: string;
+  extractedUpiId?: string;
+  extractedNote?: string;
+  targetLanguage?: AppLanguage;
+  targetAccountType?: AccountType;
+  targetAccountName?: string;
+  isTodayQuery?: boolean;
 }
 
 /**
@@ -31,8 +48,15 @@ export interface VoiceNavigationCallbacks {
   onOpenTransactionHistory: () => void;
   onOpenProfile: () => void;
   onOpenScanQR: () => void;
-  onOpenBusinessSummary: () => void;
-  onShowHelp: () => void;
+  onOpenBusinessSummary: (params?: AppStackParamList['BusinessSummary']) => void;
+  onOpenManageAccounts: () => void;
+  onOpenTutorial: () => void;
+  onChangeLanguage: (language: AppLanguage) => Promise<void> | void;
+  onSelectAccount: (criteria: {
+    accountType?: AccountType;
+    accountName?: string;
+  }) => Promise<boolean> | boolean;
+  onShowHelp: (initialQuestion?: string) => void;
 }
 
 export interface VoiceAssistantCallbacks extends VoiceNavigationCallbacks {
@@ -46,6 +70,7 @@ export interface VoiceAssistantCallbacks extends VoiceNavigationCallbacks {
 export interface VoiceButtonProps {
   onPress: () => void;
   isListening?: boolean;
+  isProcessing?: boolean;
   label?: string;
   teluguLabel?: string;
   disabled?: boolean;

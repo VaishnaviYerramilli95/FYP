@@ -1,8 +1,11 @@
 
+import os
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from backend.app.database import test_connection
 from backend.app.routes.user_routes import router as user_router
 from backend.app.routes.transaction_routes import router as transaction_router
+from backend.app.routes.voice_routes import router as voice_router
 
 
 # Create FastAPI application
@@ -12,9 +15,27 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Register user routes
+cors_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ALLOW_ORIGINS",
+        "http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006,http://127.0.0.1:19006",
+    ).split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Register routes
 app.include_router(user_router)
 app.include_router(transaction_router)
+app.include_router(voice_router)
 
 
 # Root endpoint

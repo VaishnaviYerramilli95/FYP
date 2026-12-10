@@ -15,6 +15,7 @@ import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
 export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
   navigation,
+  route,
 }) => {
   const { language, t, speak } = useLanguage();
 
@@ -181,10 +182,9 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
         <VoiceActionButton
           mode="listen"
           label={t.help.micInputButton}
-          onPress={() => {
-            setNotice(t.help.micPendingNotice);
-            void speak(t.help.micPendingNotice);
-          }}
+          speakReadback={false}
+          onTranscript={(spoken) => void askQuestion(spoken)}
+          onRecognitionError={(msg) => setNotice(msg)}
           style={styles.voiceFlex}
         />
       </View>
@@ -271,9 +271,10 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
         value={question}
         onChangeText={setQuestion}
         leftIcon="help-circle-outline"
-        onVoiceInputPress={() => {
-          setNotice(t.help.micPendingNotice);
-          void speak(t.help.micPendingNotice);
+        enableVoiceInput
+        onVoiceValue={(spoken) => {
+          setQuestion(spoken);
+          void askQuestion(spoken);
         }}
       />
 

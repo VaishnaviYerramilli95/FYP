@@ -341,6 +341,27 @@ export interface TranslationDictionary {
     helpTitle: string;
     helpBody: string;
     speakCommandsButton: string;
+    tapToSpeakCommand: string;
+    listeningLabel: string;
+    processingLabel: string;
+    tapToStopLabel: string;
+    retryVoiceLabel: string;
+    heardPrefix: string;
+    unknownCommandPrompt: string;
+    businessAccountRequiredSpeech: string;
+    languageChangedSpeech: string;
+    accountSwitchedSpeech: string;
+    accountNotFoundSpeech: string;
+    ttsUnavailableNotice: string;
+    voiceConfirmTitle: string;
+    voiceConfirmUseBtn: string;
+    voiceConfirmRetryBtn: string;
+    invalidVoiceFieldValue: string;
+    testCommandLabel: string;
+    testCommandPlaceholder: string;
+    runCommandButton: string;
+    changeLanguageLabel: string;
+    selectAccountLabel: string;
   };
   profile: {
     screenTitle: string;
@@ -850,14 +871,40 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     voice: {
       screenTitle: 'Telugu & English Voice Assistant',
       subtitle:
-        'Integration Ready for Member 3 (BHASHINI STT / TTS + Rule-Based Intent Matcher)',
-      targetsTitle: 'Supported Voice Navigation Targets',
+        'BHASHINI & Web Speech Recognition + Rule-Based Intent Navigation',
+      targetsTitle: 'Supported Voice Commands & Navigation Targets',
       targetsHint:
-        'Voice intents route directly through VoiceNavigationCallbacks without duplicating screens:',
+        'Say any Telugu or English command below or tap a target to navigate:',
       helpTitle: 'Voice Help',
       helpBody:
-        'Tap any command target below to verify shared navigation. Member 3 will bind live BHASHINI speech input to these callbacks.',
+        'Tap the microphone button and speak in Telugu or English. If speech is unclear, SwarPay will ask you to repeat before acting.',
       speakCommandsButton: 'Speak Available Commands',
+      tapToSpeakCommand: 'Tap Mic & Speak Command',
+      listeningLabel: 'Listening... Tap to Stop',
+      processingLabel: 'Processing speech...',
+      tapToStopLabel: 'Stop Listening',
+      retryVoiceLabel: 'Retry Voice',
+      heardPrefix: 'Recognized',
+      unknownCommandPrompt:
+        'Sorry, I could not clearly match that command. Please repeat clearly.',
+      businessAccountRequiredSpeech:
+        'Business Summary is available only for Business accounts. Opening Manage Accounts so you can select or add one.',
+      languageChangedSpeech: 'Language switched to English.',
+      accountSwitchedSpeech: 'Active account switched.',
+      accountNotFoundSpeech:
+        'No matching Personal or Business account was found. Opening Manage Accounts.',
+      ttsUnavailableNotice:
+        'A native Telugu voice was not detected on this device; visual text and fallback speech are shown.',
+      voiceConfirmTitle: 'Confirm Voice Input',
+      voiceConfirmUseBtn: 'Confirm & Fill',
+      voiceConfirmRetryBtn: 'Speak Again',
+      invalidVoiceFieldValue:
+        'Could not understand a valid value for this field. Please try again or use the keyboard.',
+      testCommandLabel: 'Or Type / Test a Voice Command Phrase',
+      testCommandPlaceholder: 'e.g. నా బ్యాలెన్స్ ఎంత? or Today’s business summary',
+      runCommandButton: 'Run Voice Command',
+      changeLanguageLabel: 'Switch Language',
+      selectAccountLabel: 'Select Account',
     },
     profile: {
       screenTitle: 'My Profile',
@@ -1361,14 +1408,40 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     voice: {
       screenTitle: 'తెలుగు & ఇంగ్లీష్ వాయిస్ సహాయకుడు',
-      subtitle: 'మెంబర్ 3 కోసం సిద్ధంగా ఉంది (భాషిణి STT / TTS + కమాండ్లు)',
-      targetsTitle: 'వాయిస్ నావిగేషన్ లక్ష్యాలు',
+      subtitle: 'భాషిణి & వాయిస్ గుర్తింపు + తెలుగు కమాండ్ నావిగేషన్',
+      targetsTitle: 'సపోర్ట్ చేసే వాయిస్ కమాండ్లు',
       targetsHint:
-        'వాయిస్ కమాండ్లు VoiceNavigationCallbacks ద్వారా నేరుగా Shared స్క్రీన్లను తెరుస్తాయి:',
+        'క్రింది తెలుగు లేదా ఇంగ్లీష్ మాటలు చెప్పండి లేదా బటన్ నొక్కండి:',
       helpTitle: 'వాయిస్ సహాయం',
       helpBody:
-        'దిగువ ఉన్న ఏదైనా బటన్ నొక్కి నావిగేషన్ పరీక్షించవచ్చు. మెంబర్ 3 లైవ్ వాయిస్ ఇన్‌పుట్‌ను జతచేస్తారు.',
+        'మైక్రోఫోన్ నొక్కి తెలుగు లేదా ఇంగ్లీష్‌లో మాట్లాడండి. మాట స్పష్టంగా లేకపోతే మళ్ళీ చెప్పమని అడుగుతుంది.',
       speakCommandsButton: 'వాయిస్ కమాండ్లు వినండి',
+      tapToSpeakCommand: 'మైక్ నొక్కి మాట్లాడండి',
+      listeningLabel: 'వింటోంది... ఆపడానికి నొక్కండి',
+      processingLabel: 'మాటను ప్రాసెస్ చేస్తోంది...',
+      tapToStopLabel: 'వినడం ఆపండి',
+      retryVoiceLabel: 'మళ్ళీ ప్రయత్నించండి',
+      heardPrefix: 'గుర్తించిన మాట',
+      unknownCommandPrompt:
+        'క్షమించండి, ఆ కమాండ్ స్పష్టంగా అర్థం కాలేదు. దయచేసి మళ్ళీ చెప్పండి.',
+      businessAccountRequiredSpeech:
+        'వ్యాపార సారాంశం వ్యాపార ఖాతాలకు మాత్రమే ఉంటుంది. ఖాతాల నిర్వహణ తెరుస్తున్నాను.',
+      languageChangedSpeech: 'భాష తెలుగులోకి మార్చబడింది.',
+      accountSwitchedSpeech: 'ప్రస్తుత ఖాతా మార్చబడింది.',
+      accountNotFoundSpeech:
+        'సరిపోయే ఖాతా కనుగొనబడలేదు. ఖాతాల నిర్వహణ తెరుస్తున్నాను.',
+      ttsUnavailableNotice:
+        'ఈ పరికరంలో తెలుగు వాయిస్ ఇంజిన్ కనుగొనబడలేదు; స్క్రీన్‌పై తెలుగు పాఠ్యం చూపించబడుతుంది.',
+      voiceConfirmTitle: 'వాయిస్ ఇన్‌పుట్ నిర్ధారించండి',
+      voiceConfirmUseBtn: 'నిర్ధారించి నింపండి',
+      voiceConfirmRetryBtn: 'మళ్ళీ చెప్పండి',
+      invalidVoiceFieldValue:
+        'ఈ ఫీల్డ్‌కు సరైన విలువ అర్థం కాలేదు. మళ్ళీ చెప్పండి లేదా కీబోర్డ్ వాడండి.',
+      testCommandLabel: 'లేదా వాయిస్ కమాండ్ వాక్యాన్ని టైప్ చేసి పరీక్షించండి',
+      testCommandPlaceholder: 'ఉదా: నా బ్యాలెన్స్ ఎంత? లేదా ఈరోజు వ్యాపార సారాంశం',
+      runCommandButton: 'కమాండ్ నడపండి',
+      changeLanguageLabel: 'భాష మార్చండి',
+      selectAccountLabel: 'ఖాతా ఎంచుకోండి',
     },
     profile: {
       screenTitle: 'నా ప్రొఫైల్',

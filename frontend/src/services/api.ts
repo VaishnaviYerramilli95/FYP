@@ -323,3 +323,30 @@ export const transactionService = {
     return response.data;
   },
 };
+
+/**
+ * Voice ASR proxy endpoints (backend/app/routes/voice_routes.py)
+ * Keeps BHASHINI API keys strictly on the backend server.
+ */
+export const voiceService = {
+  async getStatus(): Promise<{
+    configured: boolean;
+    provider: string;
+    supported_languages: string[];
+  }> {
+    const response = await apiClient.get('/voice/status');
+    return response.data;
+  },
+
+  async transcribeSpeech(payload: {
+    audio_base64: string;
+    language: 'te' | 'en';
+    audio_format?: 'wav' | 'webm' | 'm4a' | 'mp3' | 'ogg';
+    sampling_rate?: number;
+  }): Promise<{ transcript: string; language: 'te' | 'en'; provider: string }> {
+    const response = await apiClient.post('/voice/asr', payload, {
+      timeout: 25000,
+    });
+    return response.data;
+  },
+};

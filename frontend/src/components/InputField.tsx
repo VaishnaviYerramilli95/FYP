@@ -12,6 +12,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../utils/theme';
+import { VoiceActionButton } from './VoiceActionButton';
+
+export interface VoiceFieldParseResult {
+  value?: string;
+  readback?: string;
+  error?: string;
+}
 
 export interface InputFieldProps extends TextInputProps {
   label: string;
@@ -20,6 +27,10 @@ export interface InputFieldProps extends TextInputProps {
   leftIcon?: keyof typeof Ionicons.glyphMap;
   isSecret?: boolean;
   onVoiceInputPress?: () => void;
+  enableVoiceInput?: boolean;
+  onVoiceValue?: (parsedValue: string) => void;
+  voiceParser?: (transcript: string) => VoiceFieldParseResult;
+  confirmVoiceInput?: boolean;
   speakOnBlur?: boolean;
   formatReadback?: (value: string) => string;
 }
@@ -31,6 +42,10 @@ export const InputField: React.FC<InputFieldProps> = ({
   leftIcon,
   isSecret = false,
   onVoiceInputPress,
+  enableVoiceInput = false,
+  onVoiceValue,
+  voiceParser,
+  confirmVoiceInput = false,
   speakOnBlur = false,
   formatReadback,
   style,
@@ -40,6 +55,7 @@ export const InputField: React.FC<InputFieldProps> = ({
 }) => {
   const { t, speak } = useLanguage();
   const [hidden, setHidden] = useState(isSecret);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const handleBlur = (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
     onBlur?.(e);
@@ -55,20 +71,59 @@ export const InputField: React.FC<InputFieldProps> = ({
     }
   };
 
+  const handleVoiceTranscript = (rawTranscript: string) => {
+    // Safety guard: never voice-fill secret fields.
+    if (isSecret) {
+      return;
+    }
+
+    setVoiceError(null);
+
+    if (voiceParser) {
+      const parsed = voiceParser(rawTranscript);
+      if (parsed.error || !parsed.value) {
+        const errText = parsed.error || t.voice.invalidVoiceFieldValue;
+        setVoiceError(errText);
+        void speak(errText);
+        return;
+      }
+      onVoiceValue?.(parsed.value);
+      const readback =
+        parsed.readback ||
+        (formatReadback ? formatReadback(parsed.value) : `${label}: ${parsed.value}`);
+      if (readback) {
+        void speak(readback);
+      }
+      return;
+    }
+
+    const clean = rawTranscript.trim();
+    if (!clean) {
+      setVoiceError(t.voice.invalidVoiceFieldValue);
+      return;
+    }
+    onVoiceValue?.(clean);
+    const readback = formatReadback ? formatReadback(clean) : `${label}: ${clean}`;
+    void speak(readback);
+  };
+
+  const showUnifiedVoiceMic = !isSecret && (enableVoiceInput || Boolean(onVoiceValue));
+  const displayedError = error || voiceError;
+
   return (
     <View style={styles.container}>
       <Text style={styles.label}>{label}</Text>
       <View
         style={[
           styles.inputWrapper,
-          error ? styles.inputWrapperError : null,
+          displayedError ? styles.inputWrapperError : null,
         ]}
       >
         {leftIcon ? (
           <Ionicons
             name={leftIcon}
             size={22}
-            color={error ? COLORS.error : COLORS.primary}
+            color={displayedError ? COLORS.error : COLORS.primary}
             style={styles.leftIcon}
           />
         ) : null}
@@ -83,7 +138,29 @@ export const InputField: React.FC<InputFieldProps> = ({
           {...rest}
         />
 
-        {!isSecret && onVoiceInputPress ? (
+        {showUnifiedVoiceMic ? (
+          <VoiceActionButton
+            mode="listen"
+            compact
+            label={`${t.help.micInputButton} ${label}`}
+            speakReadback={false}
+            confirmBeforeApply={confirmVoiceInput}
+            formatConfirmationText={(transcript) => {
+              if (voiceParser) {
+                const parsed = voiceParser(transcript);
+                if (parsed.value && parsed.readback) {
+                  return parsed.readback;
+                }
+                if (parsed.value && formatReadback) {
+                  return formatReadback(parsed.value);
+                }
+              }
+              return `${label}: ${transcript}`;
+            }}
+            onTranscript={handleVoiceTranscript}
+            onRecognitionError={(msg) => setVoiceError(msg)}
+          />
+        ) : !isSecret && onVoiceInputPress ? (
           <TouchableOpacity
             onPress={onVoiceInputPress}
             accessibilityRole="button"
@@ -117,8 +194,8 @@ export const InputField: React.FC<InputFieldProps> = ({
         ) : null}
       </View>
 
-      {error ? (
-        <Text style={styles.errorText}>{error}</Text>
+      {displayedError ? (
+        <Text style={styles.errorText}>{displayedError}</Text>
       ) : helperText ? (
         <Text style={styles.helperText}>{helperText}</Text>
       ) : null}

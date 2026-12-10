@@ -11,6 +11,7 @@ import {
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { parseSpokenMobileNumber } from '../../features/voice/fieldParsers';
 import { AuthScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
@@ -118,8 +119,19 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
           error={mobileError}
           editable={!submitting}
           speakOnBlur
+          enableVoiceInput
+          voiceParser={(transcript) => {
+            const parsed = parseSpokenMobileNumber(transcript);
+            if (!parsed) {
+              return { error: t.validation.mobileInvalidIndian };
+            }
+            return {
+              value: parsed,
+              readback: `${t.auth.mobileLabel}: ${parsed.split('').join(' ')}`,
+            };
+          }}
+          onVoiceValue={handleMobileChange}
           formatReadback={(val) => `${t.auth.mobileLabel}: ${val.split('').join(' ')}`}
-          onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
         />
 
         <InputField
