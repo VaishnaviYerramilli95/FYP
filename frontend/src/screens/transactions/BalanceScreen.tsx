@@ -6,8 +6,10 @@ import {
   LoadingIndicator,
   PrimaryButton,
   ScreenContainer,
+  VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
@@ -15,6 +17,7 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
   navigation,
 }) => {
   const { isAuthenticated, isDemoPreview } = useAuth();
+  const { t, speak } = useLanguage();
   const [balanceRevealed, setBalanceRevealed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,20 +34,18 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
 
     try {
       if (isDemoPreview || !isAuthenticated) {
-        setError(
-          'Balance enquiry will be available after backend integration. Sign in with a verified account once Member 2 implements the balance endpoint.'
-        );
+        setError(t.balance.demoOrAuthMessage);
+        void speak(t.balance.voicePending);
         return;
       }
 
       // Future integration point:
       // 1. Verify UPI PIN via Member 2's PIN verification API.
       // 2. Fetch live balance from Member 2's dedicated balance enquiry endpoint.
-      setStatusMessage(
-        'Balance enquiry will be available after backend integration. Dedicated PIN-protected balance API is Pending – Member 2.'
-      );
+      setStatusMessage(t.balance.pendingMessage);
+      void speak(t.balance.voicePending);
     } catch {
-      setError('Unable to check balance right now. Please retry.');
+      setError(t.balance.pendingMessage);
     } finally {
       setLoading(false);
     }
@@ -62,32 +63,37 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
         <View style={styles.iconCircle}>
           <Ionicons name="wallet-outline" size={44} color={COLORS.primary} />
         </View>
-        <Text style={styles.title}>Check Balance</Text>
-        <Text style={styles.subtitle}>
-          Your balance stays hidden by default for privacy.
-        </Text>
+        <Text style={styles.title}>{t.balance.screenTitle}</Text>
+        <Text style={styles.subtitle}>{t.balance.subtitle}</Text>
 
         <View style={styles.balanceBox}>
-          <Text style={styles.balanceLabel}>Account Balance</Text>
+          <Text style={styles.balanceLabel}>{t.balance.accountBalanceLabel}</Text>
           <Text style={styles.balanceValue}>
-            {balanceRevealed ? 'Unavailable' : '₹ ••••••'}
+            {balanceRevealed
+              ? t.balance.unavailableValue
+              : t.balance.hiddenValue}
           </Text>
-          <Text style={styles.balanceHint}>
-            Balance enquiry will be available after backend integration.
-          </Text>
+          <Text style={styles.balanceHint}>{t.balance.pendingMessage}</Text>
         </View>
       </View>
+
+      <VoiceActionButton
+        mode="speak"
+        label={t.common.listenInstructions}
+        textToSpeak={`${t.balance.subtitle} ${t.balance.voicePending}`}
+        style={styles.buttonGap}
+      />
 
       <ErrorMessage message={error} variant="error" />
       <ErrorMessage message={statusMessage} variant="warning" />
 
       {loading ? (
-        <LoadingIndicator message="Checking balance with SwarPay server..." />
+        <LoadingIndicator message={t.balance.checkingMessage} />
       ) : (
         <View>
           {error ? (
             <PrimaryButton
-              title="Retry"
+              title={t.common.retry}
               iconName="refresh-outline"
               onPress={() => void handleRevealBalance()}
               variant="secondary"
@@ -95,7 +101,9 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
             />
           ) : (
             <PrimaryButton
-              title={balanceRevealed ? 'Hide Balance' : 'Tap to Reveal Balance'}
+              title={
+                balanceRevealed ? t.balance.hideButton : t.balance.revealButton
+              }
               iconName={balanceRevealed ? 'eye-off-outline' : 'eye-outline'}
               onPress={
                 balanceRevealed
@@ -110,7 +118,7 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
       )}
 
       <PrimaryButton
-        title="Back to Home"
+        title={t.common.backToHome}
         iconName="home-outline"
         onPress={() => navigation.navigate('Home')}
         variant="outline"

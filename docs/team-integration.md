@@ -12,17 +12,23 @@ frontend/
 ├── App.tsx                         # Root SafeAreaProvider + AuthProvider + AppNavigator
 ├── src/
 │   ├── assets/                     # Shared images, icons, audio assets
-│   ├── components/                 # PrimaryButton, InputField, LoadingIndicator, ErrorMessage, ScreenContainer
-│   ├── context/AuthContext.tsx     # Auth state, token management, session helpers
+│   ├── components/                 # PrimaryButton, InputField, LoadingIndicator, ErrorMessage, ScreenContainer, VoiceActionButton
+│   ├── context/
+│   │   ├── AuthContext.tsx         # Auth state, token management, tutorial persistence
+│   │   ├── BankAccountContext.tsx  # Separate simulated bank accounts (Personal/Business, active selection)
+│   │   └── LanguageContext.tsx     # Persistent English / Telugu (తెలుగు) localization & TTS sync
+│   ├── i18n/translations.ts        # Centralized English & Telugu dictionary
 │   ├── features/
 │   │   ├── voice/                  # Member 3 workspace (Telugu Voice Assistant)
 │   │   ├── qr/                     # Member 4 workspace (QR Scanning & Payment)
 │   │   └── business/               # Member 4 workspace (Business Summary & Tracking)
 │   ├── navigation/
-│   │   ├── AuthNavigator.tsx       # Login & Register stack
-│   │   └── AppNavigator.tsx        # Main app stack (includes Home, VoiceAssistant, ScanQR, BusinessSummary)
-│   ├── screens/                    # Common Auth, Home, Profile, Settings, Balance, SendMoney, History
-│   ├── services/api.ts             # Single Axios client + JWT interceptor + error normalization
+│   │   ├── AuthNavigator.tsx       # Welcome -> Login / Register stack
+│   │   └── AppNavigator.tsx        # Main app stack (Home, Tutorial, ManageAccounts, Help, etc.)
+│   ├── screens/                    # Welcome, Auth, Tutorial, Home, Accounts, Help, Profile, Settings, Balance, SendMoney, History
+│   ├── services/
+│   │   ├── api.ts                  # Single Axios client + JWT interceptor + error normalization
+│   │   └── speech.ts               # Language-aware expo-speech / web speech readback helper
 │   ├── types/                      # Shared API & Navigation TypeScript definitions
 │   └── utils/                      # Theme palette, validation helpers, SecureStore token storage
 ```

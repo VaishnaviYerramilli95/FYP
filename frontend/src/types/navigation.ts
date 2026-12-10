@@ -1,17 +1,20 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 export type AuthStackParamList = {
+  Welcome: undefined;
   Login: undefined;
   Register: undefined;
 };
 
 export type AppStackParamList = {
   Home: undefined;
+  Tutorial: { fromOnboarding?: boolean } | undefined;
   Balance: undefined;
   SendMoney:
     | {
         recipientEmail?: string;
         recipientPhone?: string;
+        recipientUpiId?: string;
         recipientName?: string;
         presetAmount?: string;
         note?: string;
@@ -20,6 +23,8 @@ export type AppStackParamList = {
   TransactionHistory: undefined;
   ScanQR: undefined;
   BusinessSummary: undefined;
+  ManageAccounts: undefined;
+  Help: undefined;
   Profile: undefined;
   Settings: undefined;
   VoiceAssistant: undefined;

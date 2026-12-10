@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import {
+  NativeSyntheticEvent,
   StyleSheet,
   Text,
   TextInput,
+  TextInputFocusEventData,
   TextInputProps,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../context/LanguageContext';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../utils/theme';
 
 export interface InputFieldProps extends TextInputProps {
@@ -16,6 +19,9 @@ export interface InputFieldProps extends TextInputProps {
   helperText?: string;
   leftIcon?: keyof typeof Ionicons.glyphMap;
   isSecret?: boolean;
+  onVoiceInputPress?: () => void;
+  speakOnBlur?: boolean;
+  formatReadback?: (value: string) => string;
 }
 
 export const InputField: React.FC<InputFieldProps> = ({
@@ -24,10 +30,30 @@ export const InputField: React.FC<InputFieldProps> = ({
   helperText,
   leftIcon,
   isSecret = false,
+  onVoiceInputPress,
+  speakOnBlur = false,
+  formatReadback,
   style,
+  value,
+  onBlur,
   ...rest
 }) => {
+  const { t, speak } = useLanguage();
   const [hidden, setHidden] = useState(isSecret);
+
+  const handleBlur = (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
+    onBlur?.(e);
+    // Never read secret values (PINs, passwords, full account numbers) aloud,
+    // and never speak on every keystroke—only on explicit field completion/blur.
+    if (speakOnBlur && !isSecret && typeof value === 'string' && value.trim()) {
+      const readbackText = formatReadback
+        ? formatReadback(value.trim())
+        : `${label}: ${value.trim()}`;
+      if (readbackText) {
+        void speak(readbackText);
+      }
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -52,14 +78,31 @@ export const InputField: React.FC<InputFieldProps> = ({
           placeholderTextColor={COLORS.muted}
           secureTextEntry={isSecret ? hidden : false}
           accessibilityLabel={label}
+          value={value}
+          onBlur={handleBlur}
           {...rest}
         />
+
+        {!isSecret && onVoiceInputPress ? (
+          <TouchableOpacity
+            onPress={onVoiceInputPress}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.help.micInputButton} ${label}`}
+            style={styles.micButton}
+          >
+            <Ionicons name="mic-outline" size={22} color={COLORS.secondaryDark} />
+          </TouchableOpacity>
+        ) : null}
 
         {isSecret ? (
           <TouchableOpacity
             onPress={() => setHidden((prev) => !prev)}
             accessibilityRole="button"
-            accessibilityLabel={hidden ? `Show ${label}` : `Hide ${label}`}
+            accessibilityLabel={
+              hidden
+                ? `${t.auth.showLabel} ${label}`
+                : `${t.auth.hideLabel} ${label}`
+            }
             style={styles.toggleButton}
           >
             <Ionicons
@@ -67,7 +110,9 @@ export const InputField: React.FC<InputFieldProps> = ({
               size={22}
               color={COLORS.textSecondary}
             />
-            <Text style={styles.toggleText}>{hidden ? 'Show' : 'Hide'}</Text>
+            <Text style={styles.toggleText}>
+              {hidden ? t.auth.showLabel : t.auth.hideLabel}
+            </Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -113,6 +158,10 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     color: COLORS.textPrimary,
     paddingVertical: SPACING.sm,
+  },
+  micButton: {
+    paddingLeft: SPACING.sm,
+    paddingVertical: SPACING.xs,
   },
   toggleButton: {
     flexDirection: 'row',

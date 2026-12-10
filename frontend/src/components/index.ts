@@ -8,3 +8,5 @@ export { ErrorMessage } from './ErrorMessage';
 export type { ErrorMessageProps } from './ErrorMessage';
 export { ScreenContainer } from './ScreenContainer';
 export type { ScreenContainerProps } from './ScreenContainer';
+export { VoiceActionButton } from './VoiceActionButton';
+export type { VoiceActionButtonProps } from './VoiceActionButton';

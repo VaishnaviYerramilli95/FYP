@@ -1,7 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { PrimaryButton, ScreenContainer } from '../../components';
+import {
+  PrimaryButton,
+  ScreenContainer,
+  VoiceActionButton,
+} from '../../components';
+import { useBankAccounts } from '../../context/BankAccountContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { VoiceCommandIntent, VoiceNavigationCallbacks } from './types';
@@ -14,13 +20,13 @@ interface PlannedVoiceAction {
 }
 
 /**
- * Placeholder screen for Member 3 (Telugu Voice Assistant).
- * Member 3 will integrate BHASHINI STT, Telugu TTS, and rule-based command matching here
- * using the shared VoiceNavigationCallbacks mapped directly to AppNavigator routes.
+ * Placeholder screen for Member 3 (Telugu & English Voice Assistant).
  */
 export const VoiceAssistantScreen: React.FC<
   AppScreenProps<'VoiceAssistant'>
 > = ({ navigation }) => {
+  const { t } = useLanguage();
+  const { activeAccount } = useBankAccounts();
   const [showHelp, setShowHelp] = useState(false);
 
   const callbacks: VoiceNavigationCallbacks = useMemo(
@@ -39,43 +45,47 @@ export const VoiceAssistantScreen: React.FC<
   const plannedCommands: PlannedVoiceAction[] = [
     {
       intent: 'CHECK_BALANCE',
-      label: 'Check Balance',
+      label: t.navigation.balance,
       teluguExample: 'నా బ్యాలెన్స్ ఎంత?',
       onPress: callbacks.onOpenBalance,
     },
     {
       intent: 'SEND_MONEY',
-      label: 'Send Money',
+      label: t.navigation.sendMoney,
       teluguExample: 'డబ్బులు పంపాలి',
       onPress: () => callbacks.onOpenSendMoney(),
     },
     {
       intent: 'TRANSACTION_HISTORY',
-      label: 'Transaction History',
+      label: t.navigation.history,
       teluguExample: 'లావాదేవీల చరిత్ర చూపించు',
       onPress: callbacks.onOpenTransactionHistory,
     },
     {
       intent: 'OPEN_PROFILE',
-      label: 'Open Profile',
+      label: t.navigation.profile,
       teluguExample: 'నా ప్రొఫైల్ చూపించు',
       onPress: callbacks.onOpenProfile,
     },
     {
       intent: 'SCAN_QR',
-      label: 'Scan QR',
+      label: t.navigation.scanQr,
       teluguExample: 'క్యూఆర్ స్కాన్ చేయి',
       onPress: callbacks.onOpenScanQR,
     },
-    {
-      intent: 'BUSINESS_SUMMARY',
-      label: 'Business Summary',
-      teluguExample: 'వ్యాపార వివరాలు చూపించు',
-      onPress: callbacks.onOpenBusinessSummary,
-    },
+    ...(activeAccount?.accountType === 'business'
+      ? [
+          {
+            intent: 'BUSINESS_SUMMARY' as const,
+            label: t.navigation.businessSummary,
+            teluguExample: 'వ్యాపార వివరాలు చూపించు',
+            onPress: callbacks.onOpenBusinessSummary,
+          },
+        ]
+      : []),
     {
       intent: 'HELP',
-      label: showHelp ? 'Hide Help' : 'Help',
+      label: t.navigation.help,
       teluguExample: 'సహాయం కావాలి',
       onPress: callbacks.onShowHelp,
     },
@@ -87,30 +97,27 @@ export const VoiceAssistantScreen: React.FC<
         <View style={styles.micCircle}>
           <Ionicons name="mic" size={44} color={COLORS.textOnPrimary} />
         </View>
-        <Text style={styles.title}>Telugu Voice Assistant</Text>
-        <Text style={styles.subtitle}>
-          Integration Ready for Member 3 (BHASHINI STT / TTS + Rule-Based Intent
-          Matcher)
-        </Text>
+        <Text style={styles.title}>{t.voice.screenTitle}</Text>
+        <Text style={styles.subtitle}>{t.voice.subtitle}</Text>
+
+        <VoiceActionButton
+          mode="speak"
+          label={t.voice.speakCommandsButton}
+          textToSpeak={t.home.homeVoiceSummary}
+          style={styles.voiceBtn}
+        />
       </View>
 
       {showHelp ? (
         <View style={styles.helpCard}>
-          <Text style={styles.helpTitle}>Voice Help (సహాయం)</Text>
-          <Text style={styles.helpBody}>
-            Tap any Telugu voice command target below to verify shared
-            navigation. Member 3 will connect live microphone input and Telugu
-            speech output to these callbacks.
-          </Text>
+          <Text style={styles.helpTitle}>{t.voice.helpTitle}</Text>
+          <Text style={styles.helpBody}>{t.voice.helpBody}</Text>
         </View>
       ) : null}
 
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>Supported Voice Navigation Targets</Text>
-        <Text style={styles.sectionHint}>
-          Voice intents route directly through VoiceNavigationCallbacks without
-          duplicating screens or navigation:
-        </Text>
+        <Text style={styles.sectionTitle}>{t.voice.targetsTitle}</Text>
+        <Text style={styles.sectionHint}>{t.voice.targetsHint}</Text>
 
         {plannedCommands.map((cmd) => (
           <View key={cmd.intent} style={styles.commandRow}>
@@ -129,7 +136,7 @@ export const VoiceAssistantScreen: React.FC<
       </View>
 
       <PrimaryButton
-        title="Back to Home"
+        title={t.common.backToHome}
         iconName="home-outline"
         onPress={() => navigation.navigate('Home')}
         variant="primary"
@@ -167,6 +174,10 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
     marginTop: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  voiceBtn: {
+    width: '100%',
   },
   helpCard: {
     backgroundColor: COLORS.secondaryLight,

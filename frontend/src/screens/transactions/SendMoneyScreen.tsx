@@ -1,21 +1,44 @@
 import React, { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  Modal,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import * as Contacts from 'expo-contacts';
+import { Ionicons } from '@expo/vector-icons';
 import {
   ErrorMessage,
   InputField,
   LoadingIndicator,
   PrimaryButton,
   ScreenContainer,
+  VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { transactionService } from '../../services/api';
+import { formatAmountForSpeech } from '../../services/speech';
 import { ApiError, AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
   formatCurrencyINR,
   normalizeDigits,
+  validateMobileNumber,
   validatePin,
+  validateUpiId,
 } from '../../utils/validation';
+
+type RecipientMethod = 'contacts' | 'mobile' | 'upi' | 'email';
+
+interface ContactChoice {
+  id: string;
+  name: string;
+  phone: string;
+}
 
 function generateUuidV4(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
@@ -30,8 +53,25 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   route,
 }) => {
   const { isAuthenticated, isDemoPreview } = useAuth();
+  const { language, t, speak } = useLanguage();
   const params = route.params;
 
+  const initialMethod: RecipientMethod = params?.recipientUpiId
+    ? 'upi'
+    : params?.recipientPhone
+      ? 'mobile'
+      : 'mobile';
+
+  const [method, setMethod] = useState<RecipientMethod>(initialMethod);
+  const [selectedContactName, setSelectedContactName] = useState(
+    params?.recipientName || ''
+  );
+  const [recipientMobile, setRecipientMobile] = useState(
+    params?.recipientPhone || ''
+  );
+  const [recipientUpi, setRecipientUpi] = useState(
+    params?.recipientUpiId || ''
+  );
   const [recipientEmail, setRecipientEmail] = useState(
     params?.recipientEmail || ''
   );
@@ -43,10 +83,82 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const [contactsModalOpen, setContactsModalOpen] = useState(false);
+  const [contactsList, setContactsList] = useState<ContactChoice[]>([]);
+  const [loadingContacts, setLoadingContacts] = useState(false);
+
   const idempotencyKeyRef = useRef<string>(generateUuidV4());
 
   const resetIdempotencyKey = () => {
     idempotencyKeyRef.current = generateUuidV4();
+  };
+
+  const getDisplayRecipient = (): string => {
+    if (method === 'upi') {
+      return recipientUpi.trim();
+    }
+    if (method === 'email') {
+      return recipientEmail.trim();
+    }
+    if (selectedContactName) {
+      return `${selectedContactName} (${recipientMobile})`;
+    }
+    return recipientMobile.trim();
+  };
+
+  const handleOpenContacts = async () => {
+    setError(null);
+    if (Platform.OS === 'web') {
+      setError(t.sendMoney.contactsUnavailableWeb);
+      return;
+    }
+
+    setLoadingContacts(true);
+    try {
+      const { status } = await Contacts.requestPermissionsAsync();
+      if (status !== 'granted') {
+        setError(t.sendMoney.contactsDeniedError);
+        return;
+      }
+
+      const { data } = await Contacts.getContactsAsync({
+        fields: [Contacts.Fields.Name, Contacts.Fields.PhoneNumbers],
+      });
+
+      const formatted: ContactChoice[] = [];
+      for (const item of data) {
+        const phone = item.phoneNumbers?.[0]?.number;
+        if (phone) {
+          const cleaned = normalizeDigits(phone).slice(-10);
+          if (cleaned.length === 10) {
+            formatted.push({
+              id: item.id || cleaned,
+              name: item.name || cleaned,
+              phone: cleaned,
+            });
+          }
+        }
+      }
+
+      if (formatted.length === 0) {
+        setError(t.sendMoney.contactsEmpty);
+        return;
+      }
+
+      setContactsList(formatted);
+      setContactsModalOpen(true);
+    } catch {
+      setError(t.sendMoney.contactsDeniedError);
+    } finally {
+      setLoadingContacts(false);
+    }
+  };
+
+  const buildReviewSpeech = (): string => {
+    const recipientText = getDisplayRecipient();
+    const amountSpeech = formatAmountForSpeech(amount, language);
+    const noteText = description.trim() || t.sendMoney.defaultNote;
+    return `${t.sendMoney.recipientSummaryLabel}: ${recipientText}. ${t.sendMoney.amountSummaryLabel}: ${amountSpeech}. ${t.sendMoney.noteSummaryLabel}: ${noteText}.`;
   };
 
   const handleReviewPayment = () => {
@@ -56,20 +168,31 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     setError(null);
     setSuccessMessage(null);
 
-    if (!recipientEmail.trim() || !recipientEmail.includes('@')) {
-      setError(
-        'Current backend POST /transactions/send requires a valid receiver_email. Mobile number, UPI ID, and QR recipient lookup are Pending – Member 2.'
-      );
+    if (method === 'mobile' || method === 'contacts') {
+      const mobileErr = validateMobileNumber(recipientMobile, t.validation);
+      if (mobileErr) {
+        setError(mobileErr);
+        return;
+      }
+    } else if (method === 'upi') {
+      const upiErr = validateUpiId(recipientUpi, t.validation);
+      if (upiErr) {
+        setError(upiErr);
+        return;
+      }
+    } else if (!recipientEmail.trim() || !recipientEmail.includes('@')) {
+      setError(t.validation.invalidEmail);
       return;
     }
 
     const numericAmount = Number.parseFloat(amount);
     if (Number.isNaN(numericAmount) || numericAmount <= 0) {
-      setError('Enter a valid amount greater than 0.');
+      setError(t.validation.invalidAmount);
       return;
     }
 
     setReviewStep(true);
+    void speak(buildReviewSpeech());
   };
 
   const handleConfirmAndPay = async () => {
@@ -80,49 +203,50 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     setError(null);
     setSuccessMessage(null);
 
-    const pinError = validatePin(pin);
+    const pinError = validatePin(pin, t.validation);
     if (pinError) {
       setError(pinError);
       return;
     }
 
+    // Clear PIN immediately in memory; never store, log, or speak PIN.
+    setPin('');
+
     if (isDemoPreview || !isAuthenticated) {
-      setPin('');
-      setError(
-        'Demo Preview Mode: Cannot confirm simulated payment without an authenticated backend session.'
-      );
+      setError(t.sendMoney.demoBlockedError);
+      return;
+    }
+
+    if (!recipientEmail.trim() || !recipientEmail.includes('@')) {
+      setError(t.sendMoney.recipientEmailRequiredForBackend);
       return;
     }
 
     const numericAmount = Number.parseFloat(amount);
     if (Number.isNaN(numericAmount) || numericAmount <= 0) {
-      setPin('');
-      setError('Enter a valid amount greater than 0.');
+      setError(t.validation.invalidAmount);
       return;
     }
 
-    // Clear PIN immediately in memory; never store or log PIN values.
-    setPin('');
     setSubmitting(true);
-
     try {
       const response = await transactionService.sendMoney({
         receiver_email: recipientEmail.trim().toLowerCase(),
         amount: numericAmount.toFixed(2),
-        description: description.trim() || 'Payment',
+        description: description.trim() || t.sendMoney.defaultNote,
         idempotency_key: idempotencyKeyRef.current,
       });
 
-      setSuccessMessage(
-        `${response.message}. Reference ID: ${response.transaction_id} • Amount: ${formatCurrencyINR(response.amount)}`
-      );
+      const confirmation = `${response.message}. ${t.history.referenceLabel}: ${response.transaction_id} • ${formatCurrencyINR(response.amount)}`;
+      setSuccessMessage(confirmation);
+      void speak(confirmation);
       setAmount('');
       setDescription('');
       setReviewStep(false);
       resetIdempotencyKey();
     } catch (err) {
       const apiErr = err as ApiError;
-      setError(apiErr.message || 'Simulated transfer failed. Please try again.');
+      setError(apiErr.message || 'Transfer failed.');
     } finally {
       setSubmitting(false);
     }
@@ -131,52 +255,147 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   return (
     <ScreenContainer>
       <View style={styles.card}>
-        <Text style={styles.title}>Send Money (Simulated UPI)</Text>
-        <Text style={styles.subtitle}>
-          Backend limitation: POST /transactions/send currently identifies
-          recipients by email only. Phone, UPI ID, and QR recipient resolution
-          are Pending – Member 2.
-        </Text>
+        <Text style={styles.title}>{t.sendMoney.screenTitle}</Text>
+        <Text style={styles.subtitle}>{t.sendMoney.backendLimitNote}</Text>
 
-        {params?.recipientName || params?.recipientPhone ? (
-          <View style={styles.handoffBox}>
-            <Text style={styles.handoffTitle}>Selected Recipient Details</Text>
-            {params?.recipientName ? (
-              <Text style={styles.handoffText}>
-                Name: {params.recipientName}
-              </Text>
-            ) : null}
-            {params?.recipientPhone ? (
-              <Text style={styles.handoffText}>
-                Mobile / UPI: {params.recipientPhone} (requires backend email
-                mapping until Member 2 update)
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
+        <VoiceActionButton
+          mode="speak"
+          label={t.common.listenInstructions}
+          textToSpeak={t.sendMoney.voiceFieldPrompt}
+          style={styles.voiceGap}
+        />
 
         <ErrorMessage message={error} variant="error" />
         <ErrorMessage message={successMessage} variant="success" />
 
         {!reviewStep ? (
           <>
-            <InputField
-              label="Recipient Email (Current Backend Field)"
-              placeholder="receiver@example.com"
-              value={recipientEmail}
-              onChangeText={(text) => {
-                setRecipientEmail(text);
-                resetIdempotencyKey();
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              leftIcon="mail-outline"
-              editable={!submitting}
-            />
+            <Text style={styles.methodLabel}>
+              {t.sendMoney.recipientMethodLabel}
+            </Text>
+            <View style={styles.methodTabs}>
+              {(
+                [
+                  { key: 'contacts', label: t.sendMoney.methodContacts },
+                  { key: 'mobile', label: t.sendMoney.methodMobile },
+                  { key: 'upi', label: t.sendMoney.methodUpi },
+                  { key: 'email', label: t.sendMoney.methodEmail },
+                ] as const
+              ).map((tab) => (
+                <TouchableOpacity
+                  key={tab.key}
+                  onPress={() => {
+                    setMethod(tab.key);
+                    setError(null);
+                  }}
+                  accessibilityRole="button"
+                  style={[
+                    styles.methodTab,
+                    method === tab.key ? styles.methodTabActive : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.methodTabText,
+                      method === tab.key ? styles.methodTabTextActive : null,
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {method === 'contacts' ? (
+              <View style={styles.contactsSection}>
+                {loadingContacts ? (
+                  <LoadingIndicator message={t.common.loading} />
+                ) : (
+                  <PrimaryButton
+                    title={t.sendMoney.pickFromContactsBtn}
+                    iconName="people-outline"
+                    onPress={() => void handleOpenContacts()}
+                    variant="outline"
+                    style={styles.buttonGap}
+                  />
+                )}
+                <InputField
+                  label={t.sendMoney.mobileInputLabel}
+                  placeholder={t.sendMoney.mobileInputPlaceholder}
+                  value={recipientMobile}
+                  onChangeText={(text) => {
+                    setRecipientMobile(normalizeDigits(text).slice(0, 10));
+                    setSelectedContactName('');
+                    resetIdempotencyKey();
+                  }}
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  leftIcon="call-outline"
+                  speakOnBlur
+                  formatReadback={(val) =>
+                    `${t.sendMoney.recipientSummaryLabel}: ${val.split('').join(' ')}`
+                  }
+                  onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+                />
+              </View>
+            ) : null}
+
+            {method === 'mobile' ? (
+              <InputField
+                label={t.sendMoney.mobileInputLabel}
+                placeholder={t.sendMoney.mobileInputPlaceholder}
+                value={recipientMobile}
+                onChangeText={(text) => {
+                  setRecipientMobile(normalizeDigits(text).slice(0, 10));
+                  resetIdempotencyKey();
+                }}
+                keyboardType="phone-pad"
+                maxLength={10}
+                leftIcon="call-outline"
+                speakOnBlur
+                formatReadback={(val) =>
+                  `${t.sendMoney.recipientSummaryLabel}: ${val.split('').join(' ')}`
+                }
+                onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+              />
+            ) : null}
+
+            {method === 'upi' ? (
+              <InputField
+                label={t.sendMoney.upiInputLabel}
+                placeholder={t.sendMoney.upiInputPlaceholder}
+                value={recipientUpi}
+                onChangeText={(text) => {
+                  setRecipientUpi(text);
+                  resetIdempotencyKey();
+                }}
+                autoCapitalize="none"
+                leftIcon="at-outline"
+                speakOnBlur
+                onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+              />
+            ) : null}
+
+            {method === 'email' ? (
+              <InputField
+                label={t.sendMoney.emailInputLabel}
+                placeholder={t.sendMoney.emailInputPlaceholder}
+                value={recipientEmail}
+                onChangeText={(text) => {
+                  setRecipientEmail(text);
+                  resetIdempotencyKey();
+                }}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                leftIcon="mail-outline"
+                speakOnBlur
+                onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+              />
+            ) : null}
 
             <InputField
-              label="Amount (₹)"
-              placeholder="Enter amount (e.g. 100.00)"
+              label={t.sendMoney.amountLabel}
+              placeholder={t.sendMoney.amountPlaceholder}
               value={amount}
               onChangeText={(text) => {
                 setAmount(text);
@@ -185,11 +404,19 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
               keyboardType="decimal-pad"
               leftIcon="cash-outline"
               editable={!submitting}
+              speakOnBlur
+              formatReadback={(val) =>
+                `${t.sendMoney.amountSummaryLabel}: ${formatAmountForSpeech(
+                  val,
+                  language
+                )}`
+              }
+              onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
             />
 
             <InputField
-              label="Description (Optional)"
-              placeholder="Payment note"
+              label={t.sendMoney.noteLabel}
+              placeholder={t.sendMoney.notePlaceholder}
               value={description}
               onChangeText={(text) => {
                 setDescription(text);
@@ -197,10 +424,12 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
               }}
               leftIcon="chatbubble-ellipses-outline"
               editable={!submitting}
+              speakOnBlur
+              onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
             />
 
             <PrimaryButton
-              title="Review Payment"
+              title={t.sendMoney.reviewButton}
               iconName="checkmark-done-outline"
               onPress={handleReviewPayment}
               variant="secondary"
@@ -211,33 +440,47 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         ) : (
           <>
             <View style={styles.reviewCard}>
-              <Text style={styles.reviewTitle}>Review Payment Details</Text>
+              <Text style={styles.reviewTitle}>
+                {t.sendMoney.reviewCardTitle}
+              </Text>
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Recipient</Text>
-                <Text style={styles.reviewValue}>{recipientEmail.trim()}</Text>
+                <Text style={styles.reviewLabel}>
+                  {t.sendMoney.recipientSummaryLabel}
+                </Text>
+                <Text style={styles.reviewValue}>{getDisplayRecipient()}</Text>
               </View>
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Amount</Text>
+                <Text style={styles.reviewLabel}>
+                  {t.sendMoney.amountSummaryLabel}
+                </Text>
                 <Text style={styles.reviewAmount}>
                   {formatCurrencyINR(amount)}
                 </Text>
               </View>
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Note</Text>
+                <Text style={styles.reviewLabel}>
+                  {t.sendMoney.noteSummaryLabel}
+                </Text>
                 <Text style={styles.reviewValue}>
-                  {description.trim() || 'Payment'}
+                  {description.trim() || t.sendMoney.defaultNote}
                 </Text>
               </View>
+
+              <VoiceActionButton
+                mode="speak"
+                label={t.sendMoney.readDetailsAloud}
+                textToSpeak={buildReviewSpeech()}
+                style={styles.reviewVoiceBtn}
+              />
+
               <Text style={styles.pinPendingNote}>
-                PIN Verification: Enter your 4 or 6 digit PIN to confirm.
-                Backend PIN verification on /transactions/send is Pending –
-                Member 2 (PIN is never stored or logged).
+                {t.sendMoney.pinPendingNote}
               </Text>
             </View>
 
             <InputField
-              label="Enter UPI PIN to Confirm"
-              placeholder="4 or 6 numeric digits"
+              label={t.sendMoney.pinConfirmLabel}
+              placeholder={t.auth.pinPlaceholder}
               value={pin}
               onChangeText={(text) => setPin(normalizeDigits(text).slice(0, 6))}
               keyboardType="number-pad"
@@ -248,18 +491,18 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
             />
 
             {submitting ? (
-              <LoadingIndicator message="Processing simulated transfer..." />
+              <LoadingIndicator message={t.sendMoney.processingMessage} />
             ) : (
               <>
                 <PrimaryButton
-                  title="Confirm & Pay"
+                  title={t.sendMoney.confirmAndPayButton}
                   iconName="send-outline"
                   onPress={() => void handleConfirmAndPay()}
                   variant="secondary"
                   style={styles.buttonGap}
                 />
                 <PrimaryButton
-                  title="Edit Payment Details"
+                  title={t.sendMoney.editDetailsButton}
                   iconName="create-outline"
                   onPress={() => {
                     setPin('');
@@ -276,7 +519,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
 
         {successMessage ? (
           <PrimaryButton
-            title="View Transaction History"
+            title={t.sendMoney.viewHistoryButton}
             iconName="receipt-outline"
             onPress={() => navigation.navigate('TransactionHistory')}
             variant="primary"
@@ -285,7 +528,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         ) : null}
 
         <PrimaryButton
-          title="Back to Home"
+          title={t.common.backToHome}
           iconName="home-outline"
           onPress={() => {
             setPin('');
@@ -295,6 +538,46 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
           disabled={submitting}
         />
       </View>
+
+      <Modal visible={contactsModalOpen} transparent animationType="slide">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
+              {t.sendMoney.chooseContactTitle}
+            </Text>
+            <FlatList
+              data={contactsList}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedContactName(item.name);
+                    setRecipientMobile(item.phone);
+                    setContactsModalOpen(false);
+                    resetIdempotencyKey();
+                  }}
+                  style={styles.contactRow}
+                >
+                  <Ionicons
+                    name="person-circle-outline"
+                    size={28}
+                    color={COLORS.primary}
+                  />
+                  <View style={styles.contactTextBlock}>
+                    <Text style={styles.contactName}>{item.name}</Text>
+                    <Text style={styles.contactPhone}>{item.phone}</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
+            />
+            <PrimaryButton
+              title={t.common.cancel}
+              onPress={() => setContactsModalOpen(false)}
+              variant="outline"
+            />
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 };
@@ -315,23 +598,43 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.caption,
     marginBottom: SPACING.md,
   },
-  handoffBox: {
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: RADII.md,
-    padding: SPACING.md,
+  voiceGap: {
     marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
   },
-  handoffTitle: {
+  methodLabel: {
     ...TYPOGRAPHY.subheading,
-    fontSize: 15,
-    color: COLORS.primaryDark,
+    fontSize: 16,
+    marginBottom: SPACING.xs,
   },
-  handoffText: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.primaryDark,
-    marginTop: 2,
+  methodTabs: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  methodTab: {
+    minHeight: 44,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADII.full,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+    justifyContent: 'center',
+  },
+  methodTabActive: {
+    backgroundColor: COLORS.primary,
+  },
+  methodTabText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  methodTabTextActive: {
+    color: COLORS.textOnPrimary,
+  },
+  contactsSection: {
+    marginBottom: SPACING.xs,
   },
   reviewCard: {
     backgroundColor: COLORS.background,
@@ -362,6 +665,9 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.heading,
     color: COLORS.secondaryDark,
   },
+  reviewVoiceBtn: {
+    marginTop: SPACING.md,
+  },
   pinPendingNote: {
     ...TYPOGRAPHY.caption,
     color: COLORS.warning,
@@ -369,5 +675,39 @@ const styles = StyleSheet.create({
   },
   buttonGap: {
     marginBottom: SPACING.sm,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
+    padding: SPACING.md,
+  },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    padding: SPACING.lg,
+    maxHeight: '80%',
+  },
+  modalTitle: {
+    ...TYPOGRAPHY.heading,
+    marginBottom: SPACING.md,
+  },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: SPACING.sm,
+  },
+  contactTextBlock: {
+    flex: 1,
+  },
+  contactName: {
+    ...TYPOGRAPHY.subheading,
+    fontSize: 16,
+  },
+  contactPhone: {
+    ...TYPOGRAPHY.caption,
   },
 });

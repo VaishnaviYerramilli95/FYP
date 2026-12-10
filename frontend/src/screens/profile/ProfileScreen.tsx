@@ -6,8 +6,11 @@ import {
   LoadingIndicator,
   PrimaryButton,
   ScreenContainer,
+  VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useBankAccounts } from '../../context/BankAccountContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { userService } from '../../services/api';
 import { ApiError, AppScreenProps, UserProfile } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
@@ -16,6 +19,8 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
   navigation,
 }) => {
   const { isAuthenticated, isDemoPreview, profile, session } = useAuth();
+  const { activeAccount } = useBankAccounts();
+  const { t } = useLanguage();
   const [loadedProfile, setLoadedProfile] = useState<UserProfile | null>(profile);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +34,7 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
     } catch (err) {
       const apiErr = err as ApiError;
       setError(
-        apiErr.message ||
-          'Failed to load profile from GET /users/me.'
+        apiErr.message || 'Failed to load profile from GET /users/me.'
       );
     } finally {
       setLoading(false);
@@ -43,67 +47,90 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
     }
   }, [isAuthenticated, isDemoPreview]);
 
+  const displayName =
+    loadedProfile?.full_name || session?.fullName || t.home.guestName;
+  const activeAccountSummary = activeAccount
+    ? `${activeAccount.displayName} (${
+        activeAccount.accountType === 'business'
+          ? t.common.business
+          : t.common.personal
+      } • ${activeAccount.maskedAccountNumber})`
+    : t.home.noAccountSelected;
+
   return (
     <ScreenContainer>
       <View style={styles.card}>
         <View style={styles.avatar}>
           <Ionicons name="person" size={40} color={COLORS.textOnPrimary} />
         </View>
-        <Text style={styles.name}>
-          {loadedProfile?.full_name || session?.fullName || 'SwarPay User'}
-        </Text>
+        <Text style={styles.name}>{displayName}</Text>
         <Text style={styles.subtitle}>
-          {isDemoPreview ? 'Demo Preview Profile' : 'Authenticated Profile'}
+          {isDemoPreview
+            ? t.profile.demoProfileLabel
+            : t.profile.authProfileLabel}
         </Text>
       </View>
 
+      <VoiceActionButton
+        mode="speak"
+        label={t.profile.readProfileAloud}
+        textToSpeak={`${displayName}. ${t.profile.activeAccountLabel}: ${activeAccountSummary}`}
+        style={styles.buttonGap}
+      />
+
       {isDemoPreview ? (
-        <ErrorMessage
-          variant="warning"
-          message="Demo Preview Mode: Sign in with a verified backend session to load real profile data from GET /users/me."
-        />
+        <ErrorMessage variant="warning" message={t.profile.demoNotice} />
       ) : null}
 
       <ErrorMessage message={error} variant="error" />
-      {loading ? <LoadingIndicator message="Loading profile..." /> : null}
+      {loading ? <LoadingIndicator message={t.common.loading} /> : null}
 
       {loadedProfile ? (
         <View style={styles.detailsCard}>
           <View style={styles.row}>
-            <Text style={styles.label}>Mobile Number</Text>
+            <Text style={styles.label}>{t.profile.mobileLabel}</Text>
             <Text style={styles.value}>{loadedProfile.phone}</Text>
           </View>
           <View style={styles.row}>
-            <Text style={styles.label}>Email</Text>
+            <Text style={styles.label}>{t.profile.emailLabel}</Text>
             <Text style={styles.value}>{loadedProfile.email}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.label}>Account Type</Text>
-            <Text style={styles.value}>{loadedProfile.account_type}</Text>
           </View>
         </View>
       ) : null}
 
       <View style={styles.bankCard}>
-        <Text style={styles.bankTitle}>Bank Accounts</Text>
-        <Text style={styles.bankNote}>
-          Explicit Personal / Business bank account linking and management APIs
-          are Pending – Member 2.
-        </Text>
+        <Text style={styles.bankTitle}>{t.profile.activeAccountLabel}</Text>
+        <Text style={styles.bankNote}>{activeAccountSummary}</Text>
       </View>
+
+      <PrimaryButton
+        title={t.profile.manageAccountsButton}
+        iconName="card-outline"
+        onPress={() => navigation.navigate('ManageAccounts')}
+        variant="primary"
+        style={styles.buttonGap}
+      />
+
+      <PrimaryButton
+        title={t.profile.replayTutorialButton}
+        iconName="school-outline"
+        onPress={() => navigation.navigate('Tutorial')}
+        variant="secondary"
+        style={styles.buttonGap}
+      />
 
       {isAuthenticated && !loading ? (
         <PrimaryButton
-          title="Refresh Profile"
+          title={t.profile.refreshButton}
           iconName="refresh-outline"
-          onPress={fetchProfile}
+          onPress={() => void fetchProfile()}
           variant="secondary"
           style={styles.buttonGap}
         />
       ) : null}
 
       <PrimaryButton
-        title="Back to Home"
+        title={t.common.backToHome}
         iconName="home-outline"
         onPress={() => navigation.navigate('Home')}
         variant="outline"
@@ -171,7 +198,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   bankNote: {
-    ...TYPOGRAPHY.caption,
+    ...TYPOGRAPHY.body,
     color: COLORS.primaryDark,
   },
   buttonGap: {

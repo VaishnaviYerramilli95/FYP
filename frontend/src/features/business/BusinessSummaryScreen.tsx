@@ -6,9 +6,12 @@ import {
   LoadingIndicator,
   PrimaryButton,
   ScreenContainer,
+  VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { transactionService } from '../../services/api';
+import { formatAmountForSpeech } from '../../services/speech';
 import { ApiError, AppScreenProps, BusinessSummaryResponse } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { formatCurrencyINR } from '../../utils/validation';
@@ -16,12 +19,12 @@ import { formatCurrencyINR } from '../../utils/validation';
 /**
  * Placeholder & API-wired screen for Member 4 (Daily Business Summary).
  * Calls GET /transactions/business/summary when authenticated as a business user.
- * Note: Member 2's endpoint currently returns all-time totals instead of today's totals.
  */
 export const BusinessSummaryScreen: React.FC<
   AppScreenProps<'BusinessSummary'>
 > = ({ navigation }) => {
   const { isAuthenticated, isDemoPreview, session } = useAuth();
+  const { language, t } = useLanguage();
   const [summary, setSummary] = useState<BusinessSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,73 +44,83 @@ export const BusinessSummaryScreen: React.FC<
   }, []);
 
   useEffect(() => {
-    if (isAuthenticated && !isDemoPreview && session?.accountType === 'business') {
+    if (
+      isAuthenticated &&
+      !isDemoPreview &&
+      session?.accountType === 'business'
+    ) {
       void loadSummary();
     }
   }, [isAuthenticated, isDemoPreview, session?.accountType, loadSummary]);
+
+  const speechText = summary
+    ? `${summary.business_name}. ${t.business.allTimeIncome}: ${formatAmountForSpeech(
+        summary.total_income,
+        language
+      )}. ${t.business.allTimeExpenses}: ${formatAmountForSpeech(
+        summary.total_expenses,
+        language
+      )}.`
+    : `${t.business.screenTitle}. ${t.business.subtitle}`;
 
   return (
     <ScreenContainer>
       <View style={styles.headerCard}>
         <Ionicons name="storefront-outline" size={40} color={COLORS.primary} />
-        <Text style={styles.title}>Business Summary</Text>
-        <Text style={styles.subtitle}>
-          Integration Ready for Member 4 (Daily Income & Expense Tracking)
-        </Text>
+        <Text style={styles.title}>{t.business.screenTitle}</Text>
+        <Text style={styles.subtitle}>{t.business.subtitle}</Text>
       </View>
 
+      <VoiceActionButton
+        mode="speak"
+        label={t.business.readSummaryAloud}
+        textToSpeak={speechText}
+        style={styles.buttonGap}
+      />
+
       {isDemoPreview || !isAuthenticated ? (
-        <ErrorMessage
-          variant="warning"
-          message="Demo Preview Mode: Sign in with a verified Business account to query GET /transactions/business/summary."
-        />
+        <ErrorMessage variant="warning" message={t.business.demoNotice} />
       ) : session?.accountType !== 'business' ? (
-        <ErrorMessage
-          variant="warning"
-          message="Current backend restricts GET /transactions/business/summary to accounts with account_type = 'business'."
-        />
+        <ErrorMessage variant="warning" message={t.business.notBusinessNotice} />
       ) : null}
 
       <ErrorMessage message={error} variant="error" />
 
-      {loading ? <LoadingIndicator message="Loading business summary..." /> : null}
+      {loading ? <LoadingIndicator message={t.common.loading} /> : null}
 
       {summary ? (
         <View style={styles.metricsCard}>
           <Text style={styles.businessName}>{summary.business_name}</Text>
           <View style={styles.scopeBadge}>
-            <Text style={styles.scopeBadgeText}>
-              Scope: All-Time Totals (Daily filter Pending – Member 2)
-            </Text>
+            <Text style={styles.scopeBadgeText}>{t.business.scopeBadge}</Text>
           </View>
           <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>All-Time Income</Text>
+            <Text style={styles.metricLabel}>{t.business.allTimeIncome}</Text>
             <Text style={[styles.metricValue, styles.incomeText]}>
-              {formatCurrencyINR(summary.total_income)} ({summary.income_transactions} txns)
+              {formatCurrencyINR(summary.total_income)} (
+              {summary.income_transactions} {t.business.txnsSuffix})
             </Text>
           </View>
           <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>All-Time Expenses</Text>
+            <Text style={styles.metricLabel}>{t.business.allTimeExpenses}</Text>
             <Text style={[styles.metricValue, styles.expenseText]}>
-              {formatCurrencyINR(summary.total_expenses)} ({summary.expense_transactions} txns)
+              {formatCurrencyINR(summary.total_expenses)} (
+              {summary.expense_transactions} {t.business.txnsSuffix})
             </Text>
           </View>
           <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Current Balance</Text>
+            <Text style={styles.metricLabel}>{t.business.currentBalance}</Text>
             <Text style={styles.metricValue}>
               {formatCurrencyINR(summary.current_balance)}
             </Text>
           </View>
-          <Text style={styles.noteText}>
-            Note: These totals are all-time backend figures, not today-only
-            daily totals. Daily summary filtering is Pending – Member 2.
-          </Text>
+          <Text style={styles.noteText}>{t.business.allTimeFootnote}</Text>
         </View>
       ) : null}
 
       {isAuthenticated && session?.accountType === 'business' && !loading ? (
         <PrimaryButton
-          title={error ? 'Retry' : 'Refresh Summary'}
+          title={error ? t.common.retry : t.business.refreshButton}
           iconName="refresh-outline"
           onPress={() => void loadSummary()}
           variant="secondary"
@@ -116,7 +129,7 @@ export const BusinessSummaryScreen: React.FC<
       ) : null}
 
       <PrimaryButton
-        title="Back to Home"
+        title={t.common.backToHome}
         iconName="home-outline"
         onPress={() => navigation.navigate('Home')}
         variant="outline"

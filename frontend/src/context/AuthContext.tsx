@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useState,
 } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   authService,
   isApiConfigured,
@@ -25,6 +26,8 @@ import {
   saveAuthToken,
 } from '../utils/tokenStorage';
 
+const TUTORIAL_COMPLETED_KEY = 'swarpay_tutorial_completed';
+
 export interface AuthActionResult {
   success: boolean;
   errorMessage?: string;
@@ -34,6 +37,8 @@ interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
   isDemoPreview: boolean;
+  hasCompletedTutorial: boolean;
+  showTutorialOnEntry: boolean;
   session: AuthSession | null;
   profile: UserProfile | null;
   signInWithMobilePin: (
@@ -45,7 +50,8 @@ interface AuthContextValue {
   signInWithLegacyBackend: (
     payload: BackendLoginRequest
   ) => Promise<AuthActionResult>;
-  enterDemoPreview: () => void;
+  enterDemoPreview: (openTutorial?: boolean) => void;
+  markTutorialCompleted: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -59,12 +65,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [session, setSession] = useState<AuthSession | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isDemoPreview, setIsDemoPreview] = useState(false);
+  const [hasCompletedTutorial, setHasCompletedTutorial] = useState(false);
+  const [showTutorialOnEntry, setShowTutorialOnEntry] = useState(false);
 
   const signOut = useCallback(async () => {
     await clearAuthToken();
     setSession(null);
     setProfile(null);
     setIsDemoPreview(false);
+    setShowTutorialOnEntry(false);
   }, []);
 
   useEffect(() => {
@@ -79,7 +88,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     async function restoreSession() {
       try {
-        const token = await getAuthToken();
+        const [token, tutorialFlag] = await Promise.all([
+          getAuthToken(),
+          AsyncStorage.getItem(TUTORIAL_COMPLETED_KEY),
+        ]);
+
+        if (active && tutorialFlag === 'true') {
+          setHasCompletedTutorial(true);
+        }
+
         if (!token || !isApiConfigured()) {
           return;
         }
@@ -112,6 +129,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
+  const markTutorialCompleted = useCallback(async () => {
+    setHasCompletedTutorial(true);
+    setShowTutorialOnEntry(false);
+    try {
+      await AsyncStorage.setItem(TUTORIAL_COMPLETED_KEY, 'true');
+    } catch {
+      // Non-fatal persistence error.
+    }
+  }, []);
+
   /**
    * Agreed Mobile + PIN login flow.
    * Member 2's current backend (/users/login) expects { email, password, account_type }.
@@ -130,7 +157,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       return {
         success: false,
         errorMessage:
-          'Backend mismatch: Member 2’s POST /users/login currently requires email, password, and account_type instead of mobile number + PIN. Use "Preview UI (Demo Mode)" below to inspect screens until Member 2 aligns the auth API.',
+          'Backend mismatch: Member 2’s POST /users/login currently requires email, password, and account_type instead of mobile number + PIN (Pending – Member 2).',
       };
     },
     []
@@ -161,7 +188,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   /**
    * Real backend login helper matching Member 2's current POST /users/login contract.
-   * Kept separated for integration testing once a backend server is running.
    */
   const signInWithLegacyBackend = useCallback(
     async (payload: BackendLoginRequest): Promise<AuthActionResult> => {
@@ -169,6 +195,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         const res = await authService.login(payload);
         await saveAuthToken(res.access_token);
         setIsDemoPreview(false);
+        setShowTutorialOnEntry(!hasCompletedTutorial);
         setSession({
           accessToken: res.access_token,
           fullName: res.full_name,
@@ -184,7 +211,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         return { success: false, errorMessage: message };
       }
     },
-    []
+    [hasCompletedTutorial]
   );
 
   const refreshProfile = useCallback(async () => {
@@ -196,12 +223,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [session, isDemoPreview]);
 
   /**
-   * Local UI preview mode for reviewing screens and navigation without pretending
+   * Local UI preview mode for inspecting screens and navigation without pretending
    * backend authentication succeeded.
    */
-  const enterDemoPreview = useCallback(() => {
+  const enterDemoPreview = useCallback((openTutorial = false) => {
     setSession(null);
     setProfile(null);
+    setShowTutorialOnEntry(openTutorial);
     setIsDemoPreview(true);
   }, []);
 
@@ -211,12 +239,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isLoading,
         isAuthenticated: Boolean(session),
         isDemoPreview,
+        hasCompletedTutorial,
+        showTutorialOnEntry,
         session,
         profile,
         signInWithMobilePin,
         registerWithMobilePin,
         signInWithLegacyBackend,
         enterDemoPreview,
+        markTutorialCompleted,
         refreshProfile,
         signOut,
       }}

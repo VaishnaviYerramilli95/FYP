@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -7,9 +7,12 @@ import {
   LoadingIndicator,
   PrimaryButton,
   ScreenContainer,
+  VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { transactionService } from '../../services/api';
+import { formatAmountForSpeech } from '../../services/speech';
 import { ApiError, AppScreenProps, TransactionItem } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { formatCurrencyINR, formatDateTime } from '../../utils/validation';
@@ -18,9 +21,11 @@ export const TransactionHistoryScreen: React.FC<
   AppScreenProps<'TransactionHistory'>
 > = ({ navigation }) => {
   const { isAuthenticated, isDemoPreview, profile, session } = useAuth();
+  const { language, t } = useLanguage();
   const [items, setItems] = useState<TransactionItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedTx, setSelectedTx] = useState<TransactionItem | null>(null);
 
   const currentUserEmail = (
     profile?.email ||
@@ -50,19 +55,37 @@ export const TransactionHistoryScreen: React.FC<
     }, [isAuthenticated, isDemoPreview, fetchHistory])
   );
 
+  const buildSummarySpeech = (tx: TransactionItem): string => {
+    const isOutgoing =
+      Boolean(currentUserEmail) &&
+      tx.sender_email.toLowerCase() === currentUserEmail;
+    const counterparty = isOutgoing
+      ? `${t.history.toLabel} ${tx.receiver_email}`
+      : `${t.history.fromLabel} ${tx.sender_email}`;
+    const amountSpeech = formatAmountForSpeech(tx.amount, language);
+    const dateSpeech = formatDateTime(tx.created_at);
+    const noteSpeech = tx.description ? `${t.history.noteLabel}: ${tx.description}.` : '';
+    return `${counterparty}. ${amountSpeech}. ${t.history.dateLabel}: ${dateSpeech}. ${t.history.statusLabel}: ${tx.status}. ${noteSpeech}`;
+  };
+
   return (
     <ScreenContainer>
-      <Text style={styles.title}>Transaction History</Text>
+      <Text style={styles.title}>{t.history.screenTitle}</Text>
+      <Text style={styles.hint}>{t.history.tapToInspectHint}</Text>
+
+      <VoiceActionButton
+        mode="speak"
+        label={t.common.listenInstructions}
+        textToSpeak={t.history.tapToInspectHint}
+        style={styles.voiceGap}
+      />
 
       {isDemoPreview || !isAuthenticated ? (
-        <ErrorMessage
-          variant="warning"
-          message="Demo Preview Mode: No fake transactions are shown. Sign in with a verified backend session to fetch GET /transactions/history."
-        />
+        <ErrorMessage variant="warning" message={t.history.demoNotice} />
       ) : null}
 
       <ErrorMessage message={error} variant="error" />
-      {loading ? <LoadingIndicator message="Loading transactions..." /> : null}
+      {loading ? <LoadingIndicator message={t.common.loading} /> : null}
 
       {!loading && isAuthenticated && items.length === 0 && !error ? (
         <View style={styles.emptyCard}>
@@ -71,7 +94,7 @@ export const TransactionHistoryScreen: React.FC<
             size={36}
             color={COLORS.textSecondary}
           />
-          <Text style={styles.emptyText}>No transactions found yet.</Text>
+          <Text style={styles.emptyText}>{t.history.emptyState}</Text>
         </View>
       ) : null}
 
@@ -85,14 +108,20 @@ export const TransactionHistoryScreen: React.FC<
           !isOutgoing;
 
         const directionLabel = isOutgoing
-          ? 'SENT'
+          ? t.history.sentBadge
           : isIncoming
-            ? 'RECEIVED'
+            ? t.history.receivedBadge
             : tx.transaction_type.toUpperCase();
         const amountPrefix = isOutgoing ? '- ' : isIncoming ? '+ ' : '';
 
         return (
-          <View key={tx.transaction_id} style={styles.txCard}>
+          <TouchableOpacity
+            key={tx.transaction_id}
+            activeOpacity={0.85}
+            onPress={() => setSelectedTx(tx)}
+            accessibilityRole="button"
+            style={styles.txCard}
+          >
             <View style={styles.txHeader}>
               <View style={styles.directionRow}>
                 <Ionicons
@@ -133,19 +162,25 @@ export const TransactionHistoryScreen: React.FC<
               </View>
             </View>
 
-            <Text style={styles.txMeta}>From: {tx.sender_email}</Text>
-            <Text style={styles.txMeta}>To: {tx.receiver_email}</Text>
+            <Text style={styles.txMeta}>
+              {t.history.fromLabel}: {tx.sender_email}
+            </Text>
+            <Text style={styles.txMeta}>
+              {t.history.toLabel}: {tx.receiver_email}
+            </Text>
             {tx.description ? (
-              <Text style={styles.txMeta}>Note: {tx.description}</Text>
+              <Text style={styles.txMeta}>
+                {t.history.noteLabel}: {tx.description}
+              </Text>
             ) : null}
             <Text style={styles.txDate}>{formatDateTime(tx.created_at)}</Text>
-          </View>
+          </TouchableOpacity>
         );
       })}
 
       {isAuthenticated && !loading ? (
         <PrimaryButton
-          title={error ? 'Retry' : 'Refresh History'}
+          title={error ? t.common.retry : t.history.refreshButton}
           iconName="refresh-outline"
           onPress={() => void fetchHistory()}
           variant="secondary"
@@ -154,11 +189,77 @@ export const TransactionHistoryScreen: React.FC<
       ) : null}
 
       <PrimaryButton
-        title="Back to Home"
+        title={t.common.backToHome}
         iconName="home-outline"
         onPress={() => navigation.navigate('Home')}
         variant="outline"
       />
+
+      <Modal visible={Boolean(selectedTx)} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            {selectedTx ? (
+              <>
+                <Text style={styles.modalTitle}>{t.history.detailTitle}</Text>
+                <Text style={styles.detailAmount}>
+                  {formatCurrencyINR(selectedTx.amount)}
+                </Text>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.history.fromLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {selectedTx.sender_email}
+                  </Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.history.toLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {selectedTx.receiver_email}
+                  </Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.history.dateLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {formatDateTime(selectedTx.created_at)}
+                  </Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.history.statusLabel}</Text>
+                  <Text style={styles.detailValue}>{selectedTx.status}</Text>
+                </View>
+                {selectedTx.description ? (
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>{t.history.noteLabel}</Text>
+                    <Text style={styles.detailValue}>
+                      {selectedTx.description}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>
+                    {t.history.referenceLabel}
+                  </Text>
+                  <Text style={styles.detailValue}>
+                    {selectedTx.transaction_id}
+                  </Text>
+                </View>
+
+                <VoiceActionButton
+                  mode="speak"
+                  label={t.history.speakSummaryButton}
+                  textToSpeak={buildSummarySpeech(selectedTx)}
+                  style={styles.modalVoiceBtn}
+                />
+
+                <PrimaryButton
+                  title={t.history.closeDetailButton}
+                  onPress={() => setSelectedTx(null)}
+                  variant="outline"
+                />
+              </>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </ScreenContainer>
   );
 };
@@ -166,6 +267,13 @@ export const TransactionHistoryScreen: React.FC<
 const styles = StyleSheet.create({
   title: {
     ...TYPOGRAPHY.heading,
+    marginBottom: 4,
+  },
+  hint: {
+    ...TYPOGRAPHY.caption,
+    marginBottom: SPACING.sm,
+  },
+  voiceGap: {
     marginBottom: SPACING.md,
   },
   emptyCard: {
@@ -238,5 +346,42 @@ const styles = StyleSheet.create({
   },
   buttonGap: {
     marginBottom: SPACING.sm,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
+    padding: SPACING.lg,
+  },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    padding: SPACING.lg,
+  },
+  modalTitle: {
+    ...TYPOGRAPHY.heading,
+    textAlign: 'center',
+    marginBottom: SPACING.xs,
+  },
+  detailAmount: {
+    ...TYPOGRAPHY.title,
+    color: COLORS.primary,
+    textAlign: 'center',
+    marginBottom: SPACING.md,
+  },
+  detailRow: {
+    paddingVertical: SPACING.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  detailLabel: {
+    ...TYPOGRAPHY.caption,
+  },
+  detailValue: {
+    ...TYPOGRAPHY.body,
+    fontWeight: '600',
+  },
+  modalVoiceBtn: {
+    marginVertical: SPACING.md,
   },
 });

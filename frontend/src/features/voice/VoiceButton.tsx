@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../../context/LanguageContext';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { VoiceButtonProps } from './types';
 
@@ -11,17 +12,20 @@ import { VoiceButtonProps } from './types';
 export const VoiceButton: React.FC<VoiceButtonProps> = ({
   onPress,
   isListening = false,
-  label = 'Speak in Telugu',
-  teluguLabel = 'తెలుగులో మాట్లాడండి',
+  label,
+  teluguLabel,
   disabled = false,
 }) => {
+  const { t } = useLanguage();
+  const titleText = label || t.home.voiceGuideButton;
+  const subText = teluguLabel || t.common.telugu;
   return (
     <TouchableOpacity
       activeOpacity={0.85}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={`${label} (${teluguLabel})`}
+      accessibilityLabel={`${titleText} (${subText})`}
       style={[
         styles.container,
         isListening ? styles.listening : null,
@@ -36,8 +40,8 @@ export const VoiceButton: React.FC<VoiceButtonProps> = ({
         />
       </View>
       <View style={styles.textBlock}>
-        <Text style={styles.title}>{label}</Text>
-        <Text style={styles.subtitle}>{teluguLabel}</Text>
+        <Text style={styles.title}>{titleText}</Text>
+        <Text style={styles.subtitle}>{subText}</Text>
       </View>
       <Ionicons
         name="chevron-forward"

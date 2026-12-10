@@ -1,52 +1,49 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { PrimaryButton, ScreenContainer } from '../../components';
+import {
+  PrimaryButton,
+  ScreenContainer,
+  VoiceActionButton,
+} from '../../components';
+import { useLanguage } from '../../context/LanguageContext';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
 /**
  * Placeholder screen for Member 4 (QR Scanning & Simulated QR Payment).
- * Member 4 will implement camera permission handling, QR scanning,
- * unsupported-QR validation, recipient confirmation, and handoff to SendMoney.
  */
 export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
   navigation,
 }) => {
+  const { t } = useLanguage();
+
   return (
     <ScreenContainer>
       <View style={styles.card}>
         <View style={styles.iconBox}>
           <Ionicons name="qr-code-outline" size={64} color={COLORS.primary} />
         </View>
-        <Text style={styles.title}>Scan QR to Pay</Text>
-        <Text style={styles.description}>
-          Module Ready for Member 4: Camera permission handling, QR scanning,
-          format validation, recipient confirmation, and handoff to Send Money.
-        </Text>
+        <Text style={styles.title}>{t.qr.screenTitle}</Text>
+        <Text style={styles.description}>{t.qr.description}</Text>
+
+        <VoiceActionButton
+          mode="speak"
+          label={t.qr.readInstructionsAloud}
+          textToSpeak={t.qr.description}
+          style={styles.buttonGap}
+        />
 
         <View style={styles.contractBox}>
-          <Text style={styles.contractTitle}>Member 4 Integration Contract</Text>
-          <Text style={styles.contractItem}>
-            1. Camera Permission: Request permission safely via{' '}
-            QrPermissionStatus
-          </Text>
-          <Text style={styles.contractItem}>
-            2. Format Validation: Return QrParseResult (reject non-payment /
-            unsupported QR formats safely)
-          </Text>
-          <Text style={styles.contractItem}>
-            3. Confirmation & Handoff: Navigate to SendMoney with{' '}
-            ParsedQrRecipient params
-          </Text>
-          <Text style={styles.contractItem}>
-            4. Backend Dependency: Recipient lookup & phone/UPI transfer in
-            POST /transactions/send (Pending – Member 2)
-          </Text>
+          <Text style={styles.contractTitle}>{t.qr.contractTitle}</Text>
+          <Text style={styles.contractItem}>{t.qr.step1}</Text>
+          <Text style={styles.contractItem}>{t.qr.step2}</Text>
+          <Text style={styles.contractItem}>{t.qr.step3}</Text>
+          <Text style={styles.contractItem}>{t.qr.step4}</Text>
         </View>
 
         <PrimaryButton
-          title="Go to Send Money"
+          title={t.qr.goToSendMoney}
           iconName="send-outline"
           onPress={() => navigation.navigate('SendMoney')}
           variant="secondary"
@@ -54,7 +51,7 @@ export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
         />
 
         <PrimaryButton
-          title="Back to Home"
+          title={t.common.backToHome}
           iconName="home-outline"
           onPress={() => navigation.navigate('Home')}
           variant="outline"

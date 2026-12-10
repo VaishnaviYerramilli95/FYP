@@ -7,8 +7,10 @@ import {
   LoadingIndicator,
   PrimaryButton,
   ScreenContainer,
+  VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { AuthScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
@@ -21,12 +23,14 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
   navigation,
 }) => {
   const { signInWithMobilePin, enterDemoPreview } = useAuth();
+  const { t, speak } = useLanguage();
 
   const [mobile, setMobile] = useState('');
   const [pin, setPin] = useState('');
   const [mobileError, setMobileError] = useState<string | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleMobileChange = (value: string) => {
@@ -42,12 +46,17 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
   };
 
   const handleLogin = async () => {
-    const nextMobileError = validateMobileNumber(mobile);
-    const nextPinError = validatePin(pin);
+    if (submitting) {
+      return;
+    }
+
+    const nextMobileError = validateMobileNumber(mobile, t.validation);
+    const nextPinError = validatePin(pin, t.validation);
 
     setMobileError(nextMobileError);
     setPinError(nextPinError);
     setFormError(null);
+    setSuccessMessage(null);
 
     if (nextMobileError || nextPinError) {
       return;
@@ -60,9 +69,15 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
         pin,
       });
 
+      setPin('');
+
       if (!result.success) {
         setFormError(result.errorMessage || 'Login could not be completed.');
+        return;
       }
+
+      setSuccessMessage(t.auth.loginSuccessMessage);
+      void speak(t.auth.loginSuccessSpeech);
     } finally {
       setSubmitting(false);
     }
@@ -72,25 +87,29 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
     <ScreenContainer>
       <View style={styles.brandHeader}>
         <View style={styles.logoCircle}>
-          <Ionicons name="mic" size={36} color={COLORS.textOnPrimary} />
+          <Ionicons name="mic" size={34} color={COLORS.textOnPrimary} />
         </View>
-        <Text style={styles.brandTitle}>SwarPay</Text>
-        <Text style={styles.brandSubtitle}>
-          Voice-First UPI Payment Assistant
-        </Text>
-        <Text style={styles.teluguSubtitle}>
-          స్వర్‌పే • సులభమైన వాయిస్ చెల్లింపులు
-        </Text>
+        <Text style={styles.brandTitle}>{t.common.appName}</Text>
+        <Text style={styles.brandSubtitle}>{t.common.appTagline}</Text>
       </View>
 
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Login with Mobile & PIN</Text>
+        <Text style={styles.cardTitle}>{t.auth.loginTitle}</Text>
+        <Text style={styles.cardSubtitle}>{t.auth.loginSubtitle}</Text>
+
+        <VoiceActionButton
+          mode="speak"
+          label={t.common.listenInstructions}
+          textToSpeak={t.auth.loginVoicePrompt}
+          style={styles.voiceGap}
+        />
 
         <ErrorMessage message={formError} variant="error" />
+        <ErrorMessage message={successMessage} variant="success" />
 
         <InputField
-          label="Mobile Number"
-          placeholder="Enter 10-digit mobile number"
+          label={t.auth.mobileLabel}
+          placeholder={t.auth.mobilePlaceholder}
           value={mobile}
           onChangeText={handleMobileChange}
           keyboardType="phone-pad"
@@ -98,11 +117,14 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
           leftIcon="call-outline"
           error={mobileError}
           editable={!submitting}
+          speakOnBlur
+          formatReadback={(val) => `${t.auth.mobileLabel}: ${val.split('').join(' ')}`}
+          onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
         />
 
         <InputField
-          label="UPI PIN"
-          placeholder="Enter 4 or 6 digit PIN"
+          label={t.auth.pinLabel}
+          placeholder={t.auth.pinPlaceholder}
           value={pin}
           onChangeText={handlePinChange}
           keyboardType="number-pad"
@@ -114,12 +136,12 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
         />
 
         {submitting ? (
-          <LoadingIndicator message="Verifying with SwarPay server..." />
+          <LoadingIndicator message={t.auth.verifyingLogin} />
         ) : (
           <PrimaryButton
-            title="Login"
+            title={t.auth.loginButton}
             iconName="log-in-outline"
-            onPress={handleLogin}
+            onPress={() => void handleLogin()}
             variant="primary"
           />
         )}
@@ -131,21 +153,20 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
           accessibilityRole="button"
         >
           <Text style={styles.registerLinkText}>
-            New to SwarPay?{' '}
-            <Text style={styles.registerLinkBold}>Register Here</Text>
+            {t.auth.newUserLinkPrefix}{' '}
+            <Text style={styles.registerLinkBold}>
+              {t.auth.newUserLinkAction}
+            </Text>
           </Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.demoCard}>
-        <Text style={styles.demoInfo}>
-          UI Preview: Backend currently expects email + password. You can inspect
-          the common Home and placeholder screens without faking login.
-        </Text>
+        <Text style={styles.demoInfo}>{t.welcome.demoPreviewHint}</Text>
         <PrimaryButton
-          title="Preview App Screens (Demo Mode)"
+          title={t.welcome.demoPreviewButton}
           iconName="eye-outline"
-          onPress={enterDemoPreview}
+          onPress={() => enterDemoPreview(false)}
           variant="outline"
           disabled={submitting}
         />
@@ -157,31 +178,23 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
 const styles = StyleSheet.create({
   brandHeader: {
     alignItems: 'center',
-    marginTop: SPACING.md,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.md,
   },
   logoCircle: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: RADII.full,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: SPACING.sm,
+    marginBottom: SPACING.xs,
   },
   brandTitle: {
     ...TYPOGRAPHY.title,
     color: COLORS.primary,
   },
   brandSubtitle: {
-    ...TYPOGRAPHY.body,
-    color: COLORS.textSecondary,
-    textAlign: 'center',
-  },
-  teluguSubtitle: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.secondaryDark,
-    marginTop: 2,
     textAlign: 'center',
   },
   card: {
@@ -193,6 +206,13 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     ...TYPOGRAPHY.heading,
+    marginBottom: 4,
+  },
+  cardSubtitle: {
+    ...TYPOGRAPHY.caption,
+    marginBottom: SPACING.md,
+  },
+  voiceGap: {
     marginBottom: SPACING.md,
   },
   registerLink: {
@@ -209,7 +229,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   demoCard: {
-    marginTop: SPACING.lg,
+    marginTop: SPACING.md,
     backgroundColor: COLORS.primaryLight,
     borderRadius: RADII.md,
     padding: SPACING.md,

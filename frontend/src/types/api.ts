@@ -1,9 +1,31 @@
 export type AccountType = 'personal' | 'business';
+export type AppLanguage = 'en' | 'te';
 
 export interface ApiError {
   status: number | null;
   message: string;
   isNetworkError: boolean;
+}
+
+/**
+ * Simulated bank account entity (separate from user profile).
+ * Stored locally for academic MVP until Member 2 adds /bank-accounts APIs.
+ */
+export interface BankAccount {
+  id: string;
+  displayName: string;
+  accountType: AccountType;
+  maskedAccountNumber: string;
+  upiId?: string;
+  isSimulated: true;
+  createdAt: string;
+}
+
+export interface BankAccountDraft {
+  displayName: string;
+  accountType: AccountType;
+  rawAccountNumber: string;
+  upiId?: string;
 }
 
 /**
@@ -15,12 +37,13 @@ export interface MobilePinLoginPayload {
 }
 
 /**
- * Agreed Mobile + PIN registration payload (pending Member 2 backend alignment).
+ * Agreed Mobile + PIN registration payload with initial simulated bank account.
  */
 export interface MobilePinRegisterPayload {
   full_name: string;
   phone: string;
   pin: string;
+  initialAccount: BankAccountDraft;
 }
 
 /**
@@ -147,4 +170,11 @@ export interface AuthSession {
   accountType: AccountType;
   phone?: string;
   email?: string;
+}
+
+export interface HelpChatMessage {
+  id: string;
+  sender: 'user' | 'assistant';
+  text: string;
+  timestamp: string;
 }
