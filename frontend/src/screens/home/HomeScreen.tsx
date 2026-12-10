@@ -25,7 +25,8 @@ interface DashboardTile {
 export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
   navigation,
 }) => {
-  const { session, isDemoPreview, signOut } = useAuth();
+  const { session, isDemoPreview, loginNotice, clearLoginNotice, signOut } =
+    useAuth();
   const { activeAccount } = useBankAccounts();
   const { language, toggleLanguage, t } = useLanguage();
 
@@ -156,6 +157,17 @@ export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
           </Text>
         </TouchableOpacity>
       </View>
+
+      {loginNotice ? (
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={clearLoginNotice}
+          accessibilityRole="button"
+          accessibilityLabel={loginNotice}
+        >
+          <ErrorMessage variant="success" message={loginNotice} />
+        </TouchableOpacity>
+      ) : null}
 
       {isDemoPreview ? (
         <ErrorMessage variant="warning" message={t.common.demoModeBanner} />

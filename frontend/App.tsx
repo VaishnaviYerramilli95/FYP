@@ -10,12 +10,12 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <LanguageProvider>
-        <BankAccountProvider>
-          <AuthProvider>
+        <AuthProvider>
+          <BankAccountProvider>
             <StatusBar style="light" />
             <AppNavigator />
-          </AuthProvider>
-        </BankAccountProvider>
+          </BankAccountProvider>
+        </AuthProvider>
       </LanguageProvider>
     </SafeAreaProvider>
   );

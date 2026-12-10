@@ -31,6 +31,9 @@ export interface TranslationDictionary {
     speaking: string;
     stopVoice: string;
     voiceInputSoon: string;
+    apiNotConfiguredError: string;
+    serverUnreachableError: string;
+    unexpectedError: string;
   };
   welcome: {
     title: string;
@@ -89,6 +92,9 @@ export interface TranslationDictionary {
     registerVoicePrompt: string;
     showLabel: string;
     hideLabel: string;
+    loginFailedError: string;
+    registerFailedError: string;
+    mobilePinMismatchError: string;
   };
   validation: {
     fullNameRequired: string;
@@ -148,30 +154,45 @@ export interface TranslationDictionary {
     pendingBackendBanner: string;
     activeBadge: string;
     selectButton: string;
+    detailsButton: string;
     removeButton: string;
     addAccountTitle: string;
     addAccountButton: string;
     confirmRemoveTitle: string;
     confirmRemoveMessage: string;
+    detailsModalTitle: string;
+    detailsNameLabel: string;
+    detailsTypeLabel: string;
+    detailsNumberLabel: string;
+    detailsUpiLabel: string;
+    detailsStatusLabel: string;
+    detailsSimulatedNotice: string;
     emptyList: string;
     voiceSummaryPrefix: string;
     readAccountsAloud: string;
+    ownerIsolatedNotice: string;
   };
   balance: {
     screenTitle: string;
     subtitle: string;
+    selectAccountLabel: string;
     accountBalanceLabel: string;
     hiddenValue: string;
     unavailableValue: string;
+    enterPinPrompt: string;
     revealButton: string;
     hideButton: string;
+    speakBalanceButton: string;
+    balanceSpeechPrefix: string;
     pendingMessage: string;
     demoOrAuthMessage: string;
     checkingMessage: string;
     voicePending: string;
+    noAccountSelectedError: string;
   };
   sendMoney: {
     screenTitle: string;
+    simulatedUpiBanner: string;
     backendLimitNote: string;
     recipientMethodLabel: string;
     methodContacts: string;
@@ -209,6 +230,9 @@ export interface TranslationDictionary {
     processingMessage: string;
     demoBlockedError: string;
     recipientEmailRequiredForBackend: string;
+    pinVerificationPendingError: string;
+    transferFailedError: string;
+    recipientVerifiedPrefix: string;
     voiceFieldPrompt: string;
   };
   history: {
@@ -222,30 +246,59 @@ export interface TranslationDictionary {
     noteLabel: string;
     dateLabel: string;
     statusLabel: string;
+    statusCompleted: string;
+    statusPending: string;
+    statusFailed: string;
     referenceLabel: string;
     refreshButton: string;
     detailTitle: string;
     speakSummaryButton: string;
     closeDetailButton: string;
     tapToInspectHint: string;
+    loadFailedError: string;
   };
   business: {
     screenTitle: string;
     subtitle: string;
     demoNotice: string;
     notBusinessNotice: string;
+    scopeBadgeDaily: string;
     scopeBadge: string;
+    dailyIncome: string;
+    dailyExpenses: string;
     allTimeIncome: string;
     allTimeExpenses: string;
+    netBalance: string;
+    transactionCount: string;
     currentBalance: string;
     txnsSuffix: string;
     allTimeFootnote: string;
     refreshButton: string;
     readSummaryAloud: string;
+    loadFailedError: string;
+    todaySpeechPrefix: string;
   };
   qr: {
     screenTitle: string;
     description: string;
+    permissionTitle: string;
+    permissionGranted: string;
+    permissionDenied: string;
+    permissionUndetermined: string;
+    requestPermissionBtn: string;
+    scannerPlaceholderNote: string;
+    testPayloadLabel: string;
+    testPayloadPlaceholder: string;
+    parseQrButton: string;
+    sampleValidBtn: string;
+    sampleInvalidBtn: string;
+    invalidQrError: string;
+    confirmedCardTitle: string;
+    merchantLabel: string;
+    upiLabel: string;
+    phoneLabel: string;
+    presetAmountLabel: string;
+    confirmAndProceed: string;
     contractTitle: string;
     step1: string;
     step2: string;
@@ -256,6 +309,7 @@ export interface TranslationDictionary {
   };
   help: {
     screenTitle: string;
+    ruleBasedBadge: string;
     welcomeMessage: string;
     inputPlaceholder: string;
     sendQuestionButton: string;
@@ -264,7 +318,20 @@ export interface TranslationDictionary {
     quickPromptsTitle: string;
     openTutorialButton: string;
     speakLastAnswer: string;
-    quickTopics: Array<{ id: string; question: string; answer: string }>;
+    openModulePrefix: string;
+    quickTopics: Array<{
+      id: string;
+      question: string;
+      answer: string;
+      route:
+        | 'ScanQR'
+        | 'SendMoney'
+        | 'Balance'
+        | 'ManageAccounts'
+        | 'TransactionHistory'
+        | 'Tutorial';
+      actionLabel: string;
+    }>;
   };
   voice: {
     screenTitle: string;
@@ -283,10 +350,13 @@ export interface TranslationDictionary {
     mobileLabel: string;
     emailLabel: string;
     activeAccountLabel: string;
+    availableTypesLabel: string;
+    allAccountsLabel: string;
     manageAccountsButton: string;
     replayTutorialButton: string;
     refreshButton: string;
     readProfileAloud: string;
+    loadFailedError: string;
   };
   settings: {
     screenTitle: string;
@@ -344,6 +414,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       stopVoice: 'Stop Voice',
       voiceInputSoon:
         'Live Telugu speech recognition will be connected by Member 3 (BHASHINI). You can type using your keyboard now.',
+      apiNotConfiguredError:
+        'Backend API URL is not configured (set EXPO_PUBLIC_API_BASE_URL in frontend/.env).',
+      serverUnreachableError:
+        'Unable to reach the SwarPay server. Please check your connection and backend server.',
+      unexpectedError: 'An unexpected error occurred. Please try again.',
     },
     welcome: {
       title: 'Welcome to SwarPay',
@@ -411,6 +486,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'Enter your full name, mobile number, and create a secret PIN. Then enter a simulated account name and choose Personal or Business.',
       showLabel: 'Show',
       hideLabel: 'Hide',
+      loginFailedError: 'Login could not be completed. Please try again.',
+      registerFailedError: 'Registration could not be completed. Please try again.',
+      mobilePinMismatchError:
+        'Backend authentication mismatch: current backend /users/register and /users/login expect email and password instead of mobile number and PIN (Pending – Member 2).',
     },
     validation: {
       fullNameRequired: 'Please enter your full name.',
@@ -444,66 +523,66 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         {
           title: 'Welcome to SwarPay',
           description:
-            'SwarPay helps you send money, scan QR codes, and check your account using simple screens and Telugu or English voice guidance.',
+            'SwarPay is a simulated voice-first digital payment app designed to help you pay easily in Telugu or English.',
           voiceText:
-            'Step 1. Welcome to SwarPay. SwarPay helps you make digital payments easily with simple screens and voice guidance.',
-          highlightTip: 'Large buttons and voice help are available on every screen.',
+            'Step 1. Welcome to SwarPay. SwarPay is a simple voice-guided payment app in Telugu and English.',
+          highlightTip: 'Large buttons and voice instructions are available on every screen.',
         },
         {
-          title: 'How to Scan a QR Code',
+          title: 'Login & Account Management',
           description:
-            'Tap the large Scan QR card at the top of the Home screen, point your camera at a shop QR code, verify the receiver name, and confirm with your PIN.',
+            'Sign in safely with your mobile number and secret PIN. Add and switch between Personal and Business accounts anytime.',
           voiceText:
-            'Step 2. To pay a shop, tap the large Scan QR button on Home, check the receiver name, enter the amount, and confirm with your PIN.',
-          highlightTip: 'Always verify the recipient name before confirming.',
+            'Step 2. Log in with your mobile number and secret PIN. Use Manage Accounts to add or switch Personal and Business accounts.',
+          highlightTip: 'Business Summary appears only when a Business account is selected.',
         },
         {
-          title: 'How to Send Money',
+          title: 'Language Selection',
           description:
-            'Tap Send Money, choose a contact or enter a mobile number or UPI ID, enter the amount, listen to the readback summary, and confirm with your PIN.',
+            'Tap the Telugu / English button at the top-right of the Home screen anytime to change all text and voice output.',
           voiceText:
-            'Step 3. Tap Send Money to pay a contact, mobile number, or UPI ID. SwarPay reads out the receiver and amount before you enter your PIN.',
+            'Step 3. Tap the language button at the top right of Home anytime to switch between Telugu and English.',
+          highlightTip: 'Your chosen language is saved automatically.',
+        },
+        {
+          title: 'QR Scanning & Payment',
+          description:
+            'Tap the large Scan QR card at the top of Home, point your camera at a shop QR code, check the receiver name, and confirm with your PIN.',
+          voiceText:
+            'Step 4. Tap the large Scan QR card on Home, check the receiver name, enter the amount, and confirm with your PIN.',
+          highlightTip: 'SwarPay rejects non-payment QR codes automatically.',
+        },
+        {
+          title: 'Send Money',
+          description:
+            'Send money using Contacts, Mobile Number, or UPI ID. SwarPay reads out the receiver and amount before you enter your PIN.',
+          voiceText:
+            'Step 5. Open Send Money to pay a contact, mobile number, or UPI ID. Listen to the readback summary before entering your PIN.',
           highlightTip: 'SwarPay never speaks your secret PIN aloud.',
         },
         {
-          title: 'How to Check Balance',
+          title: 'Balance Enquiry',
           description:
-            'Your balance stays hidden by default for privacy. Open Check Balance and tap Reveal Balance to verify and view your balance safely.',
+            'Your balance stays hidden by default for privacy. Select an account, verify your PIN, and tap Reveal Balance to see it safely.',
           voiceText:
-            'Step 4. Your balance is kept hidden for safety. Open Check Balance and tap Reveal Balance whenever you want to see it.',
-          highlightTip: 'Hidden by default so others nearby cannot see your money.',
+            'Step 6. Your balance stays hidden by default. Open Check Balance, select an account, verify your PIN, and tap to reveal it.',
+          highlightTip: 'Hidden by default so others nearby cannot see your balance.',
         },
         {
-          title: 'How to View Transaction History',
+          title: 'Transaction History',
           description:
-            'Open Transaction History to see money you sent or received. Tap any transaction to open its detailed summary and hear it spoken aloud.',
+            'View money sent and received in Transaction History. Tap any item to view full details and tap Speak Summary to listen.',
           voiceText:
-            'Step 5. Open Transaction History to view past payments. Tap any payment and press Speak Summary to hear the details.',
+            'Step 7. Open Transaction History to view past payments. Tap any transaction to read or hear its full summary.',
           highlightTip: 'Green shows money received; red shows money sent.',
         },
         {
-          title: 'How to Use Voice Commands',
+          title: 'Help & Guidance',
           description:
-            'Tap the Speak / Voice button on Home or any screen to give commands or listen to screen instructions in Telugu or English.',
+            'Open Help anytime to ask questions by typing or voice, hear spoken answers, jump to any screen, or replay this tutorial.',
           voiceText:
-            'Step 6. Use the Voice button on any screen to listen to guidance or trigger voice navigation commands.',
-          highlightTip: 'Voice commands connect directly to shared app screens.',
-        },
-        {
-          title: 'How to Use Help and Guidance',
-          description:
-            'Open Help anytime to ask questions in a simple chat window, hear spoken answers, or replay this step-by-step tutorial.',
-          voiceText:
-            'Step 7. Open Help anytime for chat guidance with spoken answers, or open Guidance to replay this tutorial.',
-          highlightTip: 'Replayable anytime from Home or Profile.',
-        },
-        {
-          title: 'Switch Languages & Manage Accounts',
-          description:
-            'Use the language button at the top-right to switch between Telugu and English anytime, and use Manage Accounts to add or switch Personal and Business accounts.',
-          voiceText:
-            'Step 8. Switch between Telugu and English from the top bar anytime, and manage multiple Personal or Business accounts in Manage Accounts.',
-          highlightTip: 'Business Summary appears automatically when a Business account is active.',
+            'Step 8. Open Help anytime for chat answers, voice support, or to replay this step-by-step tutorial.',
+          highlightTip: 'You can reopen Guidance anytime from Home or Profile.',
         },
       ],
     },
@@ -537,49 +616,66 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       subtitle:
         'Add multiple simulated bank accounts and switch between Personal and Business accounts.',
       pendingBackendBanner:
-        'Backend Sync Pending – Member 2: Bank account APIs (/bank-accounts) are not yet implemented in the backend. Simulated academic accounts are stored locally on device.',
+        'Backend Sync Pending – Member 2: Bank account APIs (/bank-accounts) are not yet available. Accounts are scoped to the current user profile locally.',
       activeBadge: 'ACTIVE',
       selectButton: 'Set Active',
+      detailsButton: 'Details',
       removeButton: 'Remove',
       addAccountTitle: 'Add Simulated Bank Account',
       addAccountButton: 'Add Account',
       confirmRemoveTitle: 'Remove Account?',
       confirmRemoveMessage:
         'Are you sure you want to remove this simulated account?',
+      detailsModalTitle: 'Account Details',
+      detailsNameLabel: 'Account Name',
+      detailsTypeLabel: 'Account Type',
+      detailsNumberLabel: 'Masked Account Number',
+      detailsUpiLabel: 'Simulated UPI ID',
+      detailsStatusLabel: 'Ownership & Status',
+      detailsSimulatedNotice:
+        'Simulated academic account. No real bank funds or credentials are stored.',
       emptyList: 'No simulated accounts added yet. Add one below.',
       voiceSummaryPrefix: 'Active account is',
       readAccountsAloud: 'Read Active Account Aloud',
+      ownerIsolatedNotice: 'Scoped to signed-in profile',
     },
     balance: {
       screenTitle: 'Check Balance',
       subtitle: 'Your balance stays hidden by default for privacy.',
+      selectAccountLabel: 'Select Account',
       accountBalanceLabel: 'Account Balance',
       hiddenValue: '₹ ••••••',
       unavailableValue: 'Unavailable',
-      revealButton: 'Tap to Reveal Balance',
+      enterPinPrompt: 'Enter your 4 or 6 digit PIN to verify and view balance',
+      revealButton: 'Verify PIN & Reveal Balance',
       hideButton: 'Hide Balance',
+      speakBalanceButton: 'Speak Balance Aloud',
+      balanceSpeechPrefix: 'Available simulated balance for',
       pendingMessage:
-        'Balance enquiry will be available after backend integration.',
+        'Balance enquiry API (POST /accounts/balance and POST /users/verify-pin) is pending Member 2 backend integration.',
       demoOrAuthMessage:
-        'Balance enquiry will be available after backend integration. Sign in with a verified account once Member 2 adds the balance endpoint.',
-      checkingMessage: 'Checking balance with SwarPay server...',
+        'Demo Preview Mode: Sign in with an authenticated backend account to fetch live balance.',
+      checkingMessage: 'Verifying PIN & fetching balance from SwarPay server...',
       voicePending:
-        'Balance enquiry will be available after backend integration.',
+        'Balance enquiry requires backend authentication and balance API integration.',
+      noAccountSelectedError: 'Please add or select an account first in Manage Accounts.',
     },
     sendMoney: {
       screenTitle: 'Send Money',
+      simulatedUpiBanner:
+        'Simulated UPI Academic Project — No real bank transfer or real money movement is performed.',
       backendLimitNote:
-        'Backend note: Current POST /transactions/send requires receiver email. Mobile number, UPI ID, and contact lookup are Pending – Member 2.',
+        'Backend note: Current POST /transactions/send requires receiver email. Mobile, UPI ID, lookup, and PIN verification endpoints are Pending – Member 2.',
       recipientMethodLabel: 'Choose Recipient Method',
       methodContacts: 'Contacts',
       methodMobile: 'Mobile',
       methodUpi: 'UPI ID',
-      methodEmail: 'Email (API)',
+      methodEmail: 'Email (Compatibility)',
       pickFromContactsBtn: 'Choose from Phone Contacts',
       contactsDeniedError:
         'Contacts permission was denied. Please grant permission or enter the mobile number / UPI ID manually.',
       contactsUnavailableWeb:
-        'Phone contact picker is available on Android/iOS mobile devices. Please enter mobile number, UPI ID, or email below.',
+        'Phone contact picker is available on Android/iOS mobile devices. Please enter mobile number or UPI ID below.',
       contactsEmpty: 'No contacts with phone numbers were found on this device.',
       chooseContactTitle: 'Select a Contact',
       selectedRecipientLabel: 'Selected Recipient',
@@ -587,7 +683,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       mobileInputPlaceholder: 'Enter 10-digit mobile number',
       upiInputLabel: 'Recipient UPI ID',
       upiInputPlaceholder: 'e.g. shop@swarpay',
-      emailInputLabel: 'Recipient Email (Current Backend Field)',
+      emailInputLabel: 'Recipient Email (Legacy Compatibility)',
       emailInputPlaceholder: 'receiver@example.com',
       amountLabel: 'Amount (₹)',
       amountPlaceholder: 'Enter amount (e.g. 250)',
@@ -601,18 +697,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       defaultNote: 'Payment',
       pinConfirmLabel: 'Enter UPI PIN to Confirm',
       pinPendingNote:
-        'PIN Verification: Enter your 4 or 6 digit PIN to confirm. Backend PIN verification is Pending – Member 2 (PIN is never stored or spoken).',
+        'PIN is verified securely with the backend before transfer and is never stored or spoken aloud.',
       readDetailsAloud: 'Read Payment Details Aloud',
       confirmAndPayButton: 'Confirm & Pay',
       editDetailsButton: 'Edit Details',
       viewHistoryButton: 'View Transaction History',
-      processingMessage: 'Processing simulated transfer...',
+      processingMessage: 'Verifying PIN and processing simulated transfer...',
       demoBlockedError:
         'Demo Preview Mode: Cannot confirm simulated payment without an authenticated backend session.',
       recipientEmailRequiredForBackend:
-        'Current backend POST /transactions/send requires a valid receiver email. Mobile/UPI transfer support is Pending – Member 2.',
+        'Backend recipient lookup & mobile/UPI transfer endpoints (/transactions/lookup, phone/UPI in /transactions/send) are Pending – Member 2.',
+      pinVerificationPendingError:
+        'Backend PIN verification endpoint (POST /users/verify-pin) is Pending – Member 2. Transfer cannot proceed without backend PIN verification.',
+      transferFailedError: 'Transfer could not be completed. Please try again.',
+      recipientVerifiedPrefix: 'Verified recipient',
       voiceFieldPrompt:
-        'Enter the recipient, amount, and optional note. SwarPay will read the summary aloud before you enter your PIN.',
+        'Choose recipient, enter amount and optional note. SwarPay will read back the summary before you enter your PIN.',
     },
     history: {
       screenTitle: 'Transaction History',
@@ -626,35 +726,66 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       noteLabel: 'Note',
       dateLabel: 'Date',
       statusLabel: 'Status',
+      statusCompleted: 'Completed',
+      statusPending: 'Pending',
+      statusFailed: 'Failed',
       referenceLabel: 'Reference ID',
       refreshButton: 'Refresh History',
       detailTitle: 'Transaction Summary',
       speakSummaryButton: 'Speak Summary',
       closeDetailButton: 'Close',
       tapToInspectHint: 'Tap any transaction for full summary & voice readback',
+      loadFailedError: 'Unable to load transaction history.',
     },
     business: {
       screenTitle: 'Business Summary',
       subtitle:
-        'Integration Ready for Member 4 (Daily Income & Expense Tracking)',
+        'Daily Income, Expenses & Net Balance for Active Business Account',
       demoNotice:
         'Demo Preview Mode: Sign in with a verified Business account to query GET /transactions/business/summary.',
       notBusinessNotice:
-        'Current backend restricts GET /transactions/business/summary to accounts with account_type = "business".',
-      scopeBadge: 'Scope: All-Time Totals (Daily filter Pending – Member 2)',
+        'Business Summary is available only when the currently selected account is a Business account.',
+      scopeBadgeDaily: 'Scope: Today’s Daily Summary',
+      scopeBadge: 'Scope: All-Time Backend Totals (Daily filter Pending – Member 2)',
+      dailyIncome: 'Today’s Income',
+      dailyExpenses: 'Today’s Expenses',
       allTimeIncome: 'All-Time Income',
       allTimeExpenses: 'All-Time Expenses',
+      netBalance: 'Net Balance',
+      transactionCount: 'Total Transactions',
       currentBalance: 'Current Balance',
       txnsSuffix: 'txns',
       allTimeFootnote:
-        'Note: These totals are all-time backend figures, not today-only daily totals. Daily summary filtering is Pending – Member 2.',
+        'Note: Current backend returned all-time figures without a today-only summary_date. They are labelled accurately as all-time totals.',
       refreshButton: 'Refresh Summary',
       readSummaryAloud: 'Speak Business Summary',
+      loadFailedError: 'Unable to fetch business summary.',
+      todaySpeechPrefix: 'Today’s business summary for',
     },
     qr: {
       screenTitle: 'Scan QR to Pay',
       description:
-        'Module Ready for Member 4: Camera permission handling, QR scanning, format validation, recipient confirmation, and handoff to Send Money.',
+        'Grant camera permission to scan a UPI payment QR code, validate the recipient, and proceed to Send Money.',
+      permissionTitle: 'Camera Permission Status',
+      permissionGranted: 'Camera access granted. Ready for Member 4 live camera scanner.',
+      permissionDenied: 'Camera access denied. Grant permission or validate a UPI QR payload below.',
+      permissionUndetermined: 'Camera permission is required to scan QR codes.',
+      requestPermissionBtn: 'Enable Camera Permission',
+      scannerPlaceholderNote:
+        'Member 4 will mount the live camera barcode preview here. Use the UPI QR validator below to test valid payment QR parsing and invalid QR rejection.',
+      testPayloadLabel: 'QR Payload to Validate',
+      testPayloadPlaceholder: 'upi://pay?pa=shop@swarpay&pn=Kirana%20Store&am=150',
+      parseQrButton: 'Validate & Parse QR',
+      sampleValidBtn: 'Try Valid UPI QR',
+      sampleInvalidBtn: 'Try Invalid QR',
+      invalidQrError:
+        'Invalid QR code. Only valid UPI payment QR codes (upi://pay?pa=...) are accepted.',
+      confirmedCardTitle: 'Verified Payment QR Recipient',
+      merchantLabel: 'Recipient / Shop',
+      upiLabel: 'UPI ID',
+      phoneLabel: 'Mobile',
+      presetAmountLabel: 'Preset Amount',
+      confirmAndProceed: 'Confirm & Open Send Money',
       contractTitle: 'Member 4 Integration Contract',
       step1: '1. Camera Permission: Request permission safely via QrPermissionStatus',
       step2:
@@ -663,45 +794,56 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         '3. Confirmation & Handoff: Confirm recipient and navigate to SendMoney with ParsedQrRecipient',
       step4:
         '4. Backend Dependency: Recipient lookup & phone/UPI transfer in POST /transactions/send (Pending – Member 2)',
-      goToSendMoney: 'Go to Send Money',
+      goToSendMoney: 'Go to Send Money Manually',
       readInstructionsAloud: 'Listen to QR Instructions',
     },
     help: {
       screenTitle: 'Help & Support Chat',
+      ruleBasedBadge:
+        'Rule-Based Guided Assistant (Offline FAQ Fallback — No external LLM key configured)',
       welcomeMessage:
         'Hello! Ask me how to scan QR codes, send money, check balance, or manage your accounts.',
       inputPlaceholder: 'Type your question here...',
       sendQuestionButton: 'Ask',
       micInputButton: 'Voice Input',
       micPendingNotice:
-        'Microphone voice transcription will connect to Member 3 (BHASHINI STT). Tap a quick topic or type a question below.',
+        'Live voice transcription connects to Member 3 (BHASHINI STT). Tap a quick topic or type a question below.',
       quickPromptsTitle: 'Quick Help Topics',
       openTutorialButton: 'Open Step-by-Step Tutorial',
       speakLastAnswer: 'Speak Answer',
+      openModulePrefix: 'Open',
       quickTopics: [
         {
           id: 'qr',
           question: 'How do I pay by scanning a QR code?',
           answer:
             'Tap the large Scan QR card on Home, point the camera at the shop QR code, verify the shop name, enter the amount, and confirm with your PIN.',
+          route: 'ScanQR',
+          actionLabel: 'Open Scan QR',
         },
         {
           id: 'send',
           question: 'How do I send money to a mobile number?',
           answer:
             'Tap Send Money, choose Contacts or Mobile, enter the amount, listen to the payment summary readback, and confirm with your secret PIN.',
+          route: 'SendMoney',
+          actionLabel: 'Open Send Money',
         },
         {
           id: 'balance',
           question: 'Why is my balance hidden?',
           answer:
             'Your balance stays hidden by default so others nearby cannot see it. Open Check Balance and tap Reveal Balance to check it safely.',
+          route: 'Balance',
+          actionLabel: 'Open Check Balance',
         },
         {
           id: 'accounts',
           question: 'How do I switch between Personal and Business accounts?',
           answer:
             'Open Manage Accounts from Home to add accounts or select which account is active. Business Summary appears whenever a Business account is selected.',
+          route: 'ManageAccounts',
+          actionLabel: 'Open Manage Accounts',
         },
       ],
     },
@@ -726,10 +868,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       mobileLabel: 'Mobile Number',
       emailLabel: 'Email',
       activeAccountLabel: 'Active Simulated Account',
+      availableTypesLabel: 'Available Account Types',
+      allAccountsLabel: 'Linked Simulated Accounts',
       manageAccountsButton: 'Manage Bank Accounts',
       replayTutorialButton: 'Replay Guided Tutorial',
       refreshButton: 'Refresh Profile',
       readProfileAloud: 'Read Profile Aloud',
+      loadFailedError: 'Failed to load profile from backend.',
     },
     settings: {
       screenTitle: 'Settings',
@@ -786,6 +931,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       stopVoice: 'మాట ఆపండి',
       voiceInputSoon:
         'లైవ్ తెలుగు వాయిస్ గుర్తింపు త్వరలో మెంబర్ 3 (భాషిణి) ద్వారా జతచేయబడుతుంది. ప్రస్తుతం కీబోర్డ్ ద్వారా టైప్ చేయవచ్చు.',
+      apiNotConfiguredError:
+        'బ్యాకెండ్ API URL సెట్ చేయబడలేదు (frontend/.env లో EXPO_PUBLIC_API_BASE_URL ఇవ్వండి).',
+      serverUnreachableError:
+        'స్వర్‌పే సర్వర్‌ను చేరుకోలేకపోయాము. మీ ఇంటర్నెట్ మరియు బ్యాకెండ్ సర్వర్‌ను తనిఖీ చేయండి.',
+      unexpectedError: 'అనుకోని లోపం ఏర్పడింది. దయచేసి మళ్ళీ ప్రయత్నించండి.',
     },
     welcome: {
       title: 'స్వర్‌పేకు స్వాగతం',
@@ -853,6 +1003,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'మీ పూర్తి పేరు, మొబైల్ నంబర్, పిన్ మరియు మొదటి డెమో బ్యాంకు ఖాతా వివరాలు నమోదు చేయండి.',
       showLabel: 'చూపించు',
       hideLabel: 'దాచు',
+      loginFailedError: 'లాగిన్ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      registerFailedError: 'రిజిస్ట్రేషన్ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      mobilePinMismatchError:
+        'బ్యాకెండ్ సరిపోలిక లేదు: ప్రస్తుత బ్యాకెండ్ /users/register మరియు /users/login మొబైల్ నంబర్ & పిన్‌కు బదులుగా ఈమెయిల్ & పాస్‌వర్డ్ అడుగుతున్నాయి (మెంబర్ 2 వద్ద పెండింగ్).',
     },
     validation: {
       fullNameRequired: 'దయచేసి మీ పూర్తి పేరు నమోదు చేయండి.',
@@ -886,66 +1040,66 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         {
           title: 'స్వర్‌పేకు స్వాగతం',
           description:
-            'స్వర్‌పే ద్వారా మీరు తెలుగు లేదా ఇంగ్లీష్ వాయిస్ సహాయంతో సులభంగా డబ్బు పంపవచ్చు, QR స్కాన్ చేయవచ్చు మరియు బ్యాలెన్స్ చూడవచ్చు.',
+            'స్వర్‌పే అనేది తెలుగు మరియు ఇంగ్లీష్ వాయిస్ సహాయంతో సులభంగా చెల్లింపులు చేయడానికి రూపొందించిన డెమో యాప్.',
           voiceText:
-            'మొదటి దశ. స్వర్‌పేకు స్వాగతం. తెలుగు వాయిస్ సహాయంతో మీరు సులభంగా డిజిటల్ చెల్లింపులు చేయవచ్చు.',
-          highlightTip: 'ప్రతి స్క్రీన్‌లో పెద్ద బటన్లు మరియు వాయిస్ సహాయం ఉంటుంది.',
+            'మొదటి దశ. స్వర్‌పేకు స్వాగతం. తెలుగు మరియు ఇంగ్లీష్ వాయిస్ సహాయంతో మీరు సులభంగా చెల్లింపులు చేయవచ్చు.',
+          highlightTip: 'ప్రతి స్క్రీన్‌లో పెద్ద బటన్లు మరియు వాయిస్ సూచనలు ఉంటాయి.',
         },
         {
-          title: 'QR కోడ్ ఎలా స్కాన్ చేయాలి',
+          title: 'లాగిన్ & ఖాతాల నిర్వహణ',
           description:
-            'హోమ్ స్క్రీన్ పైభాగంలో ఉన్న పెద్ద QR స్కాన్ కార్డును నొక్కి, షాప్ QR కోడ్‌ను స్కాన్ చేసి, పేరు సరిచూసి పిన్‌తో చెల్లించండి.',
+            'మీ మొబైల్ నంబర్ మరియు రహస్య పిన్‌తో సురక్షితంగా లాగిన్ అవ్వండి. వ్యక్తిగత మరియు వ్యాపార ఖాతాలను జతచేసి మార్చుకోండి.',
           voiceText:
-            'రెండవ దశ. షాప్‌లో చెల్లించడానికి హోమ్ స్క్రీన్ పైనున్న QR స్కాన్ బటన్ నొక్కి, పేరు చూసి పిన్‌తో చెల్లించండి.',
-          highlightTip: 'డబ్బు పంపే ముందు రిసీవర్ పేరును తప్పక సరిచూడండి.',
+            'రెండవ దశ. మొబైల్ నంబర్ మరియు పిన్‌తో లాగిన్ అవ్వండి. ఖాతాల నిర్వహణలో వ్యక్తిగత మరియు వ్యాపార ఖాతాలను మార్చుకోవచ్చు.',
+          highlightTip: 'వ్యాపార ఖాతా ఎంచుకున్నప్పుడే వ్యాపార సారాంశం కనిపిస్తుంది.',
         },
         {
-          title: 'డబ్బు ఎలా పంపాలి',
+          title: 'భాష ఎంపిక',
           description:
-            'డబ్బు పంపండి నొక్కి, కాంటాక్ట్, మొబైల్ నంబర్ లేదా UPI ID ఎంచుకొని మొత్తం నమోదు చేయండి. పిన్ ఇచ్చే ముందు వివరాలు వినిపించబడతాయి.',
+            'హోమ్ స్క్రీన్ పైభాగం కుడివైపున ఉన్న తెలుగు / ఇంగ్లీష్ బటన్ నొక్కి ఎప్పుడైనా భాష మరియు వాయిస్ మార్చుకోండి.',
           voiceText:
-            'మూడవ దశ. డబ్బు పంపండి నొక్కి మొబైల్ నంబర్ లేదా UPI ID ద్వారా డబ్బు పంపవచ్చు. పిన్ ఎప్పుడూ బయటకు చెప్పబడదు.',
+            'మూడవ దశ. హోమ్ పైభాగంలో ఉన్న భాష బటన్‌తో తెలుగు మరియు ఇంగ్లీష్ ఎప్పుడైనా మార్చుకోవచ్చు.',
+          highlightTip: 'మీరు ఎంచుకున్న భాష యాప్ మళ్ళీ తెరిచినప్పుడు కూడా ఉంటుంది.',
+        },
+        {
+          title: 'QR స్కాన్ & చెల్లింపు',
+          description:
+            'హోమ్ పైభాగంలో ఉన్న పెద్ద QR స్కాన్ కార్డు నొక్కి, షాప్ QR కోడ్ స్కాన్ చేసి, పేరు సరిచూసి పిన్‌తో చెల్లించండి.',
+          voiceText:
+            'నాలుగవ దశ. హోమ్ పైనున్న QR స్కాన్ నొక్కి, స్వీకర్త పేరు సరిచూసి పిన్‌తో చెల్లించండి.',
+          highlightTip: 'చెల్లని QR కోడ్‌లను స్వర్‌పే వెంటనే తిరస్కరిస్తుంది.',
+        },
+        {
+          title: 'డబ్బు పంపండి',
+          description:
+            'కాంటాక్ట్స్, మొబైల్ నంబర్ లేదా UPI ID ద్వారా డబ్బు పంపండి. పిన్ ఇచ్చే ముందు పేరు మరియు మొత్తం వినిపించబడతాయి.',
+          voiceText:
+            'ఐదవ దశ. డబ్బు పంపండి తెరిచి కాంటాక్ట్, మొబైల్ లేదా UPI ద్వారా పంపండి. పిన్ ఎప్పుడూ బయటకు చెప్పబడదు.',
           highlightTip: 'మీ రహస్య పిన్ ఎప్పటికీ వాయిస్‌లో చదవబడదు.',
         },
         {
-          title: 'బ్యాలెన్స్ ఎలా చూడాలి',
+          title: 'బ్యాలెన్స్ విచారణ',
           description:
-            'భద్రత కోసం మీ బ్యాలెన్స్ దాచబడి ఉంటుంది. బ్యాలెన్స్ చూడండి తెరిచి, బ్యాలెన్స్ చూపించు బటన్ నొక్కిన తర్వాతే కనిపిస్తుంది.',
+            'భద్రత కోసం మీ బ్యాలెన్స్ దాచబడి ఉంటుంది. ఖాతా ఎంచుకుని, పిన్ నిర్ధారించి బ్యాలెన్స్ చూపించు నొక్కితేనే కనిపిస్తుంది.',
           voiceText:
-            'నాలుగవ దశ. భద్రత కోసం మీ బ్యాలెన్స్ దాచి ఉంచబడుతుంది. మీరు నొక్కినప్పుడే బ్యాలెన్స్ చూపించబడుతుంది.',
+            'ఆరవ దశ. భద్రత కోసం మీ బ్యాలెన్స్ దాచి ఉంచబడుతుంది. పిన్ నిర్ధారించి బటన్ నొక్కినప్పుడే కనిపిస్తుంది.',
           highlightTip: 'పక్కన ఉన్నవారికి మీ బ్యాలెన్స్ కనిపించకుండా ఉంటుంది.',
         },
         {
-          title: 'లావాదేవీల చరిత్ర ఎలా చూడాలి',
+          title: 'లావాదేవీల చరిత్ర',
           description:
-            'లావాదేవీల చరిత్రలో పంపిన మరియు వచ్చిన చెల్లింపులను చూడవచ్చు. ఏదైనా చెల్లింపుపై నొక్కి పూర్తి సారాంశాన్ని వినవచ్చు.',
+            'పంపిన మరియు వచ్చిన చెల్లింపులను లావాదేవీల చరిత్రలో చూడండి. ఏదైనా చెల్లింపుపై నొక్కి పూర్తి సారాంశం వినండి.',
           voiceText:
-            'ఐదవ దశ. లావాదేవీల చరిత్రలో పాత చెల్లింపులన్నీ ఉంటాయి. ఏదైనా చెల్లింపును నొక్కి సారాంశం వినవచ్చు.',
+            'ఏడవ దశ. లావాదేవీల చరిత్రలో పాత చెల్లింపులు చూడవచ్చు. ఏదైనా చెల్లింపుపై నొక్కి సారాంశం వినవచ్చు.',
           highlightTip: 'ఆకుపచ్చ రంగు వచ్చిన డబ్బును, ఎరుపు రంగు పంపిన డబ్బును చూపిస్తుంది.',
         },
         {
-          title: 'వాయిస్ కమాండ్లు ఎలా ఉపయోగించాలి',
+          title: 'సహాయం మరియు మార్గదర్శి',
           description:
-            'ప్రతి స్క్రీన్‌లో ఉన్న వాయిస్ బటన్ నొక్కి తెలుగు లేదా ఇంగ్లీష్‌లో సూచనలు వినవచ్చు లేదా కమాండ్లు ఇవ్వవచ్చు.',
+            'సహాయం తెరిచి టైప్ చేసి లేదా వాయిస్ ద్వారా ప్రశ్నలు అడగండి, సమాధానాలు వినండి, లేదా ఈ మార్గదర్శిని మళ్ళీ చూడండి.',
           voiceText:
-            'ఆరవ దశ. ఏ స్క్రీన్‌లోనైనా వాయిస్ బటన్ నొక్కి సూచనలు వినండి లేదా వాయిస్ నావిగేషన్ ఉపయోగించండి.',
-          highlightTip: 'వాయిస్ కమాండ్లు నేరుగా యాప్ స్క్రీన్లను తెరుస్తాయి.',
-        },
-        {
-          title: 'సహాయం మరియు మార్గదర్శి ఎలా వాడాలి',
-          description:
-            'సహాయం స్క్రీన్‌లో చాట్ ద్వారా ప్రశ్నలు అడగవచ్చు, సమాధానాలు వినవచ్చు, మరియు మార్గదర్శిని ఎప్పుడైనా మళ్ళీ చూడవచ్చు.',
-          voiceText:
-            'ఏడవ దశ. సందేహాలు ఉంటే సహాయం చాట్ తెరవండి లేదా మార్గదర్శి ద్వారా మళ్ళీ నేర్చుకోండి.',
-          highlightTip: 'హోమ్ మరియు ప్రొఫైల్ నుండి ఎప్పుడైనా చూడవచ్చు.',
-        },
-        {
-          title: 'భాష మార్చడం & ఖాతాల నిర్వహణ',
-          description:
-            'పైభాగంలో ఉన్న భాష బటన్‌తో తెలుగు మరియు ఇంగ్లీష్ మార్చుకోవచ్చు. ఖాతాల నిర్వహణలో వ్యక్తిగత మరియు వ్యాపార ఖాతాలను జతచేయవచ్చు.',
-          voiceText:
-            'ఎనిమిదవ దశ. పైనున్న భాష బటన్‌తో తెలుగు ఇంగ్లీష్ మార్చుకోండి. వ్యాపార ఖాతా ఎంచుకుంటే వ్యాపార సారాంశం కనిపిస్తుంది.',
-          highlightTip: 'వ్యాపార ఖాతా ఎంచుకున్నప్పుడే వ్యాపార సారాంశం కనిపిస్తుంది.',
+            'ఎనిమిదవ దశ. సందేహాలకు సహాయం తెరవండి లేదా మార్గదర్శిని మళ్ళీ ప్రారంభించండి.',
+          highlightTip: 'హోమ్ మరియు ప్రొఫైల్ నుండి ఎప్పుడైనా మళ్ళీ చూడవచ్చు.',
         },
       ],
     },
@@ -979,47 +1133,65 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       subtitle:
         'అనేక డెమో బ్యాంకు ఖాతాలను జతచేసి వ్యక్తిగతం లేదా వ్యాపారం ఎంచుకోండి.',
       pendingBackendBanner:
-        'బ్యాకెండ్ పెండింగ్ – మెంబర్ 2: బ్యాంకు ఖాతాల API (/bank-accounts) ఇంకా సిద్ధం కాలేదు. ప్రస్తుతానికి డెమో ఖాతాలు ఫోన్‌లో సేవ్ అవుతాయి.',
+        'బ్యాకెండ్ పెండింగ్ – మెంబర్ 2: బ్యాంకు ఖాతాల API (/bank-accounts) ఇంకా సిద్ధం కాలేదు. ఖాతాలు ప్రస్తుత వినియోగదారుడి ప్రొఫైల్‌కు మాత్రమే వేరుగా సేవ్ అవుతాయి.',
       activeBadge: 'చురుకుగా ఉంది',
       selectButton: 'ఎంచుకోండి',
+      detailsButton: 'వివరాలు',
       removeButton: 'తొలగించండి',
       addAccountTitle: 'కొత్త డెమో బ్యాంకు ఖాతా జతచేయండి',
       addAccountButton: 'ఖాతా జతచేయండి',
       confirmRemoveTitle: 'ఖాతా తొలగించాలా?',
       confirmRemoveMessage:
         'మీరు ఈ డెమో ఖాతాను ఖచ్చితంగా తొలగించాలనుకుంటున్నారా?',
+      detailsModalTitle: 'ఖాతా వివరాలు',
+      detailsNameLabel: 'ఖాతా పేరు',
+      detailsTypeLabel: 'ఖాతా రకం',
+      detailsNumberLabel: 'దాచిన ఖాతా నంబర్',
+      detailsUpiLabel: 'డెమో UPI ID',
+      detailsStatusLabel: 'యాజమాన్యం & స్థితి',
+      detailsSimulatedNotice:
+        'ఇది విద్యాపరమైన డెమో ఖాతా మాత్రమే. నిజమైన బ్యాంకు డబ్బు లేదా వివరాలు నిల్వ చేయబడవు.',
       emptyList: 'ఇంకా ఏ డెమో ఖాతా జతచేయబడలేదు. క్రింద జతచేయండి.',
       voiceSummaryPrefix: 'ప్రస్తుతం ఎంచుకున్న ఖాతా',
       readAccountsAloud: 'ప్రస్తుత ఖాతా వివరాలు వినండి',
+      ownerIsolatedNotice: 'సైన్-ఇన్ చేసిన ప్రొఫైల్‌కు మాత్రమే చెందినది',
     },
     balance: {
       screenTitle: 'బ్యాలెన్స్ చూడండి',
       subtitle: 'గోప్యత కోసం మీ బ్యాలెన్స్ సాధారణంగా దాచబడి ఉంటుంది.',
+      selectAccountLabel: 'ఖాతా ఎంచుకోండి',
       accountBalanceLabel: 'ఖాతా బ్యాలెన్స్',
       hiddenValue: '₹ ••••••',
       unavailableValue: 'అందుబాటులో లేదు',
-      revealButton: 'బ్యాలెన్స్ చూపించండి',
+      enterPinPrompt: 'బ్యాలెన్స్ చూడటానికి మీ 4 లేదా 6 అంకెల పిన్ నమోదు చేయండి',
+      revealButton: 'పిన్ నిర్ధారించి బ్యాలెన్స్ చూడండి',
       hideButton: 'బ్యాలెన్స్ దాచండి',
-      pendingMessage: 'బ్యాకెండ్ జతచేసిన తర్వాత బ్యాలెన్స్ విచారణ అందుబాటులో ఉంటుంది.',
+      speakBalanceButton: 'బ్యాలెన్స్ వాయిస్‌లో వినండి',
+      balanceSpeechPrefix: 'ఎంచుకున్న ఖాతా బ్యాలెన్స్',
+      pendingMessage:
+        'బ్యాకెండ్ బ్యాలెన్స్ API (POST /accounts/balance మరియు POST /users/verify-pin) మెంబర్ 2 వద్ద పెండింగ్‌లో ఉంది.',
       demoOrAuthMessage:
-        'బ్యాకెండ్ జతచేసిన తర్వాత బ్యాలెన్స్ విచారణ అందుబాటులో ఉంటుంది. మెంబర్ 2 బ్యాలెన్స్ API ఇచ్చిన తర్వాత లాగిన్ అవ్వండి.',
-      checkingMessage: 'స్వర్‌పే సర్వర్ నుండి బ్యాలెన్స్ తనిఖీ చేస్తోంది...',
-      voicePending: 'బ్యాకెండ్ జతచేసిన తర్వాత బ్యాలెన్స్ విచారణ అందుబాటులో ఉంటుంది.',
+        'డెమో మోడ్: అసలు బ్యాలెన్స్ చూడటానికి బ్యాకెండ్ ఖాతాతో లాగిన్ అవ్వండి.',
+      checkingMessage: 'పిన్ నిర్ధారించి స్వర్‌పే సర్వర్ నుండి బ్యాలెన్స్ తెస్తోంది...',
+      voicePending: 'బ్యాలెన్స్ విచారణకు బ్యాకెండ్ లాగిన్ మరియు బ్యాలెన్స్ API అవసరం.',
+      noAccountSelectedError: 'దయచేసి ముందుగా ఖాతాల నిర్వహణలో ఒక ఖాతాను ఎంచుకోండి.',
     },
     sendMoney: {
       screenTitle: 'డబ్బు పంపండి',
+      simulatedUpiBanner:
+        'డెమో UPI విద్యాపరమైన ప్రాజెక్ట్ — నిజమైన బ్యాంకు బదిలీ లేదా నిజమైన డబ్బు పంపబడదు.',
       backendLimitNote:
-        'బ్యాకెండ్ గమనిక: ప్రస్తుత POST /transactions/send కు రిసీవర్ ఈమెయిల్ అవసరం. మొబైల్ మరియు UPI లుకప్ మెంబర్ 2 వద్ద పెండింగ్‌లో ఉంది.',
+        'బ్యాకెండ్ గమనిక: ప్రస్తుత POST /transactions/send కు రిసీవర్ ఈమెయిల్ అవసరం. మొబైల్, UPI లుకప్ మరియు పిన్ నిర్ధారణ మెంబర్ 2 వద్ద పెండింగ్‌లో ఉన్నాయి.',
       recipientMethodLabel: 'స్వీకర్త విధానాన్ని ఎంచుకోండి',
       methodContacts: 'కాంటాక్ట్స్',
       methodMobile: 'మొబైల్',
       methodUpi: 'UPI ID',
-      methodEmail: 'ఈమెయిల్ (API)',
+      methodEmail: 'ఈమెయిల్ (పాత విధానం)',
       pickFromContactsBtn: 'ఫోన్ కాంటాక్ట్స్ నుండి ఎంచుకోండి',
       contactsDeniedError:
         'కాంటాక్ట్స్ అనుమతి నిరాకరించబడింది. దయచేసి అనుమతి ఇవ్వండి లేదా నంబర్ టైప్ చేయండి.',
       contactsUnavailableWeb:
-        'ఫోన్ కాంటాక్ట్స్ మొబైల్ యాప్‌లో మాత్రమే పనిచేస్తాయి. క్రింద మొబైల్, UPI ID లేదా ఈమెయిల్ నమోదు చేయండి.',
+        'ఫోన్ కాంటాక్ట్స్ మొబైల్ యాప్‌లో మాత్రమే పనిచేస్తాయి. క్రింద మొబైల్ లేదా UPI ID నమోదు చేయండి.',
       contactsEmpty: 'ఫోన్ నంబర్లు ఉన్న కాంటాక్ట్స్ కనుగొనబడలేదు.',
       chooseContactTitle: 'కాంటాక్ట్ ఎంచుకోండి',
       selectedRecipientLabel: 'ఎంచుకున్న స్వీకర్త',
@@ -1041,16 +1213,20 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       defaultNote: 'చెల్లింపు',
       pinConfirmLabel: 'నిర్ధారించడానికి UPI పిన్ నమోదు చేయండి',
       pinPendingNote:
-        'పిన్ నిర్ధారణ: మీ 4 లేదా 6 అంకెల పిన్ నమోదు చేయండి. బ్యాకెండ్ పిన్ తనిఖీ మెంబర్ 2 వద్ద పెండింగ్‌లో ఉంది (పిన్ సేవ్ లేదా చదవబడదు).',
+        'చెల్లింపు ముందు మీ పిన్ బ్యాకెండ్ ద్వారా నిర్ధారించబడుతుంది. పిన్ ఎప్పుడూ సేవ్ లేదా చదవబడదు.',
       readDetailsAloud: 'చెల్లింపు వివరాలు వినండి',
       confirmAndPayButton: 'నిర్ధారించి చెల్లించండి',
       editDetailsButton: 'వివరాలు మార్చండి',
       viewHistoryButton: 'లావాదేవీల చరిత్ర చూడండి',
-      processingMessage: 'డెమో చెల్లింపు జరుగుతోంది...',
+      processingMessage: 'పిన్ నిర్ధారించి డెమో చెల్లింపు జరుగుతోంది...',
       demoBlockedError:
         'డెమో మోడ్‌లో చెల్లింపు నిర్ధారించబడదు. నిజమైన బ్యాకెండ్ లాగిన్ అవసరం.',
       recipientEmailRequiredForBackend:
-        'ప్రస్తుత POST /transactions/send API కు సరైన రిసీవర్ ఈమెయిల్ అవసరం. మొబైల్/UPI చెల్లింపు మెంబర్ 2 వద్ద పెండింగ్‌లో ఉంది.',
+        'మొబైల్/UPI స్వీకర్త లుకప్ మరియు చెల్లింపు API లు మెంబర్ 2 వద్ద పెండింగ్‌లో ఉన్నాయి.',
+      pinVerificationPendingError:
+        'బ్యాకెండ్ పిన్ నిర్ధారణ API (POST /users/verify-pin) మెంబర్ 2 వద్ద పెండింగ్‌లో ఉంది. పిన్ నిర్ధారణ లేకుండా చెల్లింపు జరగదు.',
+      transferFailedError: 'చెల్లింపు పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      recipientVerifiedPrefix: 'ధృవీకరించిన స్వీకర్త',
       voiceFieldPrompt:
         'స్వీకర్త, మొత్తం మరియు గమనిక నమోదు చేయండి. పిన్ ఇచ్చే ముందు వివరాలు వినిపించబడతాయి.',
     },
@@ -1066,44 +1242,77 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       noteLabel: 'గమనిక',
       dateLabel: 'తేదీ',
       statusLabel: 'స్థితి',
+      statusCompleted: 'పూర్తయింది',
+      statusPending: 'పెండింగ్',
+      statusFailed: 'విఫలమైంది',
       referenceLabel: 'రిఫరెన్స్ ID',
       refreshButton: 'మళ్ళీ లోడ్ చేయండి',
       detailTitle: 'లావాదేవీ సారాంశం',
       speakSummaryButton: 'సారాంశం వినండి',
       closeDetailButton: 'మూసివేయండి',
       tapToInspectHint: 'పూర్తి వివరాలు & వాయిస్ కోసం ఏదైనా లావాదేవీపై నొక్కండి',
+      loadFailedError: 'లావాదేవీల చరిత్ర లోడ్ కాలేదు.',
     },
     business: {
       screenTitle: 'వ్యాపార సారాంశం',
-      subtitle: 'మెంబర్ 4 కోసం సిద్ధంగా ఉంది (రోజువారీ ఆదాయం & ఖర్చులు)',
+      subtitle: 'ప్రస్తుత వ్యాపార ఖాతా యొక్క రోజువారీ ఆదాయం & ఖర్చులు',
       demoNotice:
         'డెమో మోడ్: వ్యాపార ఖాతాతో బ్యాకెండ్ లాగిన్ అయినప్పుడే వివరాలు వస్తాయి.',
       notBusinessNotice:
-        'ప్రస్తుత బ్యాకెండ్ business ఖాతాకు మాత్రమే GET /transactions/business/summary అనుమతిస్తుంది.',
+        'ప్రస్తుతం ఎంచుకున్న ఖాతా వ్యాపార ఖాతా అయినప్పుడు మాత్రమే వ్యాపార సారాంశం కనిపిస్తుంది.',
+      scopeBadgeDaily: 'పరిధి: ఈరోజు రోజువారీ సారాంశం',
       scopeBadge: 'పరిధి: మొత్తం కాలం (నేటి ఫిల్టర్ మెంబర్ 2 వద్ద పెండింగ్)',
+      dailyIncome: 'ఈరోజు ఆదాయం',
+      dailyExpenses: 'ఈరోజు ఖర్చులు',
       allTimeIncome: 'మొత్తం ఆదాయం',
       allTimeExpenses: 'మొత్తం ఖర్చులు',
+      netBalance: 'నికర బ్యాలెన్స్',
+      transactionCount: 'మొత్తం లావాదేవీలు',
       currentBalance: 'ప్రస్తుత బ్యాలెన్స్',
       txnsSuffix: 'లావాదేవీలు',
       allTimeFootnote:
-        'గమనిక: ఇవి ఇప్పటివరకు ఉన్న మొత్తం లెక్కలు మాత్రమే, కేవలం ఈరోజు లెక్కలు కావు.',
+        'గమనిక: బ్యాకెండ్ నేటి తేదీ ఫిల్టర్ లేని మొత్తం కాలం లెక్కలను పంపింది. అందుకే ఇవి మొత్తం లెక్కలుగా చూపబడ్డాయి.',
       refreshButton: 'మళ్ళీ లోడ్ చేయండి',
       readSummaryAloud: 'వ్యాపార సారాంశం వినండి',
+      loadFailedError: 'వ్యాపార సారాంశం పొందలేకపోయాము.',
+      todaySpeechPrefix: 'ఈరోజు వ్యాపార సారాంశం',
     },
     qr: {
       screenTitle: 'QR స్కాన్ చేసి చెల్లించండి',
       description:
-        'మెంబర్ 4 కోసం సిద్ధంగా ఉంది: కెమెరా అనుమతి, QR స్కాన్, ఫార్మాట్ తనిఖీ, స్వీకర్త నిర్ధారణ మరియు డబ్బు పంపే స్క్రీన్‌కు మార్పిడి.',
+        'UPI చెల్లింపు QR కోడ్‌ను స్కాన్ చేయడానికి కెమెరా అనుమతి ఇవ్వండి, స్వీకర్తను నిర్ధారించి డబ్బు పంపే స్క్రీన్‌కు వెళ్ళండి.',
+      permissionTitle: 'కెమెరా అనుమతి స్థితి',
+      permissionGranted: 'కెమెరా అనుమతి ఇవ్వబడింది. మెంబర్ 4 లైవ్ స్కానర్‌కు సిద్ధంగా ఉంది.',
+      permissionDenied: 'కెమెరా అనుమతి నిరాకరించబడింది. అనుమతి ఇవ్వండి లేదా క్రింద QR కోడ్‌ను పరీక్షించండి.',
+      permissionUndetermined: 'QR కోడ్ స్కాన్ చేయడానికి కెమెరా అనుమతి అవసరం.',
+      requestPermissionBtn: 'కెమెరా అనుమతి ఇవ్వండి',
+      scannerPlaceholderNote:
+        'మెంబర్ 4 ఇక్కడ లైవ్ కెమెరా స్కానర్‌ను జతచేస్తారు. చెల్లుబాటు అయ్యే మరియు చెల్లని QR కోడ్‌లను క్రింద పరీక్షించవచ్చు.',
+      testPayloadLabel: 'పరీక్షించే QR డేటా',
+      testPayloadPlaceholder: 'upi://pay?pa=shop@swarpay&pn=Kirana%20Store&am=150',
+      parseQrButton: 'QR తనిఖీ చేసి చదవండి',
+      sampleValidBtn: 'సరైన UPI QR ప్రయత్నించండి',
+      sampleInvalidBtn: 'చెల్లని QR ప్రయత్నించండి',
+      invalidQrError:
+        'చెల్లని QR కోడ్. సరైన UPI చెల్లింపు QR కోడ్ (upi://pay?pa=...) మాత్రమే అనుమతించబడుతుంది.',
+      confirmedCardTitle: 'ధృవీకరించిన QR స్వీకర్త',
+      merchantLabel: 'స్వీకర్త / షాప్',
+      upiLabel: 'UPI ID',
+      phoneLabel: 'మొబైల్',
+      presetAmountLabel: 'ముందే ఇచ్చిన మొత్తం',
+      confirmAndProceed: 'నిర్ధారించి డబ్బు పంపండి',
       contractTitle: 'మెంబర్ 4 ఇంటిగ్రేషన్ వివరాలు',
       step1: '1. కెమెరా అనుమతి: QrPermissionStatus ద్వారా సురక్షిత అనుమతి',
       step2: '2. ఫార్మాట్ తనిఖీ: చెల్లని QR కోడ్‌లను QrParseResult ద్వారా తిరస్కరించడం',
       step3: '3. నిర్ధారణ: ParsedQrRecipient తో SendMoney కు వెళ్ళడం',
       step4: '4. బ్యాకెండ్ అవసరం: మొబైల్/UPI లుకప్ (మెంబర్ 2 వద్ద పెండింగ్)',
-      goToSendMoney: 'డబ్బు పంపే స్క్రీన్‌కు వెళ్ళండి',
+      goToSendMoney: 'నేరుగా డబ్బు పంపే స్క్రీన్‌కు వెళ్ళండి',
       readInstructionsAloud: 'QR సూచనలు వినండి',
     },
     help: {
       screenTitle: 'సహాయం & చాట్',
+      ruleBasedBadge:
+        'నియమ-ఆధారిత సహాయకుడు (ఆఫ్‌లైన్ మార్గదర్శి — బాహ్య AI కీలు జతచేయబడలేదు)',
       welcomeMessage:
         'నమస్కారం! QR స్కాన్ చేయడం, డబ్బు పంపడం, బ్యాలెన్స్ చూడడం లేదా ఖాతాల గురించి అడగండి.',
       inputPlaceholder: 'మీ ప్రశ్నను ఇక్కడ టైప్ చేయండి...',
@@ -1114,30 +1323,39 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       quickPromptsTitle: 'త్వరిత సహాయ అంశాలు',
       openTutorialButton: 'దశలవారీ మార్గదర్శి తెరవండి',
       speakLastAnswer: 'సమాధానం వినండి',
+      openModulePrefix: 'తెరవండి',
       quickTopics: [
         {
           id: 'qr',
           question: 'QR కోడ్ స్కాన్ చేసి ఎలా చెల్లించాలి?',
           answer:
             'హోమ్ పైనున్న పెద్ద QR స్కాన్ కార్డు నొక్కి, షాప్ QR స్కాన్ చేసి, పేరు సరిచూసి పిన్‌తో చెల్లించండి.',
+          route: 'ScanQR',
+          actionLabel: 'QR స్కాన్ తెరవండి',
         },
         {
           id: 'send',
           question: 'మొబైల్ నంబర్‌కు డబ్బు ఎలా పంపాలి?',
           answer:
             'డబ్బు పంపండి నొక్కి కాంటాక్ట్ లేదా మొబైల్ ఎంచుకుని మొత్తం ఇవ్వండి. వివరాలు వినిపించిన తర్వాత పిన్‌తో నిర్ధారించండి.',
+          route: 'SendMoney',
+          actionLabel: 'డబ్బు పంపండి తెరవండి',
         },
         {
           id: 'balance',
           question: 'నా బ్యాలెన్స్ ఎందుకు దాచబడింది?',
           answer:
-            'భద్రత కోసం బ్యాలెన్స్ దాచబడి ఉంటుంది. బ్యాలెన్స్ చూడండి తెరిచి బటన్ నొక్కితేనే కనిపిస్తుంది.',
+            'భద్రత కోసం బ్యాలెన్స్ దాచబడి ఉంటుంది. బ్యాలెన్స్ చూడండి తెరిచి పిన్ నిర్ధారించి బటన్ నొక్కితేనే కనిపిస్తుంది.',
+          route: 'Balance',
+          actionLabel: 'బ్యాలెన్స్ చూడండి తెరవండి',
         },
         {
           id: 'accounts',
           question: 'వ్యక్తిగత మరియు వ్యాపార ఖాతాలను ఎలా మార్చాలి?',
           answer:
             'హోమ్‌లో ఖాతాల నిర్వహణ తెరిచి ఖాతాలను ఎంచుకోండి. వ్యాపార ఖాతా ఎంచుకుంటే వ్యాపార సారాంశం కనిపిస్తుంది.',
+          route: 'ManageAccounts',
+          actionLabel: 'ఖాతాల నిర్వహణ తెరవండి',
         },
       ],
     },
@@ -1161,10 +1379,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       mobileLabel: 'మొబైల్ నంబర్',
       emailLabel: 'ఈమెయిల్',
       activeAccountLabel: 'ప్రస్తుత డెమో ఖాతా',
+      availableTypesLabel: 'అందుబాటులో ఉన్న ఖాతా రకాలు',
+      allAccountsLabel: 'జతచేసిన డెమో ఖాతాలు',
       manageAccountsButton: 'బ్యాంకు ఖాతాల నిర్వహణ',
       replayTutorialButton: 'మార్గదర్శి మళ్ళీ చూడండి',
       refreshButton: 'మళ్ళీ లోడ్ చేయండి',
       readProfileAloud: 'ప్రొఫైల్ వివరాలు వినండి',
+      loadFailedError: 'ప్రొఫైల్ వివరాలు లోడ్ కాలేదు.',
     },
     settings: {
       screenTitle: 'సెట్టింగ్స్',

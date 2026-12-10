@@ -72,7 +72,7 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
       setPin('');
 
       if (!result.success) {
-        setFormError(result.errorMessage || 'Login could not be completed.');
+        setFormError(result.errorMessage || t.auth.loginFailedError);
         return;
       }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -19,13 +19,13 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
   navigation,
 }) => {
   const { isAuthenticated, isDemoPreview, profile, session } = useAuth();
-  const { activeAccount } = useBankAccounts();
+  const { accounts, activeAccount } = useBankAccounts();
   const { t } = useLanguage();
   const [loadedProfile, setLoadedProfile] = useState<UserProfile | null>(profile);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchProfile = async () => {
+  const fetchProfile = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -33,22 +33,23 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
       setLoadedProfile(response.user);
     } catch (err) {
       const apiErr = err as ApiError;
-      setError(
-        apiErr.message || 'Failed to load profile from GET /users/me.'
-      );
+      setError(apiErr.message || t.profile.loadFailedError);
     } finally {
       setLoading(false);
     }
-  };
+  }, [t.profile.loadFailedError]);
 
   useEffect(() => {
     if (isAuthenticated && !isDemoPreview) {
       void fetchProfile();
     }
-  }, [isAuthenticated, isDemoPreview]);
+  }, [isAuthenticated, isDemoPreview, fetchProfile]);
 
   const displayName =
     loadedProfile?.full_name || session?.fullName || t.home.guestName;
+  const mobileNumber = loadedProfile?.phone || session?.phone || '';
+  const emailAddress = loadedProfile?.email || session?.email || '';
+
   const activeAccountSummary = activeAccount
     ? `${activeAccount.displayName} (${
         activeAccount.accountType === 'business'
@@ -56,6 +57,8 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
           : t.common.personal
       } • ${activeAccount.maskedAccountNumber})`
     : t.home.noAccountSelected;
+
+  const availableTypesSummary = `${t.common.personal}, ${t.common.business}`;
 
   return (
     <ScreenContainer>
@@ -85,22 +88,60 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
       <ErrorMessage message={error} variant="error" />
       {loading ? <LoadingIndicator message={t.common.loading} /> : null}
 
-      {loadedProfile ? (
-        <View style={styles.detailsCard}>
+      <View style={styles.detailsCard}>
+        {mobileNumber ? (
           <View style={styles.row}>
             <Text style={styles.label}>{t.profile.mobileLabel}</Text>
-            <Text style={styles.value}>{loadedProfile.phone}</Text>
+            <Text style={styles.value}>{mobileNumber}</Text>
           </View>
+        ) : null}
+        {emailAddress ? (
           <View style={styles.row}>
             <Text style={styles.label}>{t.profile.emailLabel}</Text>
-            <Text style={styles.value}>{loadedProfile.email}</Text>
+            <Text style={styles.value}>{emailAddress}</Text>
           </View>
+        ) : null}
+        <View style={styles.row}>
+          <Text style={styles.label}>{t.profile.availableTypesLabel}</Text>
+          <Text style={styles.value}>{availableTypesSummary}</Text>
         </View>
-      ) : null}
+      </View>
 
       <View style={styles.bankCard}>
         <Text style={styles.bankTitle}>{t.profile.activeAccountLabel}</Text>
         <Text style={styles.bankNote}>{activeAccountSummary}</Text>
+      </View>
+
+      <View style={styles.detailsCard}>
+        <Text style={styles.sectionHeading}>{t.profile.allAccountsLabel}</Text>
+        {accounts.length === 0 ? (
+          <Text style={styles.emptyText}>{t.accounts.emptyList}</Text>
+        ) : (
+          accounts.map((acc) => {
+            const isActive = activeAccount?.id === acc.id;
+            return (
+              <View key={acc.id} style={styles.accountRow}>
+                <View style={styles.accountRowInfo}>
+                  <Text style={styles.value}>{acc.displayName}</Text>
+                  <Text style={styles.label}>
+                    {acc.accountType === 'business'
+                      ? t.common.business
+                      : t.common.personal}{' '}
+                    • {acc.maskedAccountNumber}
+                    {acc.upiId ? ` • ${acc.upiId}` : ''}
+                  </Text>
+                </View>
+                {isActive ? (
+                  <View style={styles.activePill}>
+                    <Text style={styles.activePillText}>
+                      {t.accounts.activeBadge}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })
+        )}
       </View>
 
       <PrimaryButton
@@ -172,6 +213,11 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     marginBottom: SPACING.md,
   },
+  sectionHeading: {
+    ...TYPOGRAPHY.subheading,
+    color: COLORS.primaryDark,
+    marginBottom: SPACING.xs,
+  },
   row: {
     paddingVertical: SPACING.sm,
     borderBottomWidth: 1,
@@ -184,13 +230,40 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.subheading,
     fontSize: 16,
   },
+  emptyText: {
+    ...TYPOGRAPHY.body,
+    color: COLORS.textSecondary,
+  },
+  accountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: SPACING.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  accountRowInfo: {
+    flex: 1,
+    paddingRight: SPACING.sm,
+  },
+  activePill: {
+    backgroundColor: COLORS.secondary,
+    borderRadius: RADII.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 2,
+  },
+  activePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: COLORS.textOnPrimary,
+  },
   bankCard: {
     backgroundColor: COLORS.primaryLight,
     borderRadius: RADII.md,
     padding: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.primary,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.md,
   },
   bankTitle: {
     ...TYPOGRAPHY.subheading,

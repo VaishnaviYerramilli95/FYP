@@ -13,15 +13,22 @@ import {
   useBankAccounts,
 } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { AccountType, AppScreenProps, BankAccount } from '../../types';
+import { AccountType, ApiError, AppScreenProps, BankAccount } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { normalizeDigits } from '../../utils/validation';
 
 export const ManageAccountsScreen: React.FC<
   AppScreenProps<'ManageAccounts'>
 > = ({ navigation }) => {
-  const { accounts, activeAccount, addAccount, selectActiveAccount, removeAccount } =
-    useBankAccounts();
+  const {
+    accounts,
+    activeAccount,
+    backendSyncPending,
+    ownerScopeKey,
+    addAccount,
+    selectActiveAccount,
+    removeAccount,
+  } = useBankAccounts();
   const { t, speak } = useLanguage();
 
   const [displayName, setDisplayName] = useState('');
@@ -29,7 +36,10 @@ export const ManageAccountsScreen: React.FC<
   const [rawAccNumber, setRawAccNumber] = useState('');
   const [upiId, setUpiId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [accountPendingRemoval, setAccountPendingRemoval] =
+    useState<BankAccount | null>(null);
+  const [selectedDetailsAccount, setSelectedDetailsAccount] =
     useState<BankAccount | null>(null);
 
   const handleGenerateDemoId = () => {
@@ -38,6 +48,9 @@ export const ManageAccountsScreen: React.FC<
   };
 
   const handleAddAccount = async () => {
+    if (submitting) {
+      return;
+    }
     setFormError(null);
     if (!displayName.trim()) {
       setFormError(t.validation.accountNameRequired);
@@ -49,25 +62,50 @@ export const ManageAccountsScreen: React.FC<
       return;
     }
 
-    await addAccount({
-      displayName: displayName.trim(),
-      accountType,
-      rawAccountNumber: digits,
-      upiId: upiId.trim() || undefined,
-    });
+    setSubmitting(true);
+    try {
+      await addAccount({
+        displayName: displayName.trim(),
+        accountType,
+        rawAccountNumber: digits,
+        upiId: upiId.trim() || undefined,
+      });
 
-    setDisplayName('');
-    setRawAccNumber('');
-    setUpiId('');
-    setAccountType('personal');
+      setDisplayName('');
+      setRawAccNumber('');
+      setUpiId('');
+      setAccountType('personal');
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setFormError(apiErr.message || t.common.unexpectedError);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSelectAccount = async (accountId: string) => {
+    setFormError(null);
+    try {
+      await selectActiveAccount(accountId);
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setFormError(apiErr.message || t.common.unexpectedError);
+    }
   };
 
   const confirmRemove = async () => {
     if (!accountPendingRemoval) {
       return;
     }
-    await removeAccount(accountPendingRemoval.id);
-    setAccountPendingRemoval(null);
+    setFormError(null);
+    try {
+      await removeAccount(accountPendingRemoval.id);
+      setAccountPendingRemoval(null);
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setFormError(apiErr.message || t.common.unexpectedError);
+      setAccountPendingRemoval(null);
+    }
   };
 
   const activeSummaryText = activeAccount
@@ -83,7 +121,16 @@ export const ManageAccountsScreen: React.FC<
       <Text style={styles.title}>{t.accounts.screenTitle}</Text>
       <Text style={styles.subtitle}>{t.accounts.subtitle}</Text>
 
-      <ErrorMessage variant="warning" message={t.accounts.pendingBackendBanner} />
+      {ownerScopeKey ? (
+        <View style={styles.scopePill}>
+          <Ionicons name="shield-checkmark-outline" size={16} color={COLORS.primaryDark} />
+          <Text style={styles.scopePillText}>{t.accounts.ownerIsolatedNotice}</Text>
+        </View>
+      ) : null}
+
+      {backendSyncPending ? (
+        <ErrorMessage variant="warning" message={t.accounts.pendingBackendBanner} />
+      ) : null}
 
       <VoiceActionButton
         mode="speak"
@@ -146,11 +193,18 @@ export const ManageAccountsScreen: React.FC<
                   <PrimaryButton
                     title={t.accounts.selectButton}
                     iconName="checkmark-circle-outline"
-                    onPress={() => void selectActiveAccount(acc.id)}
+                    onPress={() => void handleSelectAccount(acc.id)}
                     variant="secondary"
                     style={styles.actionBtn}
                   />
                 ) : null}
+                <PrimaryButton
+                  title={t.accounts.detailsButton}
+                  iconName="information-circle-outline"
+                  onPress={() => setSelectedDetailsAccount(acc)}
+                  variant="outline"
+                  style={styles.actionBtn}
+                />
                 <PrimaryButton
                   title={t.accounts.removeButton}
                   iconName="trash-outline"
@@ -174,6 +228,7 @@ export const ManageAccountsScreen: React.FC<
           value={displayName}
           onChangeText={setDisplayName}
           leftIcon="business-outline"
+          editable={!submitting}
           speakOnBlur
           onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
         />
@@ -226,6 +281,7 @@ export const ManageAccountsScreen: React.FC<
           keyboardType="number-pad"
           maxLength={12}
           leftIcon="card-outline"
+          editable={!submitting}
         />
 
         <PrimaryButton
@@ -234,6 +290,7 @@ export const ManageAccountsScreen: React.FC<
           onPress={handleGenerateDemoId}
           variant="outline"
           style={styles.buttonGap}
+          disabled={submitting}
         />
 
         <InputField
@@ -243,6 +300,7 @@ export const ManageAccountsScreen: React.FC<
           onChangeText={setUpiId}
           autoCapitalize="none"
           leftIcon="at-outline"
+          editable={!submitting}
         />
 
         <PrimaryButton
@@ -250,6 +308,7 @@ export const ManageAccountsScreen: React.FC<
           iconName="add-circle-outline"
           onPress={() => void handleAddAccount()}
           variant="primary"
+          loading={submitting}
           style={styles.buttonGap}
         />
       </View>
@@ -261,6 +320,62 @@ export const ManageAccountsScreen: React.FC<
         variant="outline"
       />
 
+      {/* Account Details Modal */}
+      <Modal
+        visible={Boolean(selectedDetailsAccount)}
+        transparent
+        animationType="fade"
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Ionicons name="card-outline" size={44} color={COLORS.primary} />
+            <Text style={styles.modalTitle}>{t.accounts.detailsModalTitle}</Text>
+            {selectedDetailsAccount ? (
+              <View style={styles.detailsList}>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.accounts.detailsNameLabel}</Text>
+                  <Text style={styles.detailValue}>{selectedDetailsAccount.displayName}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.accounts.detailsTypeLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {selectedDetailsAccount.accountType === 'business'
+                      ? t.common.business
+                      : t.common.personal}
+                  </Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.accounts.detailsNumberLabel}</Text>
+                  <Text style={styles.detailValue}>{selectedDetailsAccount.maskedAccountNumber}</Text>
+                </View>
+                {selectedDetailsAccount.upiId ? (
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>{t.accounts.detailsUpiLabel}</Text>
+                    <Text style={styles.detailValue}>{selectedDetailsAccount.upiId}</Text>
+                  </View>
+                ) : null}
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.accounts.detailsStatusLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {activeAccount?.id === selectedDetailsAccount.id
+                      ? t.accounts.activeBadge
+                      : t.accounts.ownerIsolatedNotice}
+                  </Text>
+                </View>
+                <Text style={styles.simulatedNote}>{t.accounts.detailsSimulatedNotice}</Text>
+              </View>
+            ) : null}
+            <PrimaryButton
+              title={t.history.closeDetailButton}
+              onPress={() => setSelectedDetailsAccount(null)}
+              variant="primary"
+              style={styles.closeModalBtn}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Confirm Removal Modal */}
       <Modal
         visible={Boolean(accountPendingRemoval)}
         transparent
@@ -305,7 +420,23 @@ const styles = StyleSheet.create({
   subtitle: {
     ...TYPOGRAPHY.body,
     color: COLORS.textSecondary,
+    marginBottom: SPACING.sm,
+  },
+  scopePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADII.full,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 4,
     marginBottom: SPACING.md,
+  },
+  scopePillText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primaryDark,
+    fontWeight: '700',
   },
   voiceGap: {
     marginBottom: SPACING.md,
@@ -385,11 +516,14 @@ const styles = StyleSheet.create({
   },
   cardActions: {
     flexDirection: 'row',
-    gap: SPACING.sm,
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
   },
   actionBtn: {
-    flex: 1,
+    flexGrow: 1,
+    minWidth: 96,
     minHeight: 48,
+    paddingHorizontal: SPACING.sm,
   },
   addCard: {
     backgroundColor: COLORS.surface,
@@ -468,5 +602,30 @@ const styles = StyleSheet.create({
   },
   modalBtn: {
     flex: 1,
+  },
+  detailsList: {
+    width: '100%',
+    marginTop: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  detailRow: {
+    paddingVertical: SPACING.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  detailLabel: {
+    ...TYPOGRAPHY.caption,
+  },
+  detailValue: {
+    ...TYPOGRAPHY.subheading,
+    fontSize: 16,
+  },
+  simulatedNote: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.warning,
+    marginTop: SPACING.sm,
+  },
+  closeModalBtn: {
+    width: '100%',
   },
 });

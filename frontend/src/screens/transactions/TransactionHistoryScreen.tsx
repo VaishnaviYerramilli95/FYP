@@ -41,11 +41,11 @@ export const TransactionHistoryScreen: React.FC<
       setItems(response.transactions);
     } catch (err) {
       const apiErr = err as ApiError;
-      setError(apiErr.message || 'Unable to load transaction history.');
+      setError(apiErr.message || t.history.loadFailedError);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.history.loadFailedError]);
 
   useFocusEffect(
     useCallback(() => {
@@ -55,17 +55,27 @@ export const TransactionHistoryScreen: React.FC<
     }, [isAuthenticated, isDemoPreview, fetchHistory])
   );
 
+  const getLocalizedStatus = (status: string): string => {
+    const normalized = status.toLowerCase();
+    if (normalized === 'completed') return t.history.statusCompleted;
+    if (normalized === 'pending') return t.history.statusPending;
+    if (normalized === 'failed') return t.history.statusFailed;
+    return status;
+  };
+
   const buildSummarySpeech = (tx: TransactionItem): string => {
     const isOutgoing =
-      Boolean(currentUserEmail) &&
-      tx.sender_email.toLowerCase() === currentUserEmail;
+      tx.direction === 'outgoing' ||
+      (Boolean(currentUserEmail) &&
+        tx.sender_email.toLowerCase() === currentUserEmail);
     const counterparty = isOutgoing
-      ? `${t.history.toLabel} ${tx.receiver_email}`
-      : `${t.history.fromLabel} ${tx.sender_email}`;
+      ? `${t.history.toLabel} ${tx.receiver_name || tx.receiver_phone || tx.receiver_upi_id || tx.receiver_email}`
+      : `${t.history.fromLabel} ${tx.sender_name || tx.sender_phone || tx.sender_email}`;
     const amountSpeech = formatAmountForSpeech(tx.amount, language);
     const dateSpeech = formatDateTime(tx.created_at);
+    const statusText = getLocalizedStatus(tx.status);
     const noteSpeech = tx.description ? `${t.history.noteLabel}: ${tx.description}.` : '';
-    return `${counterparty}. ${amountSpeech}. ${t.history.dateLabel}: ${dateSpeech}. ${t.history.statusLabel}: ${tx.status}. ${noteSpeech}`;
+    return `${counterparty}. ${amountSpeech}. ${t.history.dateLabel}: ${dateSpeech}. ${t.history.statusLabel}: ${statusText}. ${noteSpeech}`;
   };
 
   return (
@@ -157,16 +167,16 @@ export const TransactionHistoryScreen: React.FC<
                     isOutgoing ? styles.outgoingText : styles.incomingText,
                   ]}
                 >
-                  {directionLabel} • {tx.status.toUpperCase()}
+                  {directionLabel} • {getLocalizedStatus(tx.status)}
                 </Text>
               </View>
             </View>
 
             <Text style={styles.txMeta}>
-              {t.history.fromLabel}: {tx.sender_email}
+              {t.history.fromLabel}: {tx.sender_name || tx.sender_phone || tx.sender_email}
             </Text>
             <Text style={styles.txMeta}>
-              {t.history.toLabel}: {tx.receiver_email}
+              {t.history.toLabel}: {tx.receiver_name || tx.receiver_phone || tx.receiver_upi_id || tx.receiver_email}
             </Text>
             {tx.description ? (
               <Text style={styles.txMeta}>
@@ -224,7 +234,9 @@ export const TransactionHistoryScreen: React.FC<
                 </View>
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>{t.history.statusLabel}</Text>
-                  <Text style={styles.detailValue}>{selectedTx.status}</Text>
+                  <Text style={styles.detailValue}>
+                    {getLocalizedStatus(selectedTx.status)}
+                  </Text>
                 </View>
                 {selectedTx.description ? (
                   <View style={styles.detailRow}>

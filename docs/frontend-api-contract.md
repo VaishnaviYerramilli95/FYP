@@ -125,19 +125,55 @@ Response (`200 OK`):
 
 **Status:** **Pending – Member 2**
 
-Not yet implemented in `backend/`. Required for the agreed flow:
-- `POST /bank-accounts` – Add a bank account with explicit `account_type: "personal" | "business"`, bank name, and masked/simulated account number.
-- `GET /bank-accounts` – List user's linked bank accounts.
-- `PATCH /bank-accounts/{account_id}/select` (or `DELETE /bank-accounts/{account_id}`) – Set active account / manage accounts.
+Expected endpoints for per-user multiple bank accounts (with explicit `"personal"` | `"business"` type):
+- `GET /bank-accounts` (Auth: Bearer JWT)
+  - Response `200`:
+    ```json
+    {
+      "accounts": [
+        {
+          "id": "string",
+          "display_name": "Kirana Shop",
+          "account_type": "business",
+          "masked_account_number": "•••• 4321",
+          "upi_id": "shop@swarpay",
+          "is_active": true,
+          "created_at": "2026-12-10T10:00:00+00:00"
+        }
+      ],
+      "active_account_id": "string"
+    }
+    ```
+- `POST /bank-accounts` (Auth: Bearer JWT)
+  - Request JSON: `{ "display_name": "string", "account_type": "personal" | "business", "account_number": "string", "upi_id": "string?" }`
+  - Response `201`: single `BackendBankAccount` object above.
+- `PATCH /bank-accounts/{account_id}/select` (Auth: Bearer JWT)
+  - Response `200`: updated `BackendBankAccount` object with `is_active: true`.
+- `DELETE /bank-accounts/{account_id}` (Auth: Bearer JWT)
+  - Response `200`: `{ "message": "Account removed" }`.
 
 ---
 
-## 7. Balance Enquiry API
+## 7. PIN Verification & Balance Enquiry APIs
 
 **Status:** **Pending – Member 2**
 
-No dedicated balance enquiry endpoint exists in `backend/`.
-- Expected contract: `POST /accounts/balance` (or `GET /users/balance` with PIN verification) returning `{ "balance": "string", "account_type": "personal" | "business", "currency": "INR" }`.
+- `POST /users/verify-pin` (Auth: Bearer JWT)
+  - Request JSON: `{ "pin": "1234" }` (4 or 6 digits; verified against Argon2 hash, never logged or returned)
+  - Response `200`: `{ "verified": true, "message": "PIN verified" }` (or `401` if invalid)
+- `POST /accounts/balance` (Auth: Bearer JWT)
+  - Request JSON: `{ "account_id": "string?", "pin": "1234" }`
+  - Response `200`: `{ "balance": "500.00", "account_id": "string", "account_type": "personal" | "business", "currency": "INR" }`
+
+---
+
+## 7B. Recipient Lookup API
+
+**Status:** **Pending – Member 2**
+
+- `POST /transactions/lookup` (Auth: Bearer JWT)
+  - Request JSON: `{ "phone": "9876543210" }` or `{ "upi_id": "shop@swarpay" }` or `{ "email": "user@example.com" }`
+  - Response `200`: `{ "found": true, "full_name": "string", "phone": "string?", "upi_id": "string?", "email": "string?" }` (or `404` if recipient not found)
 
 ---
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -16,7 +16,7 @@ import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
   navigation,
 }) => {
-  const { t, speak } = useLanguage();
+  const { language, t, speak } = useLanguage();
 
   const [messages, setMessages] = useState<HelpChatMessage[]>([
     {
@@ -33,27 +33,44 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const matchTopicAnswer = (query: string): string => {
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === 'welcome_msg'
+          ? { ...msg, text: t.help.welcomeMessage }
+          : msg
+      )
+    );
+  }, [language, t.help.welcomeMessage]);
+
+  const matchTopic = (
+    query: string
+  ): {
+    answer: string;
+    route?: HelpChatMessage['actionRoute'];
+    actionLabel?: string;
+  } => {
     const lower = query.toLowerCase();
     const topics = t.help.quickTopics;
 
     if (lower.includes('qr') || lower.includes('scan') || lower.includes('స్కాన్')) {
-      return topics[0].answer;
+      return topics[0];
     }
     if (
       lower.includes('send') ||
       lower.includes('money') ||
       lower.includes('pay') ||
-      lower.includes('డబ్బు')
+      lower.includes('డబ్బు') ||
+      lower.includes('పంప')
     ) {
-      return topics[1].answer;
+      return topics[1];
     }
     if (
       lower.includes('balance') ||
       lower.includes('hidden') ||
       lower.includes('బ్యాలెన్స్')
     ) {
-      return topics[2].answer;
+      return topics[2];
     }
     if (
       lower.includes('account') ||
@@ -61,13 +78,47 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
       lower.includes('ఖాతా') ||
       lower.includes('వ్యాపార')
     ) {
-      return topics[3].answer;
+      return topics[3];
+    }
+    if (
+      lower.includes('history') ||
+      lower.includes('transaction') ||
+      lower.includes('లావాదేవీ')
+    ) {
+      return {
+        answer: t.history.tapToInspectHint,
+        route: 'TransactionHistory',
+        actionLabel: `${t.help.openModulePrefix} ${t.navigation.history}`,
+      };
+    }
+    if (
+      lower.includes('tutorial') ||
+      lower.includes('guide') ||
+      lower.includes('మార్గదర్శి') ||
+      lower.includes('ట్యుటోరియల్')
+    ) {
+      return {
+        answer: t.help.openTutorialButton,
+        route: 'Tutorial',
+        actionLabel: t.help.openTutorialButton,
+      };
     }
 
-    return `${t.help.welcomeMessage} ${topics[0].answer}`;
+    return {
+      answer: `${t.help.welcomeMessage} ${topics[0].answer}`,
+      route: topics[0].route,
+      actionLabel: topics[0].actionLabel,
+    };
   };
 
-  const askQuestion = async (rawText: string, presetAnswer?: string) => {
+  const askQuestion = async (
+    rawText: string,
+    presetTopic?: {
+      answer: string;
+      route?: HelpChatMessage['actionRoute'];
+      actionLabel?: string;
+    }
+  ) => {
     const trimmed = rawText.trim();
     if (!trimmed || loading) {
       return;
@@ -88,18 +139,20 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
       timestamp: nowTime,
     };
 
-    const replyText = presetAnswer || matchTopicAnswer(trimmed);
+    const matched = presetTopic || matchTopic(trimmed);
     const botMsg: HelpChatMessage = {
       id: `a_${Date.now() + 1}`,
       sender: 'assistant',
-      text: replyText,
+      text: matched.answer,
       timestamp: nowTime,
+      actionRoute: matched.route,
+      actionLabel: matched.actionLabel,
     };
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
     setQuestion('');
     setLoading(false);
-    void speak(replyText);
+    void speak(matched.answer);
   };
 
   const lastAssistantMessage =
@@ -109,6 +162,14 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
   return (
     <ScreenContainer>
       <Text style={styles.title}>{t.help.screenTitle}</Text>
+      <View style={styles.disclosurePill}>
+        <Ionicons
+          name="information-circle-outline"
+          size={16}
+          color={COLORS.primaryDark}
+        />
+        <Text style={styles.disclosureText}>{t.help.ruleBasedBadge}</Text>
+      </View>
 
       <View style={styles.voiceRow}>
         <VoiceActionButton
@@ -170,6 +231,20 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
             >
               {msg.text}
             </Text>
+            {msg.sender === 'assistant' && msg.actionRoute && msg.actionLabel ? (
+              <TouchableOpacity
+                onPress={() => navigation.navigate(msg.actionRoute!)}
+                accessibilityRole="button"
+                style={styles.moduleLinkBtn}
+              >
+                <Text style={styles.moduleLinkText}>{msg.actionLabel}</Text>
+                <Ionicons
+                  name="arrow-forward"
+                  size={16}
+                  color={COLORS.textOnPrimary}
+                />
+              </TouchableOpacity>
+            ) : null}
           </View>
         ))}
 
@@ -181,7 +256,7 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
         {t.help.quickTopics.map((topic) => (
           <TouchableOpacity
             key={topic.id}
-            onPress={() => void askQuestion(topic.question, topic.answer)}
+            onPress={() => void askQuestion(topic.question, topic)}
             accessibilityRole="button"
             style={styles.topicChip}
           >
@@ -231,7 +306,23 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
 const styles = StyleSheet.create({
   title: {
     ...TYPOGRAPHY.heading,
-    marginBottom: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  disclosurePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADII.md,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
+    marginBottom: SPACING.md,
+  },
+  disclosureText: {
+    flex: 1,
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primaryDark,
+    fontWeight: '600',
   },
   voiceRow: {
     flexDirection: 'row',
@@ -281,6 +372,22 @@ const styles = StyleSheet.create({
   },
   botText: {
     color: COLORS.primaryDark,
+  },
+  moduleLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    backgroundColor: COLORS.primary,
+    borderRadius: RADII.full,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 6,
+    marginTop: SPACING.sm,
+  },
+  moduleLinkText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textOnPrimary,
+    fontWeight: '700',
   },
   topicsTitle: {
     ...TYPOGRAPHY.subheading,

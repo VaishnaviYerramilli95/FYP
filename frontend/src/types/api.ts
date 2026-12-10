@@ -9,10 +9,11 @@ export interface ApiError {
 
 /**
  * Simulated bank account entity (separate from user profile).
- * Stored locally for academic MVP until Member 2 adds /bank-accounts APIs.
+ * Scoped per authenticated user (and synced with /bank-accounts when available).
  */
 export interface BankAccount {
   id: string;
+  ownerId?: string;
   displayName: string;
   accountType: AccountType;
   maskedAccountNumber: string;
@@ -26,6 +27,28 @@ export interface BankAccountDraft {
   accountType: AccountType;
   rawAccountNumber: string;
   upiId?: string;
+}
+
+export interface CreateBankAccountRequest {
+  display_name: string;
+  account_type: AccountType;
+  account_number: string;
+  upi_id?: string;
+}
+
+export interface BackendBankAccount {
+  id: string;
+  display_name: string;
+  account_type: AccountType;
+  masked_account_number: string;
+  upi_id?: string | null;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface BankAccountsListResponse {
+  accounts: BackendBankAccount[];
+  active_account_id?: string | null;
 }
 
 /**
@@ -44,6 +67,41 @@ export interface MobilePinRegisterPayload {
   phone: string;
   pin: string;
   initialAccount: BankAccountDraft;
+}
+
+export interface VerifyPinRequest {
+  pin: string;
+}
+
+export interface VerifyPinResponse {
+  verified: boolean;
+  message: string;
+}
+
+export interface BalanceEnquiryRequest {
+  account_id?: string;
+  pin: string;
+}
+
+export interface BalanceEnquiryResponse {
+  balance: string;
+  account_id?: string;
+  account_type: AccountType;
+  currency: string;
+}
+
+export interface RecipientLookupRequest {
+  phone?: string;
+  upi_id?: string;
+  email?: string;
+}
+
+export interface RecipientLookupResponse {
+  found: boolean;
+  full_name: string;
+  phone?: string;
+  upi_id?: string;
+  email?: string;
 }
 
 /**
@@ -106,28 +164,34 @@ export interface UserProfileResponse {
 }
 
 /**
- * Actual backend request for POST /transactions/send.
+ * Request for POST /transactions/send.
+ * Supports current backend receiver_email as well as agreed receiver_phone / receiver_upi_id.
  */
 export interface SendMoneyRequest {
-  receiver_email: string;
+  receiver_email?: string;
+  receiver_phone?: string;
+  receiver_upi_id?: string;
+  account_id?: string;
   amount: string;
   description?: string;
   idempotency_key: string;
 }
 
 /**
- * Actual backend response for POST /transactions/send.
+ * Response for POST /transactions/send.
  */
 export interface SendMoneyResponse {
   message: string;
   transaction_id: string;
   amount: string;
-  receiver_email: string;
+  receiver_email?: string;
+  receiver_phone?: string;
+  receiver_upi_id?: string;
   status: string;
 }
 
 /**
- * Actual backend item for GET /transactions/history and GET /transactions/{transaction_id}.
+ * Item for GET /transactions/history and GET /transactions/{transaction_id}.
  */
 export interface TransactionItem {
   transaction_id: string;
@@ -135,6 +199,12 @@ export interface TransactionItem {
   amount: string;
   sender_email: string;
   receiver_email: string;
+  sender_name?: string;
+  sender_phone?: string;
+  receiver_name?: string;
+  receiver_phone?: string;
+  receiver_upi_id?: string;
+  direction?: 'incoming' | 'outgoing';
   description: string | null;
   status: string;
   created_at: string;
@@ -148,7 +218,8 @@ export interface TransactionHistoryResponse {
 }
 
 /**
- * Actual backend response for GET /transactions/business/summary.
+ * Response for GET /transactions/business/summary.
+ * Supports both all-time backend shape and today-filtered daily shape.
  */
 export interface BusinessSummaryResponse {
   business_name: string;
@@ -157,6 +228,12 @@ export interface BusinessSummaryResponse {
   income_transactions: number;
   expense_transactions: number;
   current_balance: string;
+  period?: 'today' | 'all_time';
+  summary_date?: string;
+  today_income?: string;
+  today_expenses?: string;
+  net_balance?: string;
+  transaction_count?: number;
 }
 
 export interface DatabaseHealthResponse {
@@ -165,6 +242,7 @@ export interface DatabaseHealthResponse {
 }
 
 export interface AuthSession {
+  userId?: string;
   accessToken: string;
   fullName: string;
   accountType: AccountType;
@@ -177,4 +255,14 @@ export interface HelpChatMessage {
   sender: 'user' | 'assistant';
   text: string;
   timestamp: string;
+  actionRoute?:
+    | 'ScanQR'
+    | 'SendMoney'
+    | 'Balance'
+    | 'TransactionHistory'
+    | 'BusinessSummary'
+    | 'ManageAccounts'
+    | 'Tutorial'
+    | 'Profile';
+  actionLabel?: string;
 }

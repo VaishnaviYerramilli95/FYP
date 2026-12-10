@@ -3,13 +3,16 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BankAccount, BankAccountDraft } from '../types';
+import { bankAccountService, isApiConfigured } from '../services/api';
+import { ApiError, BackendBankAccount, BankAccount, BankAccountDraft } from '../types';
+import { useAuth } from './AuthContext';
 
-const ACCOUNTS_STORAGE_KEY = 'swarpay_bank_accounts';
-const ACTIVE_ACCOUNT_STORAGE_KEY = 'swarpay_active_account_id';
+const ACCOUNTS_KEY_PREFIX = 'swarpay_bank_accounts_v2_';
+const ACTIVE_ACCOUNT_KEY_PREFIX = 'swarpay_active_account_id_v2_';
 
 export function maskAccountNumber(rawNumber: string): string {
   const digits = rawNumber.replace(/\D/g, '');
@@ -22,13 +25,35 @@ export function generateSimulatedAccountNumber(): string {
   return `99001100${suffix}`;
 }
 
+function mapBackendAccount(
+  item: BackendBankAccount,
+  ownerKey: string
+): BankAccount {
+  return {
+    id: item.id,
+    ownerId: ownerKey,
+    displayName: item.display_name,
+    accountType: item.account_type,
+    maskedAccountNumber: item.masked_account_number,
+    upiId: item.upi_id ?? undefined,
+    isSimulated: true,
+    createdAt: item.created_at || new Date().toISOString(),
+  };
+}
+
 interface BankAccountContextValue {
   accounts: BankAccount[];
   activeAccount: BankAccount | null;
   isAccountsLoaded: boolean;
-  addAccount: (draft: BankAccountDraft) => Promise<BankAccount>;
+  backendSyncPending: boolean;
+  ownerScopeKey: string | null;
+  addAccount: (
+    draft: BankAccountDraft,
+    explicitOwnerKey?: string
+  ) => Promise<BankAccount>;
   selectActiveAccount: (accountId: string) => Promise<void>;
   removeAccount: (accountId: string) => Promise<void>;
+  refreshAccounts: () => Promise<void>;
 }
 
 const BankAccountContext = createContext<BankAccountContextValue | undefined>(
@@ -38,60 +63,48 @@ const BankAccountContext = createContext<BankAccountContextValue | undefined>(
 export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const { isAuthenticated, isDemoPreview, profile, session } = useAuth();
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
   const [activeAccountId, setActiveAccountId] = useState<string | null>(null);
   const [isAccountsLoaded, setIsAccountsLoaded] = useState(false);
+  const [backendSyncPending, setBackendSyncPending] = useState(true);
 
-  useEffect(() => {
-    let mounted = true;
-    async function loadAccounts() {
-      try {
-        const [rawList, rawActiveId] = await Promise.all([
-          AsyncStorage.getItem(ACCOUNTS_STORAGE_KEY),
-          AsyncStorage.getItem(ACTIVE_ACCOUNT_STORAGE_KEY),
-        ]);
-
-        if (!mounted) {
-          return;
-        }
-
-        const parsed: BankAccount[] = rawList ? JSON.parse(rawList) : [];
-        if (Array.isArray(parsed)) {
-          setAccounts(parsed);
-          if (rawActiveId && parsed.some((a) => a.id === rawActiveId)) {
-            setActiveAccountId(rawActiveId);
-          } else if (parsed.length > 0) {
-            setActiveAccountId(parsed[0].id);
-          }
-        }
-      } catch {
-        // Fallback to empty accounts if storage is unreadable.
-      } finally {
-        if (mounted) {
-          setIsAccountsLoaded(true);
-        }
-      }
+  const ownerScopeKey = useMemo(() => {
+    if (isAuthenticated && session) {
+      return (
+        profile?.id ||
+        session.userId ||
+        session.phone ||
+        session.email ||
+        null
+      );
     }
+    if (isDemoPreview) {
+      return 'demo_preview';
+    }
+    return null;
+  }, [isAuthenticated, isDemoPreview, profile?.id, session]);
 
-    void loadAccounts();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const persistAccounts = useCallback(
-    async (nextAccounts: BankAccount[], nextActiveId: string | null) => {
+  const persistLocalAccounts = useCallback(
+    async (
+      scopeKey: string,
+      nextAccounts: BankAccount[],
+      nextActiveId: string | null
+    ) => {
       setAccounts(nextAccounts);
       setActiveAccountId(nextActiveId);
       try {
         await AsyncStorage.setItem(
-          ACCOUNTS_STORAGE_KEY,
+          `${ACCOUNTS_KEY_PREFIX}${scopeKey}`,
           JSON.stringify(nextAccounts)
         );
         if (nextActiveId) {
-          await AsyncStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, nextActiveId);
+          await AsyncStorage.setItem(
+            `${ACTIVE_ACCOUNT_KEY_PREFIX}${scopeKey}`,
+            nextActiveId
+          );
         } else {
-          await AsyncStorage.removeItem(ACTIVE_ACCOUNT_STORAGE_KEY);
+          await AsyncStorage.removeItem(`${ACTIVE_ACCOUNT_KEY_PREFIX}${scopeKey}`);
         }
       } catch {
         // Non-fatal persistence error.
@@ -100,10 +113,107 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
+  const refreshAccounts = useCallback(async () => {
+    if (!ownerScopeKey) {
+      setAccounts([]);
+      setActiveAccountId(null);
+      setBackendSyncPending(false);
+      setIsAccountsLoaded(true);
+      return;
+    }
+
+    setIsAccountsLoaded(false);
+
+    if (isAuthenticated && !isDemoPreview && isApiConfigured()) {
+      try {
+        const res = await bankAccountService.listAccounts();
+        const mapped = res.accounts.map((item) =>
+          mapBackendAccount(item, ownerScopeKey)
+        );
+        const backendActive =
+          res.active_account_id &&
+          mapped.some((acc) => acc.id === res.active_account_id)
+            ? res.active_account_id
+            : res.accounts.find((a) => a.is_active)?.id || mapped[0]?.id || null;
+        setBackendSyncPending(false);
+        await persistLocalAccounts(ownerScopeKey, mapped, backendActive);
+        setIsAccountsLoaded(true);
+        return;
+      } catch (err) {
+        const apiErr = err as ApiError;
+        if (apiErr.status === 404 || apiErr.status === 405 || apiErr.status === 501) {
+          setBackendSyncPending(true);
+        }
+      }
+    } else {
+      setBackendSyncPending(true);
+    }
+
+    try {
+      const [rawList, rawActiveId] = await Promise.all([
+        AsyncStorage.getItem(`${ACCOUNTS_KEY_PREFIX}${ownerScopeKey}`),
+        AsyncStorage.getItem(`${ACTIVE_ACCOUNT_KEY_PREFIX}${ownerScopeKey}`),
+      ]);
+
+      const parsed: BankAccount[] = rawList ? JSON.parse(rawList) : [];
+      if (Array.isArray(parsed)) {
+        const scoped = parsed.filter(
+          (acc) => !acc.ownerId || acc.ownerId === ownerScopeKey
+        );
+        setAccounts(scoped);
+        if (rawActiveId && scoped.some((a) => a.id === rawActiveId)) {
+          setActiveAccountId(rawActiveId);
+        } else {
+          setActiveAccountId(scoped[0]?.id ?? null);
+        }
+      } else {
+        setAccounts([]);
+        setActiveAccountId(null);
+      }
+    } catch {
+      setAccounts([]);
+      setActiveAccountId(null);
+    } finally {
+      setIsAccountsLoaded(true);
+    }
+  }, [ownerScopeKey, isAuthenticated, isDemoPreview, persistLocalAccounts]);
+
+  useEffect(() => {
+    void refreshAccounts();
+  }, [refreshAccounts]);
+
   const addAccount = useCallback(
-    async (draft: BankAccountDraft): Promise<BankAccount> => {
+    async (
+      draft: BankAccountDraft,
+      explicitOwnerKey?: string
+    ): Promise<BankAccount> => {
+      const targetScope = explicitOwnerKey || ownerScopeKey || 'demo_preview';
+
+      if (isAuthenticated && !isDemoPreview && isApiConfigured()) {
+        try {
+          const remote = await bankAccountService.createAccount({
+            display_name: draft.displayName.trim(),
+            account_type: draft.accountType,
+            account_number: draft.rawAccountNumber,
+            upi_id: draft.upiId?.trim() || undefined,
+          });
+          const mapped = mapBackendAccount(remote, targetScope);
+          setBackendSyncPending(false);
+          const nextList = [...accounts, mapped];
+          await persistLocalAccounts(targetScope, nextList, mapped.id);
+          return mapped;
+        } catch (err) {
+          const apiErr = err as ApiError;
+          if (apiErr.status !== 404 && apiErr.status !== 405 && apiErr.status !== 501) {
+            throw err;
+          }
+          setBackendSyncPending(true);
+        }
+      }
+
       const created: BankAccount = {
         id: `acc_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        ownerId: targetScope,
         displayName: draft.displayName.trim(),
         accountType: draft.accountType,
         maskedAccountNumber: maskAccountNumber(draft.rawAccountNumber),
@@ -112,38 +222,80 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
         createdAt: new Date().toISOString(),
       };
 
-      const nextList = [...accounts, created];
-      await persistAccounts(nextList, created.id);
+      const nextList =
+        targetScope === ownerScopeKey ? [...accounts, created] : [created];
+      await persistLocalAccounts(targetScope, nextList, created.id);
       return created;
     },
-    [accounts, persistAccounts]
+    [ownerScopeKey, isAuthenticated, isDemoPreview, accounts, persistLocalAccounts]
   );
 
   const selectActiveAccount = useCallback(
     async (accountId: string) => {
-      if (!accounts.some((a) => a.id === accountId)) {
+      if (!ownerScopeKey || !accounts.some((a) => a.id === accountId)) {
         return;
       }
+
+      if (isAuthenticated && !isDemoPreview && isApiConfigured()) {
+        try {
+          await bankAccountService.selectActiveAccount(accountId);
+          setBackendSyncPending(false);
+        } catch (err) {
+          const apiErr = err as ApiError;
+          if (apiErr.status !== 404 && apiErr.status !== 405 && apiErr.status !== 501) {
+            throw err;
+          }
+          setBackendSyncPending(true);
+        }
+      }
+
       setActiveAccountId(accountId);
       try {
-        await AsyncStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, accountId);
+        await AsyncStorage.setItem(
+          `${ACTIVE_ACCOUNT_KEY_PREFIX}${ownerScopeKey}`,
+          accountId
+        );
       } catch {
         // Ignore persistence error.
       }
     },
-    [accounts]
+    [ownerScopeKey, accounts, isAuthenticated, isDemoPreview]
   );
 
   const removeAccount = useCallback(
     async (accountId: string) => {
+      if (!ownerScopeKey) {
+        return;
+      }
+
+      if (isAuthenticated && !isDemoPreview && isApiConfigured()) {
+        try {
+          await bankAccountService.removeAccount(accountId);
+          setBackendSyncPending(false);
+        } catch (err) {
+          const apiErr = err as ApiError;
+          if (apiErr.status !== 404 && apiErr.status !== 405 && apiErr.status !== 501) {
+            throw err;
+          }
+          setBackendSyncPending(true);
+        }
+      }
+
       const nextList = accounts.filter((a) => a.id !== accountId);
       const nextActive =
         activeAccountId === accountId
           ? nextList[0]?.id ?? null
           : activeAccountId;
-      await persistAccounts(nextList, nextActive);
+      await persistLocalAccounts(ownerScopeKey, nextList, nextActive);
     },
-    [accounts, activeAccountId, persistAccounts]
+    [
+      ownerScopeKey,
+      accounts,
+      activeAccountId,
+      isAuthenticated,
+      isDemoPreview,
+      persistLocalAccounts,
+    ]
   );
 
   const activeAccount =
@@ -155,9 +307,12 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
         accounts,
         activeAccount,
         isAccountsLoaded,
+        backendSyncPending,
+        ownerScopeKey,
         addAccount,
         selectActiveAccount,
         removeAccount,
+        refreshAccounts,
       }}
     >
       {children}

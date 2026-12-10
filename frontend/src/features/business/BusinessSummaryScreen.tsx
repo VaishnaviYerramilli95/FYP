@@ -9,6 +9,7 @@ import {
   VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { transactionService } from '../../services/api';
 import { formatAmountForSpeech } from '../../services/speech';
@@ -16,51 +17,77 @@ import { ApiError, AppScreenProps, BusinessSummaryResponse } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { formatCurrencyINR } from '../../utils/validation';
 
-/**
- * Placeholder & API-wired screen for Member 4 (Daily Business Summary).
- * Calls GET /transactions/business/summary when authenticated as a business user.
- */
 export const BusinessSummaryScreen: React.FC<
   AppScreenProps<'BusinessSummary'>
 > = ({ navigation }) => {
-  const { isAuthenticated, isDemoPreview, session } = useAuth();
+  const { isAuthenticated, isDemoPreview } = useAuth();
+  const { activeAccount } = useBankAccounts();
   const { language, t } = useLanguage();
   const [summary, setSummary] = useState<BusinessSummaryResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const isBusinessActive = activeAccount?.accountType === 'business';
+
   const loadSummary = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await transactionService.getBusinessSummary();
+      const data = await transactionService.getBusinessSummary('today');
       setSummary(data);
     } catch (err) {
       const apiErr = err as ApiError;
-      setError(apiErr.message || 'Unable to fetch business summary.');
+      setError(apiErr.message || t.business.loadFailedError);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t.business.loadFailedError]);
 
   useEffect(() => {
-    if (
-      isAuthenticated &&
-      !isDemoPreview &&
-      session?.accountType === 'business'
-    ) {
+    if (isAuthenticated && !isDemoPreview && isBusinessActive) {
       void loadSummary();
+    } else {
+      setSummary(null);
     }
-  }, [isAuthenticated, isDemoPreview, session?.accountType, loadSummary]);
+  }, [isAuthenticated, isDemoPreview, isBusinessActive, loadSummary]);
+
+  const isDailyScope = Boolean(
+    summary &&
+      (summary.period === 'today' ||
+        summary.summary_date ||
+        summary.today_income !== undefined)
+  );
+
+  const incomeValue = summary
+    ? summary.today_income ?? summary.total_income
+    : '0.00';
+  const expenseValue = summary
+    ? summary.today_expenses ?? summary.total_expenses
+    : '0.00';
+  const netBalanceValue = summary
+    ? summary.net_balance ??
+      (
+        Number.parseFloat(incomeValue || '0') -
+        Number.parseFloat(expenseValue || '0')
+      ).toFixed(2)
+    : '0.00';
+  const totalTxCount = summary
+    ? summary.transaction_count ??
+      summary.income_transactions + summary.expense_transactions
+    : 0;
 
   const speechText = summary
-    ? `${summary.business_name}. ${t.business.allTimeIncome}: ${formatAmountForSpeech(
-        summary.total_income,
-        language
-      )}. ${t.business.allTimeExpenses}: ${formatAmountForSpeech(
-        summary.total_expenses,
-        language
-      )}.`
+    ? `${isDailyScope ? t.business.todaySpeechPrefix : ''} ${
+        summary.business_name
+      }. ${
+        isDailyScope ? t.business.dailyIncome : t.business.allTimeIncome
+      }: ${formatAmountForSpeech(incomeValue, language)}. ${
+        isDailyScope ? t.business.dailyExpenses : t.business.allTimeExpenses
+      }: ${formatAmountForSpeech(expenseValue, language)}. ${
+        t.business.netBalance
+      }: ${formatAmountForSpeech(netBalanceValue, language)}. ${
+        t.business.transactionCount
+      }: ${totalTxCount}.`
     : `${t.business.screenTitle}. ${t.business.subtitle}`;
 
   return (
@@ -78,35 +105,67 @@ export const BusinessSummaryScreen: React.FC<
         style={styles.buttonGap}
       />
 
-      {isDemoPreview || !isAuthenticated ? (
-        <ErrorMessage variant="warning" message={t.business.demoNotice} />
-      ) : session?.accountType !== 'business' ? (
+      {!isBusinessActive ? (
         <ErrorMessage variant="warning" message={t.business.notBusinessNotice} />
+      ) : isDemoPreview || !isAuthenticated ? (
+        <ErrorMessage variant="warning" message={t.business.demoNotice} />
       ) : null}
 
       <ErrorMessage message={error} variant="error" />
 
       {loading ? <LoadingIndicator message={t.common.loading} /> : null}
 
-      {summary ? (
+      {summary && isBusinessActive ? (
         <View style={styles.metricsCard}>
           <Text style={styles.businessName}>{summary.business_name}</Text>
-          <View style={styles.scopeBadge}>
-            <Text style={styles.scopeBadgeText}>{t.business.scopeBadge}</Text>
+          <View
+            style={[
+              styles.scopeBadge,
+              isDailyScope ? styles.dailyBadge : styles.allTimeBadge,
+            ]}
+          >
+            <Text
+              style={[
+                styles.scopeBadgeText,
+                isDailyScope ? styles.dailyBadgeText : styles.allTimeBadgeText,
+              ]}
+            >
+              {isDailyScope
+                ? `${t.business.scopeBadgeDaily}${
+                    summary.summary_date ? ` (${summary.summary_date})` : ''
+                  }`
+                : t.business.scopeBadge}
+            </Text>
           </View>
           <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>{t.business.allTimeIncome}</Text>
+            <Text style={styles.metricLabel}>
+              {isDailyScope ? t.business.dailyIncome : t.business.allTimeIncome}
+            </Text>
             <Text style={[styles.metricValue, styles.incomeText]}>
-              {formatCurrencyINR(summary.total_income)} (
-              {summary.income_transactions} {t.business.txnsSuffix})
+              {formatCurrencyINR(incomeValue)} ({summary.income_transactions}{' '}
+              {t.business.txnsSuffix})
             </Text>
           </View>
           <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>{t.business.allTimeExpenses}</Text>
-            <Text style={[styles.metricValue, styles.expenseText]}>
-              {formatCurrencyINR(summary.total_expenses)} (
-              {summary.expense_transactions} {t.business.txnsSuffix})
+            <Text style={styles.metricLabel}>
+              {isDailyScope
+                ? t.business.dailyExpenses
+                : t.business.allTimeExpenses}
             </Text>
+            <Text style={[styles.metricValue, styles.expenseText]}>
+              {formatCurrencyINR(expenseValue)} ({summary.expense_transactions}{' '}
+              {t.business.txnsSuffix})
+            </Text>
+          </View>
+          <View style={styles.metricRow}>
+            <Text style={styles.metricLabel}>{t.business.netBalance}</Text>
+            <Text style={styles.metricValue}>
+              {formatCurrencyINR(netBalanceValue)}
+            </Text>
+          </View>
+          <View style={styles.metricRow}>
+            <Text style={styles.metricLabel}>{t.business.transactionCount}</Text>
+            <Text style={styles.metricValue}>{totalTxCount}</Text>
           </View>
           <View style={styles.metricRow}>
             <Text style={styles.metricLabel}>{t.business.currentBalance}</Text>
@@ -114,11 +173,13 @@ export const BusinessSummaryScreen: React.FC<
               {formatCurrencyINR(summary.current_balance)}
             </Text>
           </View>
-          <Text style={styles.noteText}>{t.business.allTimeFootnote}</Text>
+          {!isDailyScope ? (
+            <Text style={styles.noteText}>{t.business.allTimeFootnote}</Text>
+          ) : null}
         </View>
       ) : null}
 
-      {isAuthenticated && session?.accountType === 'business' && !loading ? (
+      {isAuthenticated && isBusinessActive && !loading ? (
         <PrimaryButton
           title={error ? t.common.retry : t.business.refreshButton}
           iconName="refresh-outline"
@@ -171,16 +232,26 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xs,
   },
   scopeBadge: {
-    backgroundColor: COLORS.warningLight,
     borderRadius: RADII.sm,
     paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xs,
     marginBottom: SPACING.sm,
   },
+  dailyBadge: {
+    backgroundColor: COLORS.secondaryLight,
+  },
+  allTimeBadge: {
+    backgroundColor: COLORS.warningLight,
+  },
   scopeBadgeText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.warning,
     fontWeight: '700',
+  },
+  dailyBadgeText: {
+    color: COLORS.secondaryDark,
+  },
+  allTimeBadgeText: {
+    color: COLORS.warning,
   },
   metricRow: {
     flexDirection: 'row',

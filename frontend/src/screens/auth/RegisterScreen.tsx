@@ -28,7 +28,7 @@ import {
 export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
   navigation,
 }) => {
-  const { registerWithMobilePin, enterDemoPreview } = useAuth();
+  const { registerWithMobilePin, activateRegisteredSession } = useAuth();
   const { addAccount } = useBankAccounts();
   const { t, speak } = useLanguage();
 
@@ -124,12 +124,12 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
 
       if (!result.success) {
         setFormError(
-          result.errorMessage || 'Registration could not be completed.'
+          result.errorMessage || t.auth.registerFailedError
         );
         return;
       }
 
-      await addAccount(initialAccount);
+      await addAccount(initialAccount, result.ownerKey);
       setShowSuccessModal(true);
       void speak(t.auth.registerSuccessSpeech);
     } finally {
@@ -139,7 +139,7 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
 
   const handleContinueToTutorial = () => {
     setShowSuccessModal(false);
-    enterDemoPreview(true);
+    activateRegisteredSession();
   };
 
   return (

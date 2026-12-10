@@ -1,17 +1,28 @@
 import axios, { AxiosError, AxiosInstance } from 'axios';
 import {
   ApiError,
+  BackendBankAccount,
   BackendLoginRequest,
   BackendLoginResponse,
   BackendRegisterRequest,
   BackendRegisterResponse,
+  BalanceEnquiryRequest,
+  BalanceEnquiryResponse,
+  BankAccountsListResponse,
   BusinessSummaryResponse,
+  CreateBankAccountRequest,
   DatabaseHealthResponse,
+  MobilePinLoginPayload,
+  MobilePinRegisterPayload,
+  RecipientLookupRequest,
+  RecipientLookupResponse,
   SendMoneyRequest,
   SendMoneyResponse,
   TransactionHistoryResponse,
   TransactionItem,
   UserProfileResponse,
+  VerifyPinRequest,
+  VerifyPinResponse,
 } from '../types';
 import { getAuthToken } from '../utils/tokenStorage';
 
@@ -150,14 +161,33 @@ export const healthService = {
 
 /**
  * Auth endpoints (backend/app/routes/user_routes.py)
- * NOTE: Current backend uses email + password (+ account_type).
- * Mobile + PIN endpoint support is Pending - Member 2.
+ * Supports both agreed Mobile + PIN payloads and legacy email + password payloads.
  */
 export const authService = {
   async register(payload: BackendRegisterRequest): Promise<BackendRegisterResponse> {
     const response = await apiClient.post<BackendRegisterResponse>(
       '/users/register',
       payload
+    );
+    return response.data;
+  },
+
+  async registerMobilePin(
+    payload: MobilePinRegisterPayload
+  ): Promise<BackendRegisterResponse> {
+    const response = await apiClient.post<BackendRegisterResponse>(
+      '/users/register',
+      {
+        full_name: payload.full_name,
+        phone: payload.phone,
+        pin: payload.pin,
+        initial_account: {
+          display_name: payload.initialAccount.displayName,
+          account_type: payload.initialAccount.accountType,
+          account_number: payload.initialAccount.rawAccountNumber,
+          upi_id: payload.initialAccount.upiId,
+        },
+      }
     );
     return response.data;
   },
@@ -169,12 +199,28 @@ export const authService = {
     );
     return response.data;
   },
+
+  async loginMobilePin(
+    payload: MobilePinLoginPayload
+  ): Promise<BackendLoginResponse> {
+    const response = await apiClient.post<BackendLoginResponse>(
+      '/users/login',
+      payload
+    );
+    return response.data;
+  },
+
+  async verifyPin(payload: VerifyPinRequest): Promise<VerifyPinResponse> {
+    const response = await apiClient.post<VerifyPinResponse>(
+      '/users/verify-pin',
+      payload
+    );
+    return response.data;
+  },
 };
 
 /**
  * User profile endpoints (backend/app/routes/user_routes.py)
- * NOTE: GET /users/me currently returns raw Decimal128 in backend until fixed by Member 2.
- * Dedicated bank account and balance enquiry endpoints are Pending - Member 2.
  */
 export const userService = {
   async getMyProfile(): Promise<UserProfileResponse> {
@@ -184,9 +230,66 @@ export const userService = {
 };
 
 /**
+ * Bank account endpoints (Pending - Member 2: /bank-accounts)
+ */
+export const bankAccountService = {
+  async listAccounts(): Promise<BankAccountsListResponse> {
+    const response = await apiClient.get<BankAccountsListResponse>('/bank-accounts');
+    return response.data;
+  },
+
+  async createAccount(
+    payload: CreateBankAccountRequest
+  ): Promise<BackendBankAccount> {
+    const response = await apiClient.post<BackendBankAccount>(
+      '/bank-accounts',
+      payload
+    );
+    return response.data;
+  },
+
+  async selectActiveAccount(accountId: string): Promise<BackendBankAccount> {
+    const response = await apiClient.patch<BackendBankAccount>(
+      `/bank-accounts/${accountId}/select`
+    );
+    return response.data;
+  },
+
+  async removeAccount(accountId: string): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(
+      `/bank-accounts/${accountId}`
+    );
+    return response.data;
+  },
+};
+
+/**
+ * Balance enquiry endpoint (Pending - Member 2: POST /accounts/balance)
+ */
+export const accountService = {
+  async getBalance(payload: BalanceEnquiryRequest): Promise<BalanceEnquiryResponse> {
+    const response = await apiClient.post<BalanceEnquiryResponse>(
+      '/accounts/balance',
+      payload
+    );
+    return response.data;
+  },
+};
+
+/**
  * Transaction endpoints (backend/app/routes/transaction_routes.py)
  */
 export const transactionService = {
+  async lookupRecipient(
+    payload: RecipientLookupRequest
+  ): Promise<RecipientLookupResponse> {
+    const response = await apiClient.post<RecipientLookupResponse>(
+      '/transactions/lookup',
+      payload
+    );
+    return response.data;
+  },
+
   async sendMoney(payload: SendMoneyRequest): Promise<SendMoneyResponse> {
     const response = await apiClient.post<SendMoneyResponse>(
       '/transactions/send',
@@ -210,9 +313,12 @@ export const transactionService = {
     return response.data;
   },
 
-  async getBusinessSummary(): Promise<BusinessSummaryResponse> {
+  async getBusinessSummary(
+    period: 'today' | 'all_time' = 'today'
+  ): Promise<BusinessSummaryResponse> {
     const response = await apiClient.get<BusinessSummaryResponse>(
-      '/transactions/business/summary'
+      '/transactions/business/summary',
+      { params: { period } }
     );
     return response.data;
   },

@@ -14,6 +14,7 @@ import {
 } from '../services/api';
 import {
   AccountType,
+  ApiError,
   AuthSession,
   BackendLoginRequest,
   MobilePinLoginPayload,
@@ -25,12 +26,14 @@ import {
   getAuthToken,
   saveAuthToken,
 } from '../utils/tokenStorage';
+import { useLanguage } from './LanguageContext';
 
 const TUTORIAL_COMPLETED_KEY = 'swarpay_tutorial_completed';
 
 export interface AuthActionResult {
   success: boolean;
   errorMessage?: string;
+  ownerKey?: string;
 }
 
 interface AuthContextValue {
@@ -39,6 +42,7 @@ interface AuthContextValue {
   isDemoPreview: boolean;
   hasCompletedTutorial: boolean;
   showTutorialOnEntry: boolean;
+  loginNotice: string | null;
   session: AuthSession | null;
   profile: UserProfile | null;
   signInWithMobilePin: (
@@ -47,11 +51,13 @@ interface AuthContextValue {
   registerWithMobilePin: (
     payload: MobilePinRegisterPayload
   ) => Promise<AuthActionResult>;
+  activateRegisteredSession: () => void;
   signInWithLegacyBackend: (
     payload: BackendLoginRequest
   ) => Promise<AuthActionResult>;
   enterDemoPreview: (openTutorial?: boolean) => void;
   markTutorialCompleted: () => Promise<void>;
+  clearLoginNotice: () => void;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -61,19 +67,25 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const { t } = useLanguage();
   const [isLoading, setIsLoading] = useState(true);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isDemoPreview, setIsDemoPreview] = useState(false);
   const [hasCompletedTutorial, setHasCompletedTutorial] = useState(false);
   const [showTutorialOnEntry, setShowTutorialOnEntry] = useState(false);
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
+  const [pendingRegisteredSession, setPendingRegisteredSession] =
+    useState<AuthSession | null>(null);
 
   const signOut = useCallback(async () => {
     await clearAuthToken();
     setSession(null);
+    setPendingRegisteredSession(null);
     setProfile(null);
     setIsDemoPreview(false);
     setShowTutorialOnEntry(false);
+    setLoginNotice(null);
   }, []);
 
   useEffect(() => {
@@ -106,6 +118,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         setProfile(response.user);
         setSession({
+          userId: response.user.id,
           accessToken: token,
           fullName: response.user.full_name,
           accountType: response.user.account_type,
@@ -139,55 +152,125 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
+  const clearLoginNotice = useCallback(() => {
+    setLoginNotice(null);
+  }, []);
+
   /**
    * Agreed Mobile + PIN login flow.
-   * Member 2's current backend (/users/login) expects { email, password, account_type }.
-   * We do NOT fabricate a mock login here.
+   * Calls POST /users/login with { phone, pin } when backend is configured.
+   * Surfaces honest error when Member 2 backend still expects email + password.
    */
   const signInWithMobilePin = useCallback(
-    async (_payload: MobilePinLoginPayload): Promise<AuthActionResult> => {
+    async (payload: MobilePinLoginPayload): Promise<AuthActionResult> => {
       if (!isApiConfigured()) {
         return {
           success: false,
-          errorMessage:
-            'Backend API URL is not configured (set EXPO_PUBLIC_API_BASE_URL in frontend/.env). Also note: backend /users/login currently expects email + password instead of mobile + PIN (Pending – Member 2).',
+          errorMessage: t.common.apiNotConfiguredError,
         };
       }
 
-      return {
-        success: false,
-        errorMessage:
-          'Backend mismatch: Member 2’s POST /users/login currently requires email, password, and account_type instead of mobile number + PIN (Pending – Member 2).',
-      };
+      try {
+        const res = await authService.loginMobilePin(payload);
+        await saveAuthToken(res.access_token);
+        setIsDemoPreview(false);
+        setShowTutorialOnEntry(!hasCompletedTutorial);
+        setLoginNotice(t.auth.loginSuccessMessage);
+        setSession({
+          accessToken: res.access_token,
+          fullName: res.full_name,
+          accountType: (res.account_type || 'personal') as AccountType,
+          phone: payload.phone,
+        });
+        try {
+          const me = await userService.getMyProfile();
+          setProfile(me.user);
+          setSession((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  userId: me.user.id,
+                  email: me.user.email,
+                  phone: me.user.phone || payload.phone,
+                }
+              : prev
+          );
+        } catch {
+          // Non-fatal if GET /users/me fails due to Decimal128 serialization bug.
+        }
+        return { success: true };
+      } catch (err) {
+        const apiErr = err as ApiError;
+        if (apiErr.status === 422 || apiErr.status === 404) {
+          return {
+            success: false,
+            errorMessage: t.auth.mobilePinMismatchError,
+          };
+        }
+        return {
+          success: false,
+          errorMessage: apiErr.isNetworkError
+            ? t.common.serverUnreachableError
+            : apiErr.message || t.auth.loginFailedError,
+        };
+      }
     },
-    []
+    [hasCompletedTutorial, t]
   );
 
   /**
    * Agreed Mobile + PIN registration flow.
-   * Member 2's current backend (/users/register) expects { full_name, email, phone, password, account_type }.
+   * Calls POST /users/register with { full_name, phone, pin, initial_account }.
+   * Never announces success unless backend confirms registration.
    */
   const registerWithMobilePin = useCallback(
-    async (_payload: MobilePinRegisterPayload): Promise<AuthActionResult> => {
+    async (payload: MobilePinRegisterPayload): Promise<AuthActionResult> => {
       if (!isApiConfigured()) {
         return {
           success: false,
-          errorMessage:
-            'Backend API URL is not configured (set EXPO_PUBLIC_API_BASE_URL in frontend/.env). Also note: backend /users/register currently requires email + password instead of mobile + PIN (Pending – Member 2).',
+          errorMessage: t.common.apiNotConfiguredError,
         };
       }
 
-      return {
-        success: false,
-        errorMessage:
-          'Backend mismatch: Member 2’s POST /users/register currently requires email and an 8+ character password instead of mobile number + PIN (Pending – Member 2).',
-      };
+      try {
+        const created = await authService.registerMobilePin(payload);
+        const loginRes = await authService.loginMobilePin({
+          phone: payload.phone,
+          pin: payload.pin,
+        });
+        await saveAuthToken(loginRes.access_token);
+        setIsDemoPreview(false);
+        setShowTutorialOnEntry(true);
+        setPendingRegisteredSession({
+          userId: created.id,
+          accessToken: loginRes.access_token,
+          fullName: created.full_name || payload.full_name,
+          accountType: payload.initialAccount.accountType,
+          phone: payload.phone,
+          email: created.email,
+        });
+        return { success: true, ownerKey: created.id || payload.phone };
+      } catch (err) {
+        const apiErr = err as ApiError;
+        if (apiErr.status === 422 || apiErr.status === 404) {
+          return {
+            success: false,
+            errorMessage: t.auth.mobilePinMismatchError,
+          };
+        }
+        return {
+          success: false,
+          errorMessage: apiErr.isNetworkError
+            ? t.common.serverUnreachableError
+            : apiErr.message || t.auth.registerFailedError,
+        };
+      }
     },
-    []
+    [t]
   );
 
   /**
-   * Real backend login helper matching Member 2's current POST /users/login contract.
+   * Real backend login helper matching Member 2's legacy POST /users/login contract.
    */
   const signInWithLegacyBackend = useCallback(
     async (payload: BackendLoginRequest): Promise<AuthActionResult> => {
@@ -196,6 +279,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         await saveAuthToken(res.access_token);
         setIsDemoPreview(false);
         setShowTutorialOnEntry(!hasCompletedTutorial);
+        setLoginNotice(t.auth.loginSuccessMessage);
         setSession({
           accessToken: res.access_token,
           fullName: res.full_name,
@@ -204,14 +288,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         });
         return { success: true };
       } catch (err) {
-        const message =
-          err && typeof err === 'object' && 'message' in err
-            ? String((err as { message: unknown }).message)
-            : 'Login failed.';
-        return { success: false, errorMessage: message };
+        const apiErr = err as ApiError;
+        return {
+          success: false,
+          errorMessage: apiErr.isNetworkError
+            ? t.common.serverUnreachableError
+            : apiErr.message || t.auth.loginFailedError,
+        };
       }
     },
-    [hasCompletedTutorial]
+    [hasCompletedTutorial, t]
   );
 
   const refreshProfile = useCallback(async () => {
@@ -231,7 +317,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setProfile(null);
     setShowTutorialOnEntry(openTutorial);
     setIsDemoPreview(true);
+    setLoginNotice(null);
   }, []);
+
+  const activateRegisteredSession = useCallback(() => {
+    if (!pendingRegisteredSession) {
+      return;
+    }
+    setShowTutorialOnEntry(true);
+    setSession(pendingRegisteredSession);
+    setPendingRegisteredSession(null);
+  }, [pendingRegisteredSession]);
 
   return (
     <AuthContext.Provider
@@ -241,13 +337,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isDemoPreview,
         hasCompletedTutorial,
         showTutorialOnEntry,
+        loginNotice,
         session,
         profile,
         signInWithMobilePin,
         registerWithMobilePin,
+        activateRegisteredSession,
         signInWithLegacyBackend,
         enterDemoPreview,
         markTutorialCompleted,
+        clearLoginNotice,
         refreshProfile,
         signOut,
       }}

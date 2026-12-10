@@ -1,51 +1,101 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ErrorMessage,
+  InputField,
   LoadingIndicator,
   PrimaryButton,
   ScreenContainer,
   VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { AppScreenProps } from '../../types';
+import { accountService } from '../../services/api';
+import { formatAmountForSpeech } from '../../services/speech';
+import { ApiError, AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
+import {
+  formatCurrencyINR,
+  normalizeDigits,
+  validatePin,
+} from '../../utils/validation';
 
 export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
   navigation,
 }) => {
   const { isAuthenticated, isDemoPreview } = useAuth();
-  const { t, speak } = useLanguage();
+  const { accounts, activeAccount, selectActiveAccount } = useBankAccounts();
+  const { language, t, speak } = useLanguage();
+
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
+    activeAccount?.id ?? null
+  );
+  const [pin, setPin] = useState('');
   const [balanceRevealed, setBalanceRevealed] = useState(false);
+  const [revealedAmount, setRevealedAmount] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const chosenAccount =
+    accounts.find((a) => a.id === selectedAccountId) || activeAccount || null;
+
+  const handleSelectAccount = async (accountId: string) => {
+    setSelectedAccountId(accountId);
+    setBalanceRevealed(false);
+    setRevealedAmount(null);
+    setError(null);
+    setStatusMessage(null);
+    await selectActiveAccount(accountId);
+  };
 
   const handleRevealBalance = async () => {
     if (loading) {
       return;
     }
 
-    setLoading(true);
     setError(null);
     setStatusMessage(null);
 
-    try {
-      if (isDemoPreview || !isAuthenticated) {
-        setError(t.balance.demoOrAuthMessage);
-        void speak(t.balance.voicePending);
-        return;
-      }
+    if (isDemoPreview || !isAuthenticated) {
+      setPin('');
+      setError(t.balance.demoOrAuthMessage);
+      return;
+    }
 
-      // Future integration point:
-      // 1. Verify UPI PIN via Member 2's PIN verification API.
-      // 2. Fetch live balance from Member 2's dedicated balance enquiry endpoint.
-      setStatusMessage(t.balance.pendingMessage);
-      void speak(t.balance.voicePending);
-    } catch {
-      setError(t.balance.pendingMessage);
+    if (!chosenAccount) {
+      setError(t.balance.noAccountSelectedError);
+      return;
+    }
+
+    const pinErr = validatePin(pin, t.validation);
+    if (pinErr) {
+      setError(pinErr);
+      return;
+    }
+
+    const submittedPin = pin;
+    setPin('');
+    setLoading(true);
+
+    try {
+      const response = await accountService.getBalance({
+        account_id: chosenAccount.id,
+        pin: submittedPin,
+      });
+      setRevealedAmount(response.balance);
+      setBalanceRevealed(true);
+    } catch (err) {
+      const apiErr = err as ApiError;
+      if (apiErr.status === 404 || apiErr.status === 405 || apiErr.status === 501) {
+        setStatusMessage(t.balance.pendingMessage);
+      } else {
+        setError(apiErr.message || t.balance.pendingMessage);
+      }
+      setBalanceRevealed(false);
+      setRevealedAmount(null);
     } finally {
       setLoading(false);
     }
@@ -53,8 +103,18 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
 
   const handleHideBalance = () => {
     setBalanceRevealed(false);
+    setRevealedAmount(null);
     setError(null);
     setStatusMessage(null);
+  };
+
+  const handleSpeakBalance = () => {
+    if (!isAuthenticated || isDemoPreview || !balanceRevealed || !revealedAmount) {
+      return;
+    }
+    const accountName = chosenAccount?.displayName || t.balance.accountBalanceLabel;
+    const spokenAmount = formatAmountForSpeech(revealedAmount, language);
+    void speak(`${t.balance.balanceSpeechPrefix} ${accountName}: ${spokenAmount}`);
   };
 
   return (
@@ -66,50 +126,111 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
         <Text style={styles.title}>{t.balance.screenTitle}</Text>
         <Text style={styles.subtitle}>{t.balance.subtitle}</Text>
 
+        {accounts.length > 0 ? (
+          <View style={styles.accountSelectorBlock}>
+            <Text style={styles.selectorLabel}>{t.balance.selectAccountLabel}</Text>
+            <View style={styles.accountChips}>
+              {accounts.map((acc) => {
+                const isSelected = chosenAccount?.id === acc.id;
+                return (
+                  <TouchableOpacity
+                    key={acc.id}
+                    onPress={() => void handleSelectAccount(acc.id)}
+                    accessibilityRole="button"
+                    style={[
+                      styles.accountChip,
+                      isSelected ? styles.accountChipActive : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.accountChipText,
+                        isSelected ? styles.accountChipTextActive : null,
+                      ]}
+                    >
+                      {acc.displayName} ({acc.maskedAccountNumber})
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
         <View style={styles.balanceBox}>
-          <Text style={styles.balanceLabel}>{t.balance.accountBalanceLabel}</Text>
+          <Text style={styles.balanceLabel}>
+            {chosenAccount
+              ? `${chosenAccount.displayName} • ${chosenAccount.maskedAccountNumber}`
+              : t.balance.accountBalanceLabel}
+          </Text>
           <Text style={styles.balanceValue}>
-            {balanceRevealed
-              ? t.balance.unavailableValue
+            {balanceRevealed && revealedAmount !== null
+              ? formatCurrencyINR(revealedAmount)
               : t.balance.hiddenValue}
           </Text>
-          <Text style={styles.balanceHint}>{t.balance.pendingMessage}</Text>
+          {!balanceRevealed ? (
+            <Text style={styles.balanceHint}>{t.balance.enterPinPrompt}</Text>
+          ) : null}
         </View>
       </View>
 
       <VoiceActionButton
         mode="speak"
         label={t.common.listenInstructions}
-        textToSpeak={`${t.balance.subtitle} ${t.balance.voicePending}`}
+        textToSpeak={`${t.balance.subtitle} ${t.balance.enterPinPrompt}`}
         style={styles.buttonGap}
       />
 
+      {isDemoPreview || !isAuthenticated ? (
+        <ErrorMessage variant="warning" message={t.balance.demoOrAuthMessage} />
+      ) : null}
+
       <ErrorMessage message={error} variant="error" />
       <ErrorMessage message={statusMessage} variant="warning" />
+
+      {!balanceRevealed && isAuthenticated && !isDemoPreview ? (
+        <InputField
+          label={t.auth.pinLabel}
+          placeholder={t.auth.pinPlaceholder}
+          value={pin}
+          onChangeText={(text) => {
+            setPin(normalizeDigits(text).slice(0, 6));
+            if (error) setError(null);
+          }}
+          keyboardType="number-pad"
+          maxLength={6}
+          leftIcon="lock-closed-outline"
+          isSecret
+          editable={!loading}
+        />
+      ) : null}
 
       {loading ? (
         <LoadingIndicator message={t.balance.checkingMessage} />
       ) : (
         <View>
-          {error ? (
-            <PrimaryButton
-              title={t.common.retry}
-              iconName="refresh-outline"
-              onPress={() => void handleRevealBalance()}
-              variant="secondary"
-              style={styles.buttonGap}
-            />
+          {balanceRevealed && revealedAmount !== null ? (
+            <>
+              <PrimaryButton
+                title={t.balance.speakBalanceButton}
+                iconName="volume-high-outline"
+                onPress={handleSpeakBalance}
+                variant="primary"
+                style={styles.buttonGap}
+              />
+              <PrimaryButton
+                title={t.balance.hideButton}
+                iconName="eye-off-outline"
+                onPress={handleHideBalance}
+                variant="secondary"
+                style={styles.buttonGap}
+              />
+            </>
           ) : (
             <PrimaryButton
-              title={
-                balanceRevealed ? t.balance.hideButton : t.balance.revealButton
-              }
-              iconName={balanceRevealed ? 'eye-off-outline' : 'eye-outline'}
-              onPress={
-                balanceRevealed
-                  ? handleHideBalance
-                  : () => void handleRevealBalance()
-              }
+              title={error || statusMessage ? t.common.retry : t.balance.revealButton}
+              iconName={error || statusMessage ? 'refresh-outline' : 'eye-outline'}
+              onPress={() => void handleRevealBalance()}
               variant="secondary"
               style={styles.buttonGap}
             />
@@ -155,6 +276,41 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
     marginBottom: SPACING.md,
+  },
+  accountSelectorBlock: {
+    width: '100%',
+    marginBottom: SPACING.md,
+  },
+  selectorLabel: {
+    ...TYPOGRAPHY.subheading,
+    fontSize: 15,
+    marginBottom: SPACING.xs,
+  },
+  accountChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs,
+  },
+  accountChip: {
+    borderRadius: RADII.full,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    minHeight: 40,
+    justifyContent: 'center',
+  },
+  accountChipActive: {
+    backgroundColor: COLORS.primary,
+  },
+  accountChipText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primaryDark,
+    fontWeight: '700',
+  },
+  accountChipTextActive: {
+    color: COLORS.textOnPrimary,
   },
   balanceBox: {
     width: '100%',
