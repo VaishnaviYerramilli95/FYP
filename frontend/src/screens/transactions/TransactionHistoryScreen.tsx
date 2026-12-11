@@ -1,0 +1,399 @@
+import React, { useCallback, useState } from 'react';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  ErrorMessage,
+  LoadingIndicator,
+  PrimaryButton,
+  ScreenContainer,
+  VoiceActionButton,
+} from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { transactionService } from '../../services/api';
+import { formatAmountForSpeech } from '../../services/speech';
+import { ApiError, AppScreenProps, TransactionItem } from '../../types';
+import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
+import { formatCurrencyINR, formatDateTime } from '../../utils/validation';
+
+export const TransactionHistoryScreen: React.FC<
+  AppScreenProps<'TransactionHistory'>
+> = ({ navigation }) => {
+  const { isAuthenticated, isDemoPreview, profile, session } = useAuth();
+  const { language, t } = useLanguage();
+  const [items, setItems] = useState<TransactionItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedTx, setSelectedTx] = useState<TransactionItem | null>(null);
+
+  const currentUserEmail = (
+    profile?.email ||
+    session?.email ||
+    ''
+  ).toLowerCase();
+
+  const fetchHistory = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await transactionService.getHistory(0, 20);
+      setItems(response.transactions);
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setError(apiErr.message || t.history.loadFailedError);
+    } finally {
+      setLoading(false);
+    }
+  }, [t.history.loadFailedError]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isAuthenticated && !isDemoPreview) {
+        void fetchHistory();
+      }
+    }, [isAuthenticated, isDemoPreview, fetchHistory])
+  );
+
+  const getLocalizedStatus = (status: string): string => {
+    const normalized = status.toLowerCase();
+    if (normalized === 'completed') return t.history.statusCompleted;
+    if (normalized === 'pending') return t.history.statusPending;
+    if (normalized === 'failed') return t.history.statusFailed;
+    return status;
+  };
+
+  const buildSummarySpeech = (tx: TransactionItem): string => {
+    const isOutgoing =
+      tx.direction === 'outgoing' ||
+      (Boolean(currentUserEmail) &&
+        tx.sender_email.toLowerCase() === currentUserEmail);
+    const counterparty = isOutgoing
+      ? `${t.history.toLabel} ${tx.receiver_name || tx.receiver_phone || tx.receiver_upi_id || tx.receiver_email}`
+      : `${t.history.fromLabel} ${tx.sender_name || tx.sender_phone || tx.sender_email}`;
+    const amountSpeech = formatAmountForSpeech(tx.amount, language);
+    const dateSpeech = formatDateTime(tx.created_at);
+    const statusText = getLocalizedStatus(tx.status);
+    const noteSpeech = tx.description ? `${t.history.noteLabel}: ${tx.description}.` : '';
+    return `${counterparty}. ${amountSpeech}. ${t.history.dateLabel}: ${dateSpeech}. ${t.history.statusLabel}: ${statusText}. ${noteSpeech}`;
+  };
+
+  return (
+    <ScreenContainer>
+      <Text style={styles.title}>{t.history.screenTitle}</Text>
+      <Text style={styles.hint}>{t.history.tapToInspectHint}</Text>
+
+      <VoiceActionButton
+        mode="speak"
+        label={t.common.listenInstructions}
+        textToSpeak={t.history.tapToInspectHint}
+        style={styles.voiceGap}
+      />
+
+      {isDemoPreview || !isAuthenticated ? (
+        <ErrorMessage variant="warning" message={t.history.demoNotice} />
+      ) : null}
+
+      <ErrorMessage message={error} variant="error" />
+      {loading ? <LoadingIndicator message={t.common.loading} /> : null}
+
+      {!loading && isAuthenticated && items.length === 0 && !error ? (
+        <View style={styles.emptyCard}>
+          <Ionicons
+            name="receipt-outline"
+            size={36}
+            color={COLORS.textSecondary}
+          />
+          <Text style={styles.emptyText}>{t.history.emptyState}</Text>
+        </View>
+      ) : null}
+
+      {items.map((tx) => {
+        const isOutgoing =
+          Boolean(currentUserEmail) &&
+          tx.sender_email.toLowerCase() === currentUserEmail;
+        const isIncoming =
+          Boolean(currentUserEmail) &&
+          tx.receiver_email.toLowerCase() === currentUserEmail &&
+          !isOutgoing;
+
+        const directionLabel = isOutgoing
+          ? t.history.sentBadge
+          : isIncoming
+            ? t.history.receivedBadge
+            : tx.transaction_type.toUpperCase();
+        const amountPrefix = isOutgoing ? '- ' : isIncoming ? '+ ' : '';
+
+        return (
+          <TouchableOpacity
+            key={tx.transaction_id}
+            activeOpacity={0.85}
+            onPress={() => setSelectedTx(tx)}
+            accessibilityRole="button"
+            style={styles.txCard}
+          >
+            <View style={styles.txHeader}>
+              <View style={styles.directionRow}>
+                <Ionicons
+                  name={
+                    isOutgoing
+                      ? 'arrow-up-circle-outline'
+                      : 'arrow-down-circle-outline'
+                  }
+                  size={22}
+                  color={isOutgoing ? COLORS.error : COLORS.secondaryDark}
+                  style={styles.directionIcon}
+                />
+                <Text
+                  style={[
+                    styles.txAmount,
+                    isOutgoing ? styles.outgoingText : styles.incomingText,
+                  ]}
+                >
+                  {amountPrefix}
+                  {formatCurrencyINR(tx.amount)}
+                </Text>
+              </View>
+
+              <View
+                style={[
+                  styles.badge,
+                  isOutgoing ? styles.outgoingBadge : styles.incomingBadge,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.badgeText,
+                    isOutgoing ? styles.outgoingText : styles.incomingText,
+                  ]}
+                >
+                  {directionLabel} • {getLocalizedStatus(tx.status)}
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.txMeta}>
+              {t.history.fromLabel}: {tx.sender_name || tx.sender_phone || tx.sender_email}
+            </Text>
+            <Text style={styles.txMeta}>
+              {t.history.toLabel}: {tx.receiver_name || tx.receiver_phone || tx.receiver_upi_id || tx.receiver_email}
+            </Text>
+            {tx.description ? (
+              <Text style={styles.txMeta}>
+                {t.history.noteLabel}: {tx.description}
+              </Text>
+            ) : null}
+            <Text style={styles.txDate}>{formatDateTime(tx.created_at)}</Text>
+          </TouchableOpacity>
+        );
+      })}
+
+      {isAuthenticated && !loading ? (
+        <PrimaryButton
+          title={error ? t.common.retry : t.history.refreshButton}
+          iconName="refresh-outline"
+          onPress={() => void fetchHistory()}
+          variant="secondary"
+          style={styles.buttonGap}
+        />
+      ) : null}
+
+      <PrimaryButton
+        title={t.common.backToHome}
+        iconName="home-outline"
+        onPress={() => navigation.navigate('Home')}
+        variant="outline"
+      />
+
+      <Modal visible={Boolean(selectedTx)} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            {selectedTx ? (
+              <>
+                <Text style={styles.modalTitle}>{t.history.detailTitle}</Text>
+                <Text style={styles.detailAmount}>
+                  {formatCurrencyINR(selectedTx.amount)}
+                </Text>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.history.fromLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {selectedTx.sender_email}
+                  </Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.history.toLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {selectedTx.receiver_email}
+                  </Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.history.dateLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {formatDateTime(selectedTx.created_at)}
+                  </Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>{t.history.statusLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {getLocalizedStatus(selectedTx.status)}
+                  </Text>
+                </View>
+                {selectedTx.description ? (
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>{t.history.noteLabel}</Text>
+                    <Text style={styles.detailValue}>
+                      {selectedTx.description}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>
+                    {t.history.referenceLabel}
+                  </Text>
+                  <Text style={styles.detailValue}>
+                    {selectedTx.transaction_id}
+                  </Text>
+                </View>
+
+                <VoiceActionButton
+                  mode="speak"
+                  label={t.history.speakSummaryButton}
+                  textToSpeak={buildSummarySpeech(selectedTx)}
+                  style={styles.modalVoiceBtn}
+                />
+
+                <PrimaryButton
+                  title={t.history.closeDetailButton}
+                  onPress={() => setSelectedTx(null)}
+                  variant="outline"
+                />
+              </>
+            ) : null}
+          </View>
+        </View>
+      </Modal>
+    </ScreenContainer>
+  );
+};
+
+const styles = StyleSheet.create({
+  title: {
+    ...TYPOGRAPHY.heading,
+    marginBottom: 4,
+  },
+  hint: {
+    ...TYPOGRAPHY.caption,
+    marginBottom: SPACING.sm,
+  },
+  voiceGap: {
+    marginBottom: SPACING.md,
+  },
+  emptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.md,
+    padding: SPACING.lg,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: SPACING.md,
+  },
+  emptyText: {
+    ...TYPOGRAPHY.body,
+    color: COLORS.textSecondary,
+    marginTop: SPACING.xs,
+  },
+  txCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.md,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: SPACING.sm,
+  },
+  txHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginBottom: SPACING.xs,
+  },
+  directionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  directionIcon: {
+    marginRight: 6,
+  },
+  txAmount: {
+    ...TYPOGRAPHY.subheading,
+  },
+  badge: {
+    borderRadius: RADII.sm,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 2,
+  },
+  incomingBadge: {
+    backgroundColor: COLORS.secondaryLight,
+  },
+  outgoingBadge: {
+    backgroundColor: COLORS.errorLight,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  incomingText: {
+    color: COLORS.secondaryDark,
+  },
+  outgoingText: {
+    color: COLORS.error,
+  },
+  txMeta: {
+    ...TYPOGRAPHY.body,
+    fontSize: 15,
+  },
+  txDate: {
+    ...TYPOGRAPHY.caption,
+    marginTop: 4,
+  },
+  buttonGap: {
+    marginBottom: SPACING.sm,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    justifyContent: 'center',
+    padding: SPACING.lg,
+  },
+  modalCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    padding: SPACING.lg,
+  },
+  modalTitle: {
+    ...TYPOGRAPHY.heading,
+    textAlign: 'center',
+    marginBottom: SPACING.xs,
+  },
+  detailAmount: {
+    ...TYPOGRAPHY.title,
+    color: COLORS.primary,
+    textAlign: 'center',
+    marginBottom: SPACING.md,
+  },
+  detailRow: {
+    paddingVertical: SPACING.xs,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  detailLabel: {
+    ...TYPOGRAPHY.caption,
+  },
+  detailValue: {
+    ...TYPOGRAPHY.body,
+    fontWeight: '600',
+  },
+  modalVoiceBtn: {
+    marginVertical: SPACING.md,
+  },
+});

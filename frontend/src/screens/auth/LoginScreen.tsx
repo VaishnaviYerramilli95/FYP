@@ -1,0 +1,244 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  ErrorMessage,
+  InputField,
+  LoadingIndicator,
+  PrimaryButton,
+  ScreenContainer,
+  VoiceActionButton,
+} from '../../components';
+import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { AuthScreenProps } from '../../types';
+import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
+import {
+  normalizeDigits,
+  validateMobileNumber,
+  validatePin,
+} from '../../utils/validation';
+
+export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
+  navigation,
+}) => {
+  const { signInWithMobilePin, enterDemoPreview } = useAuth();
+  const { t, speak } = useLanguage();
+
+  const [mobile, setMobile] = useState('');
+  const [pin, setPin] = useState('');
+  const [mobileError, setMobileError] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleMobileChange = (value: string) => {
+    setMobile(normalizeDigits(value).slice(0, 10));
+    if (mobileError) setMobileError(null);
+    if (formError) setFormError(null);
+  };
+
+  const handlePinChange = (value: string) => {
+    setPin(normalizeDigits(value).slice(0, 6));
+    if (pinError) setPinError(null);
+    if (formError) setFormError(null);
+  };
+
+  const handleLogin = async () => {
+    if (submitting) {
+      return;
+    }
+
+    const nextMobileError = validateMobileNumber(mobile, t.validation);
+    const nextPinError = validatePin(pin, t.validation);
+
+    setMobileError(nextMobileError);
+    setPinError(nextPinError);
+    setFormError(null);
+    setSuccessMessage(null);
+
+    if (nextMobileError || nextPinError) {
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const result = await signInWithMobilePin({
+        phone: mobile,
+        pin,
+      });
+
+      setPin('');
+
+      if (!result.success) {
+        setFormError(result.errorMessage || t.auth.loginFailedError);
+        return;
+      }
+
+      setSuccessMessage(t.auth.loginSuccessMessage);
+      void speak(t.auth.loginSuccessSpeech);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <ScreenContainer>
+      <View style={styles.brandHeader}>
+        <View style={styles.logoCircle}>
+          <Ionicons name="mic" size={34} color={COLORS.textOnPrimary} />
+        </View>
+        <Text style={styles.brandTitle}>{t.common.appName}</Text>
+        <Text style={styles.brandSubtitle}>{t.common.appTagline}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>{t.auth.loginTitle}</Text>
+        <Text style={styles.cardSubtitle}>{t.auth.loginSubtitle}</Text>
+
+        <VoiceActionButton
+          mode="speak"
+          label={t.common.listenInstructions}
+          textToSpeak={t.auth.loginVoicePrompt}
+          style={styles.voiceGap}
+        />
+
+        <ErrorMessage message={formError} variant="error" />
+        <ErrorMessage message={successMessage} variant="success" />
+
+        <InputField
+          label={t.auth.mobileLabel}
+          placeholder={t.auth.mobilePlaceholder}
+          value={mobile}
+          onChangeText={handleMobileChange}
+          keyboardType="phone-pad"
+          maxLength={10}
+          leftIcon="call-outline"
+          error={mobileError}
+          editable={!submitting}
+          speakOnBlur
+          formatReadback={(val) => `${t.auth.mobileLabel}: ${val.split('').join(' ')}`}
+          onVoiceInputPress={() => void speak(t.common.voiceInputSoon)}
+        />
+
+        <InputField
+          label={t.auth.pinLabel}
+          placeholder={t.auth.pinPlaceholder}
+          value={pin}
+          onChangeText={handlePinChange}
+          keyboardType="number-pad"
+          maxLength={6}
+          leftIcon="lock-closed-outline"
+          isSecret
+          error={pinError}
+          editable={!submitting}
+        />
+
+        {submitting ? (
+          <LoadingIndicator message={t.auth.verifyingLogin} />
+        ) : (
+          <PrimaryButton
+            title={t.auth.loginButton}
+            iconName="log-in-outline"
+            onPress={() => void handleLogin()}
+            variant="primary"
+          />
+        )}
+
+        <TouchableOpacity
+          style={styles.registerLink}
+          onPress={() => navigation.navigate('Register')}
+          disabled={submitting}
+          accessibilityRole="button"
+        >
+          <Text style={styles.registerLinkText}>
+            {t.auth.newUserLinkPrefix}{' '}
+            <Text style={styles.registerLinkBold}>
+              {t.auth.newUserLinkAction}
+            </Text>
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.demoCard}>
+        <Text style={styles.demoInfo}>{t.welcome.demoPreviewHint}</Text>
+        <PrimaryButton
+          title={t.welcome.demoPreviewButton}
+          iconName="eye-outline"
+          onPress={() => enterDemoPreview(false)}
+          variant="outline"
+          disabled={submitting}
+        />
+      </View>
+    </ScreenContainer>
+  );
+};
+
+const styles = StyleSheet.create({
+  brandHeader: {
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  logoCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: RADII.full,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.xs,
+  },
+  brandTitle: {
+    ...TYPOGRAPHY.title,
+    color: COLORS.primary,
+  },
+  brandSubtitle: {
+    ...TYPOGRAPHY.caption,
+    textAlign: 'center',
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADII.lg,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  cardTitle: {
+    ...TYPOGRAPHY.heading,
+    marginBottom: 4,
+  },
+  cardSubtitle: {
+    ...TYPOGRAPHY.caption,
+    marginBottom: SPACING.md,
+  },
+  voiceGap: {
+    marginBottom: SPACING.md,
+  },
+  registerLink: {
+    marginTop: SPACING.lg,
+    alignItems: 'center',
+    paddingVertical: SPACING.sm,
+  },
+  registerLinkText: {
+    ...TYPOGRAPHY.body,
+    color: COLORS.textSecondary,
+  },
+  registerLinkBold: {
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  demoCard: {
+    marginTop: SPACING.md,
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADII.md,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  demoInfo: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primaryDark,
+    marginBottom: SPACING.sm,
+  },
+});
