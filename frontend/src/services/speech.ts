@@ -1,13 +1,18 @@
 import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 import { AppLanguage } from '../types';
+export { formatAmountForSpeech } from '../utils/validation';
 
 export interface TtsAvailability {
   available: boolean;
   hasMatchingVoice: boolean;
+  voicesEnumerated: boolean;
+  skippedDueToMissingVoice?: boolean;
   voiceIdentifier?: string;
   voiceName?: string;
 }
+
+let activeSpeechGeneration = 0;
 
 function getLocaleCode(language: AppLanguage): string {
   return language === 'te' ? 'te-IN' : 'en-IN';
@@ -31,10 +36,15 @@ export async function checkTtsAvailability(
       return {
         available: true,
         hasMatchingVoice: Boolean(matching),
+        voicesEnumerated: voices.length > 0,
         voiceName: matching?.name,
       };
     } catch {
-      return { available: false, hasMatchingVoice: false };
+      return {
+        available: false,
+        hasMatchingVoice: false,
+        voicesEnumerated: false,
+      };
     }
   }
 
@@ -46,32 +56,21 @@ export async function checkTtsAvailability(
     return {
       available: true,
       hasMatchingVoice: Boolean(matching),
+      voicesEnumerated: voices.length > 0,
       voiceIdentifier: matching?.identifier,
       voiceName: matching?.name,
     };
   } catch {
-    return { available: true, hasMatchingVoice: false };
+    return {
+      available: true,
+      hasMatchingVoice: false,
+      voicesEnumerated: false,
+    };
   }
-}
-
-export function formatAmountForSpeech(
-  amount: string | number,
-  language: AppLanguage
-): string {
-  const numeric =
-    typeof amount === 'string' ? Number.parseFloat(amount) : amount;
-  if (Number.isNaN(numeric) || numeric <= 0) {
-    return language === 'te' ? 'సున్నా రూపాయలు' : 'zero rupees';
-  }
-
-  const formatted = Number.isInteger(numeric)
-    ? String(numeric)
-    : numeric.toFixed(2);
-
-  return language === 'te' ? `${formatted} రూపాయలు` : `${formatted} rupees`;
 }
 
 export async function stopSpeech(): Promise<void> {
+  activeSpeechGeneration += 1;
   try {
     await Speech.stop();
   } catch {
@@ -102,12 +101,38 @@ export async function speakText(
 ): Promise<TtsAvailability> {
   const cleanText = text.trim();
   if (!cleanText) {
-    return { available: true, hasMatchingVoice: true };
+    return {
+      available: true,
+      hasMatchingVoice: true,
+      voicesEnumerated: false,
+    };
   }
 
+  // Stop any previous speech and capture generation token to prevent overlapping calls.
   await stopSpeech();
+  const generation = activeSpeechGeneration;
+
   const locale = getLocaleCode(language);
   const availability = await checkTtsAvailability(language);
+
+  if (generation !== activeSpeechGeneration) {
+    options?.onDone?.();
+    return availability;
+  }
+
+  // Never silently substitute an unrelated language (e.g. English voice for Telugu text)
+  // when the platform has enumerated voices and none match the selected language.
+  if (
+    language === 'te' &&
+    availability.voicesEnumerated &&
+    !availability.hasMatchingVoice
+  ) {
+    options?.onDone?.();
+    return {
+      ...availability,
+      skippedDueToMissingVoice: true,
+    };
+  }
 
   if (
     Platform.OS === 'web' &&
@@ -150,6 +175,10 @@ export async function speakText(
     return availability;
   } catch {
     options?.onError?.();
-    return { available: false, hasMatchingVoice: false };
+    return {
+      available: false,
+      hasMatchingVoice: false,
+      voicesEnumerated: false,
+    };
   }
 }

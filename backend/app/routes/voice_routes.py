@@ -1,11 +1,15 @@
 import base64
 import binascii
 import os
-from typing import Literal, Optional
+import time
+from collections import defaultdict, deque
+from threading import Lock
+from typing import Deque, Dict, Literal, Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 load_dotenv()
@@ -19,9 +23,57 @@ DEFAULT_BHASHINI_INFERENCE_URL = (
     "https://dhruva-api.bhashini.gov.in/services/inference/pipeline"
 )
 
+MAX_AUDIO_BYTES = 5 * 1024 * 1024  # 5 MB decoded audio limit
+MAX_BASE64_CHARS = int(MAX_AUDIO_BYTES * 4 / 3) + 1024
+MIN_AUDIO_BYTES = 64
+MIN_WAV_BYTES = 44
+
+RATE_LIMIT_MAX_REQUESTS = int(os.getenv("VOICE_RATE_LIMIT_MAX_REQUESTS", "20"))
+RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("VOICE_RATE_LIMIT_WINDOW_SECONDS", "60"))
+
+_rate_limit_buckets: Dict[str, Deque[float]] = defaultdict(deque)
+_rate_limit_lock = Lock()
+
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def require_voice_auth(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+) -> dict:
+    """Protect voice ASR with the project's existing JWT authentication."""
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required to use voice transcription.",
+        )
+    from backend.app.auth import get_current_user
+
+    return get_current_user(credentials)
+
+
+def _enforce_rate_limit(user_key: str) -> None:
+    now = time.monotonic()
+    with _rate_limit_lock:
+        bucket = _rate_limit_buckets[user_key]
+        cutoff = now - RATE_LIMIT_WINDOW_SECONDS
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        if len(bucket) >= RATE_LIMIT_MAX_REQUESTS:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many voice transcription requests. Please wait a moment and retry.",
+                headers={"Retry-After": str(RATE_LIMIT_WINDOW_SECONDS)},
+            )
+        bucket.append(now)
+
+
+def reset_rate_limits_for_tests() -> None:
+    with _rate_limit_lock:
+        _rate_limit_buckets.clear()
+
 
 class VoiceAsrRequest(BaseModel):
-    audio_base64: str = Field(..., min_length=16)
+    audio_base64: str = Field(..., min_length=16, max_length=MAX_BASE64_CHARS)
     language: Literal["te", "en"] = "te"
     audio_format: Literal["wav", "webm", "m4a", "mp3", "ogg", "flac"] = "wav"
     sampling_rate: int = Field(default=16000, ge=8000, le=48000)
@@ -61,10 +113,26 @@ def _get_bhashini_credentials() -> Optional[dict]:
     }
 
 
-def _decode_and_validate_audio(audio_base64: str) -> bytes:
+def _normalize_and_validate_audio(
+    audio_base64: str, audio_format: str
+) -> str:
+    """Normalize optional data-URI prefix, validate base64, and enforce byte bounds."""
     cleaned = audio_base64.strip()
-    if "," in cleaned and cleaned.lower().startswith("data:"):
-        cleaned = cleaned.split(",", 1)[1]
+    if cleaned.lower().startswith("data:"):
+        if ";base64," not in cleaned.lower():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Data URI audio payload must be base64-encoded.",
+            )
+        cleaned = cleaned.split(",", 1)[1].strip()
+
+    # Reject oversized payloads before decoding large buffers
+    if len(cleaned) > MAX_BASE64_CHARS:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Audio recording exceeds maximum allowed size (5 MB).",
+        )
+
     try:
         raw_bytes = base64.b64decode(cleaned, validate=True)
     except (binascii.Error, ValueError) as exc:
@@ -73,12 +141,28 @@ def _decode_and_validate_audio(audio_base64: str) -> bytes:
             detail="Invalid base64 audio payload.",
         ) from exc
 
-    if len(raw_bytes) < 16:
+    if len(raw_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Audio recording exceeds maximum allowed size (5 MB).",
+        )
+
+    min_required = MIN_WAV_BYTES if audio_format == "wav" else MIN_AUDIO_BYTES
+    if len(raw_bytes) < min_required:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Audio recording is empty or too short.",
         )
-    return raw_bytes
+
+    if audio_format == "wav" and not (
+        raw_bytes.startswith(b"RIFF") and raw_bytes[8:12] == b"WAVE"
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid WAV audio container header.",
+        )
+
+    return cleaned
 
 
 @router.get("/status")
@@ -86,22 +170,37 @@ def voice_service_status():
     creds = _get_bhashini_credentials()
     return {
         "configured": creds is not None,
+        "requires_auth": True,
         "provider": "bhashini",
         "supported_languages": ["te", "en"],
         "supported_audio_formats": ["wav", "webm", "m4a", "mp3", "ogg", "flac"],
+        "max_audio_bytes": MAX_AUDIO_BYTES,
     }
 
 
 @router.post("/asr", response_model=VoiceAsrResponse)
-def transcribe_speech(payload: VoiceAsrRequest):
+def transcribe_speech(
+    payload: VoiceAsrRequest,
+    current_user: dict = Depends(require_voice_auth),
+):
+    user_key = str(
+        current_user.get("_id")
+        or current_user.get("id")
+        or current_user.get("phone")
+        or "authenticated"
+    )
+    _enforce_rate_limit(user_key)
+
+    normalized_audio_b64 = _normalize_and_validate_audio(
+        payload.audio_base64, payload.audio_format
+    )
+
     creds = _get_bhashini_credentials()
     if creds is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="BHASHINI ASR credentials are not configured on the backend server.",
         )
-
-    _decode_and_validate_audio(payload.audio_base64)
 
     source_lang = payload.language
     config_body = {
@@ -175,7 +274,7 @@ def transcribe_speech(payload: VoiceAsrRequest):
                     }
                 ],
                 "inputData": {
-                    "audio": [{"audioContent": payload.audio_base64}],
+                    "audio": [{"audioContent": normalized_audio_b64}],
                 },
             }
 

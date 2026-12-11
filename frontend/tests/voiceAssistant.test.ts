@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { parsePaymentQrPayload } from '../src/features/qr/qrParser';
+import { dispatchVoiceCommand } from '../src/features/voice/commandDispatcher';
 import {
   parseSpokenAmount,
   parseSpokenMobileNumber,
@@ -7,8 +8,10 @@ import {
   parseSpokenUpiId,
 } from '../src/features/voice/fieldParsers';
 import { matchVoiceIntent } from '../src/features/voice/intentMatcher';
+import { VoiceNavigationCallbacks } from '../src/features/voice/types';
 import { TRANSLATIONS } from '../src/i18n/translations';
 import {
+  formatAmountForSpeech,
   validateConfirmPin,
   validateFullName,
   validateMobileNumber,
@@ -86,10 +89,15 @@ assert.equal(parseSpokenAmount('five hundred rupees'), '500');
 assert.equal(parseSpokenAmount('two thousand five hundred'), '2500');
 assert.equal(parseSpokenAmount('₹250.50'), '250.50');
 assert.equal(parseSpokenAmount('no amount here'), null);
+assert.equal(formatAmountForSpeech('500', 'te'), '500 రూపాయలు');
+assert.equal(formatAmountForSpeech('500', 'en'), '500 rupees');
 
 // 5. Mobile Number, UPI ID & Recipient Name Parsers
 assert.equal(parseSpokenMobileNumber('98765 43210'), '9876543210');
-assert.equal(parseSpokenMobileNumber('తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా'), '9876543210');
+assert.equal(
+  parseSpokenMobileNumber('తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా'),
+  '9876543210'
+);
 assert.equal(parseSpokenMobileNumber('12345'), null);
 assert.equal(parseSpokenUpiId('shop at swarpay'), 'shop@swarpay');
 assert.equal(parseSpokenUpiId('ravi అట్ swarpay'), 'ravi@swarpay');
@@ -114,4 +122,94 @@ assert.equal(validatePin('1234'), null);
 assert.equal(validateConfirmPin('1234', '1234'), null);
 assert.equal(validateUpiId('ramya@swarpay'), null);
 
-console.log('ALL_SWARPAY_UNIT_TESTS_PASSED');
+// 8. Navigation Callback & Safety Integration Tests (All 11 Intents + UNKNOWN)
+async function runDispatchTests() {
+  const events: string[] = [];
+  const spokenMessages: string[] = [];
+  const errors: string[] = [];
+
+  const callbacks: VoiceNavigationCallbacks = {
+    onOpenBalance: () => events.push('Balance'),
+    onOpenSendMoney: (params) =>
+      events.push(`SendMoney:${params?.recipientName || ''}:${params?.presetAmount || ''}`),
+    onOpenTransactionHistory: () => events.push('TransactionHistory'),
+    onOpenProfile: () => events.push('Profile'),
+    onOpenScanQR: () => events.push('ScanQR'),
+    onOpenBusinessSummary: (params) =>
+      events.push(`BusinessSummary:${String(Boolean(params?.autoSpeak))}`),
+    onOpenManageAccounts: () => events.push('ManageAccounts'),
+    onOpenTutorial: () => events.push('Tutorial'),
+    onChangeLanguage: (lang) => {
+      events.push(`Language:${lang}`);
+    },
+    onSelectAccount: (criteria) => {
+      events.push(`SelectAccount:${criteria.accountType || ''}`);
+      return true;
+    },
+    onShowHelp: () => events.push('Help'),
+  };
+
+  const phrases = [
+    'నా బ్యాలెన్స్ చూపించు',
+    'రమ్యకు ఐదు వందల రూపాయలు పంపించాలి',
+    'నా ట్రాన్సాక్షన్స్ చూపించు',
+    'నా ప్రొఫైల్ చూపించు',
+    'క్యూఆర్ కోడ్ స్కాన్ చేయాలి',
+    'ఈరోజు వ్యాపార ఆదాయం ఎంత?',
+    'నా అకౌంట్స్ చూపించు',
+    'ట్యుటోరియల్ మళ్లీ చూపించు',
+    'తెలుగులో మాట్లాడండి',
+    'బిజినెస్ అకౌంట్ ఎంచుకో',
+    'సహాయం కావాలి',
+  ];
+
+  for (const phrase of phrases) {
+    const match = matchVoiceIntent(phrase);
+    const outcome = await dispatchVoiceCommand(match, {
+      language: 'te',
+      callbacks,
+      speak: (msg) => {
+        spokenMessages.push(msg);
+      },
+      onError: (msg) => errors.push(msg),
+    });
+    assert.equal(outcome.handled, true);
+    assert.equal(outcome.autoSubmittedTransfer, false);
+  }
+
+  assert.deepEqual(events, [
+    'Balance',
+    'SendMoney:రమ్య:500',
+    'TransactionHistory',
+    'Profile',
+    'ScanQR',
+    'BusinessSummary:true',
+    'ManageAccounts',
+    'Tutorial',
+    'Language:te',
+    'SelectAccount:business',
+    'Help',
+  ]);
+
+  // Ambiguous / unclear phrase must request clarification without navigating
+  const prevLen = events.length;
+  const unclearOutcome = await dispatchVoiceCommand(
+    matchVoiceIntent('garbled unclear phrase'),
+    {
+      language: 'te',
+      callbacks,
+      speak: (msg) => {
+        spokenMessages.push(msg);
+      },
+      onError: (msg) => errors.push(msg),
+    }
+  );
+  assert.equal(unclearOutcome.handled, false);
+  assert.equal(unclearOutcome.requestedClarification, true);
+  assert.equal(events.length, prevLen);
+  assert.equal(errors.length, 1);
+
+  console.log('ALL_SWARPAY_UNIT_TESTS_PASSED');
+}
+
+void runDispatchTests();

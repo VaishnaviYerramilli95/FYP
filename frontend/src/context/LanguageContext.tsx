@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useState,
 } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TRANSLATIONS, TranslationDictionary } from '../i18n/translations';
 import { checkTtsAvailability, speakText, stopSpeech } from '../services/speech';
@@ -36,11 +37,35 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     let active = true;
-    void checkTtsAvailability(language).then((availability) => {
-      if (active) {
-        setTtsVoiceAvailable(availability.available && availability.hasMatchingVoice);
-      }
-    });
+    const refreshTtsStatus = () => {
+      void checkTtsAvailability(language).then((availability) => {
+        if (active) {
+          setTtsVoiceAvailable(
+            availability.available &&
+              (!availability.voicesEnumerated || availability.hasMatchingVoice)
+          );
+        }
+      });
+    };
+
+    refreshTtsStatus();
+
+    if (
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      typeof window.speechSynthesis.addEventListener === 'function'
+    ) {
+      window.speechSynthesis.addEventListener('voiceschanged', refreshTtsStatus);
+      return () => {
+        active = false;
+        window.speechSynthesis.removeEventListener(
+          'voiceschanged',
+          refreshTtsStatus
+        );
+      };
+    }
+
     return () => {
       active = false;
     };
@@ -86,7 +111,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
   const speak = useCallback(
     async (text: string, onDone?: () => void) => {
       const availability = await speakText(text, language, { onDone });
-      setTtsVoiceAvailable(availability.available && availability.hasMatchingVoice);
+      setTtsVoiceAvailable(
+        availability.available &&
+          (!availability.voicesEnumerated || availability.hasMatchingVoice) &&
+          !availability.skippedDueToMissingVoice
+      );
     },
     [language]
   );

@@ -1,4 +1,5 @@
 import { TranslationDictionary } from '../i18n/translations';
+import { AppLanguage } from '../types';
 
 type ValidationMessages = TranslationDictionary['validation'];
 
@@ -105,6 +106,23 @@ export function formatCurrencyINR(amount: string | number): string {
     return '₹0.00';
   }
   return `₹${numeric.toFixed(2)}`;
+}
+
+export function formatAmountForSpeech(
+  amount: string | number,
+  language: AppLanguage
+): string {
+  const numeric =
+    typeof amount === 'string' ? Number.parseFloat(amount) : amount;
+  if (Number.isNaN(numeric) || numeric <= 0) {
+    return language === 'te' ? 'సున్నా రూపాయలు' : 'zero rupees';
+  }
+
+  const formatted = Number.isInteger(numeric)
+    ? String(numeric)
+    : numeric.toFixed(2);
+
+  return language === 'te' ? `${formatted} రూపాయలు` : `${formatted} rupees`;
 }
 
 export function formatDateTime(isoString: string): string {

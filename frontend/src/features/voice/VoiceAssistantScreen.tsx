@@ -11,9 +11,9 @@ import {
 import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { TRANSLATIONS } from '../../i18n/translations';
-import { formatAmountForSpeech } from '../../services/speech';
 import { AccountType, AppLanguage, AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
+import { dispatchVoiceCommand } from './commandDispatcher';
 import { matchVoiceIntent } from './intentMatcher';
 import {
   VoiceCommandIntent,
@@ -127,105 +127,15 @@ export const VoiceAssistantScreen: React.FC<
       setErrorFeedback(null);
       setStatusFeedback(null);
 
-      if (match.intent === 'UNKNOWN') {
-        setErrorFeedback(t.voice.unknownCommandPrompt);
-        void speak(t.voice.unknownCommandPrompt);
-        return;
-      }
-
-      setStatusFeedback(`${t.voice.heardPrefix}: "${match.transcript}" → ${match.intent}`);
-
-      switch (match.intent) {
-        case 'CHECK_BALANCE':
-          void speak(`${t.voice.openingPrefix} ${t.navigation.balance}`);
-          callbacks.onOpenBalance();
-          break;
-        case 'SEND_MONEY': {
-          const hasRecipientId = Boolean(
-            match.extractedPhone || match.extractedUpiId
-          );
-          if (match.extractedRecipientName && match.extractedAmount) {
-            const amtSpeech = formatAmountForSpeech(
-              match.extractedAmount,
-              language
-            );
-            void speak(
-              `${match.extractedRecipientName}, ${amtSpeech}. ${
-                hasRecipientId
-                  ? t.voice.sendMoneyVoiceConfirmAsk
-                  : t.voice.sendMoneyMissingRecipient
-              }`
-            );
-          } else if (match.extractedRecipientName && !match.extractedAmount) {
-            void speak(
-              `${match.extractedRecipientName}. ${t.voice.sendMoneyMissingAmount}`
-            );
-          } else if (!hasRecipientId) {
-            void speak(`${t.voice.openingPrefix} ${t.navigation.sendMoney}`);
-          }
-          callbacks.onOpenSendMoney({
-            recipientName: match.extractedRecipientName,
-            recipientPhone: match.extractedPhone,
-            recipientUpiId: match.extractedUpiId,
-            presetAmount: match.extractedAmount,
-          });
-          break;
-        }
-        case 'TRANSACTION_HISTORY':
-          void speak(`${t.voice.openingPrefix} ${t.navigation.history}`);
-          callbacks.onOpenTransactionHistory();
-          break;
-        case 'OPEN_PROFILE':
-          void speak(`${t.voice.openingPrefix} ${t.navigation.profile}`);
-          callbacks.onOpenProfile();
-          break;
-        case 'SCAN_QR':
-          void speak(`${t.voice.openingPrefix} ${t.navigation.scanQr}`);
-          callbacks.onOpenScanQR();
-          break;
-        case 'BUSINESS_SUMMARY':
-          callbacks.onOpenBusinessSummary({
-            autoSpeak: Boolean(match.isTodayQuery),
-            period: 'today',
-          });
-          break;
-        case 'MANAGE_ACCOUNTS':
-          void speak(`${t.voice.openingPrefix} ${t.navigation.manageAccounts}`);
-          callbacks.onOpenManageAccounts();
-          break;
-        case 'OPEN_TUTORIAL':
-          void speak(`${t.voice.openingPrefix} ${t.navigation.tutorial}`);
-          callbacks.onOpenTutorial();
-          break;
-        case 'CHANGE_LANGUAGE':
-          await callbacks.onChangeLanguage(
-            match.targetLanguage || (language === 'en' ? 'te' : 'en')
-          );
-          break;
-        case 'SELECT_ACCOUNT':
-          await callbacks.onSelectAccount({
-            accountType: match.targetAccountType,
-            accountName: match.targetAccountName,
-          });
-          break;
-        case 'HELP':
-          void speak(`${t.voice.openingPrefix} ${t.navigation.help}`);
-          callbacks.onShowHelp();
-          break;
-      }
+      await dispatchVoiceCommand(match, {
+        language,
+        callbacks,
+        speak,
+        onStatus: setStatusFeedback,
+        onError: setErrorFeedback,
+      });
     },
-    [
-      callbacks,
-      language,
-      speak,
-      t.navigation,
-      t.voice.heardPrefix,
-      t.voice.openingPrefix,
-      t.voice.sendMoneyMissingAmount,
-      t.voice.sendMoneyMissingRecipient,
-      t.voice.sendMoneyVoiceConfirmAsk,
-      t.voice.unknownCommandPrompt,
-    ]
+    [callbacks, language, speak]
   );
 
   const plannedCommands: PlannedVoiceAction[] = [

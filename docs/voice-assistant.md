@@ -76,13 +76,17 @@ Response (`200 OK`):
 ```json
 {
   "configured": false,
+  "requires_auth": true,
   "provider": "bhashini",
   "supported_languages": ["te", "en"],
-  "supported_audio_formats": ["wav", "webm", "m4a", "mp3", "ogg", "flac"]
+  "supported_audio_formats": ["wav", "webm", "m4a", "mp3", "ogg", "flac"],
+  "max_audio_bytes": 5242880
 }
 ```
 
-### `POST /voice/asr` (Auth: None; server holds BHASHINI credentials)
+### `POST /voice/asr` (Auth: Required – `Authorization: Bearer <token>`)
+Protected with JWT auth (`get_current_user`) and per-user rate limiting (20 requests / 60s by default). Maximum decoded audio size is 5 MB. Optional `data:audio/...;base64,` prefixes are stripped and validated before forwarding clean base64 to BHASHINI.
+
 Request JSON:
 ```json
 {
@@ -101,8 +105,11 @@ Success Response (`200 OK`):
 }
 ```
 Error Responses:
-- `400 Bad Request` — Invalid base64 or empty audio recording.
+- `400 Bad Request` — Invalid base64, empty/too-short audio, or invalid WAV header.
+- `401 Unauthorized` — Missing or invalid Bearer JWT token.
+- `413 Payload Too Large` — Audio payload exceeds 5 MB.
 - `422 Unprocessable Entity` — Invalid request schema (e.g., unsupported language/format).
+- `429 Too Many Requests` — Per-user voice transcription rate limit exceeded.
 - `502 Bad Gateway` — BHASHINI ULCA config or inference service returned an error or unreachable.
 - `503 Service Unavailable` — BHASHINI credentials not configured in backend `.env`.
 - `504 Gateway Timeout` — BHASHINI ASR request timed out.
