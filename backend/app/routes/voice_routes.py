@@ -1,6 +1,7 @@
 import base64
 import binascii
 import os
+import struct
 import time
 from collections import defaultdict, deque
 from threading import Lock
@@ -31,6 +32,8 @@ MIN_WAV_BYTES = 44
 RATE_LIMIT_MAX_REQUESTS = int(os.getenv("VOICE_RATE_LIMIT_MAX_REQUESTS", "20"))
 RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("VOICE_RATE_LIMIT_WINDOW_SECONDS", "60"))
 
+# NOTE: This rate limiter uses process-local in-memory state and is intended for
+# a single-process academic deployment (multi-worker deployments would not share state).
 _rate_limit_buckets: Dict[str, Deque[float]] = defaultdict(deque)
 _rate_limit_lock = Lock()
 
@@ -52,6 +55,7 @@ def require_voice_auth(
 
 
 def _enforce_rate_limit(user_key: str) -> None:
+    """Enforce per-user sliding-window request limit within the current process."""
     now = time.monotonic()
     with _rate_limit_lock:
         bucket = _rate_limit_buckets[user_key]
@@ -113,10 +117,104 @@ def _get_bhashini_credentials() -> Optional[dict]:
     }
 
 
+def _validate_wav_structure(raw_bytes: bytes) -> None:
+    """Validate RIFF/WAVE header, chunk bounds, fmt parameters, and non-empty data chunk."""
+    if len(raw_bytes) < MIN_WAV_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="WAV audio payload is shorter than the minimum 44-byte header.",
+        )
+
+    if raw_bytes[0:4] != b"RIFF" or raw_bytes[8:12] != b"WAVE":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid WAV audio container header.",
+        )
+
+    riff_chunk_size = struct.unpack_from("<I", raw_bytes, 4)[0]
+    if riff_chunk_size + 8 != len(raw_bytes):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Malformed WAV RIFF chunk size.",
+        )
+
+    offset = 12
+    fmt_valid = False
+    data_valid = False
+
+    while offset + 8 <= len(raw_bytes):
+        chunk_id = raw_bytes[offset : offset + 4]
+        chunk_size = struct.unpack_from("<I", raw_bytes, offset + 4)[0]
+        chunk_data_start = offset + 8
+        chunk_data_end = chunk_data_start + chunk_size
+
+        if chunk_data_end > len(raw_bytes):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Truncated WAV subchunk.",
+            )
+
+        if chunk_id == b"fmt ":
+            if chunk_size < 16:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Malformed WAV fmt chunk.",
+                )
+            audio_fmt, num_channels, sample_rate, byte_rate, block_align, bits_per_sample = (
+                struct.unpack_from("<HHIIHH", raw_bytes, chunk_data_start)
+            )
+            if audio_fmt not in (1, 3, 6, 7, 0xFFFE):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Unsupported WAV audio encoding format.",
+                )
+            if num_channels < 1 or num_channels > 2:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="WAV audio must be mono or stereo.",
+                )
+            if sample_rate < 8000 or sample_rate > 48000:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="WAV sample rate must be between 8000 and 48000 Hz.",
+                )
+            if audio_fmt == 1:
+                if bits_per_sample not in (8, 16, 24, 32):
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Unsupported PCM WAV bit depth.",
+                    )
+                expected_block_align = num_channels * (bits_per_sample // 8)
+                expected_byte_rate = sample_rate * expected_block_align
+                if block_align != expected_block_align or byte_rate != expected_byte_rate:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail="Inconsistent WAV PCM block align or byte rate.",
+                    )
+            fmt_valid = True
+
+        elif chunk_id == b"data":
+            if chunk_size == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="WAV data chunk is empty.",
+                )
+            data_valid = True
+
+        # RIFF chunks are word-aligned (padded to even length)
+        offset = chunk_data_end + (chunk_size % 2)
+
+    if not fmt_valid or not data_valid:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="WAV payload must contain valid fmt and non-empty data chunks.",
+        )
+
+
 def _normalize_and_validate_audio(
     audio_base64: str, audio_format: str
 ) -> str:
-    """Normalize optional data-URI prefix, validate base64, and enforce byte bounds."""
+    """Normalize optional data-URI prefix, validate base64, and enforce byte/format bounds."""
     cleaned = audio_base64.strip()
     if cleaned.lower().startswith("data:"):
         if ";base64," not in cleaned.lower():
@@ -129,7 +227,7 @@ def _normalize_and_validate_audio(
     # Reject oversized payloads before decoding large buffers
     if len(cleaned) > MAX_BASE64_CHARS:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=413,
             detail="Audio recording exceeds maximum allowed size (5 MB).",
         )
 
@@ -143,24 +241,18 @@ def _normalize_and_validate_audio(
 
     if len(raw_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=413,
             detail="Audio recording exceeds maximum allowed size (5 MB).",
         )
 
-    min_required = MIN_WAV_BYTES if audio_format == "wav" else MIN_AUDIO_BYTES
-    if len(raw_bytes) < min_required:
+    if len(raw_bytes) < MIN_AUDIO_BYTES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Audio recording is empty or too short.",
         )
 
-    if audio_format == "wav" and not (
-        raw_bytes.startswith(b"RIFF") and raw_bytes[8:12] == b"WAVE"
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid WAV audio container header.",
-        )
+    if audio_format == "wav":
+        _validate_wav_structure(raw_bytes)
 
     return cleaned
 

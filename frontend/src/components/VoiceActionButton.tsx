@@ -65,9 +65,12 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
     null
   );
   const sessionRef = useRef<SpeechCaptureSession | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (sessionRef.current) {
         void sessionRef.current.cancel();
         sessionRef.current = null;
@@ -111,6 +114,9 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
       sessionRef.current = null;
       setPhase('processing');
       const result = await activeSession.stopAndRecognize();
+      if (!isMountedRef.current) {
+        return;
+      }
       if (!result.success || !result.transcript) {
         setPhase('error');
         const msg = result.errorMessage || t.voice.unknownCommandPrompt;
@@ -141,8 +147,19 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
     setErrorMsg(null);
     await stopSpeaking();
     const capture = await startSpeechCapture(language, {
-      onStatusChange: (next) => setPhase(next),
+      onStatusChange: (next) => {
+        if (isMountedRef.current) {
+          setPhase(next);
+        }
+      },
     });
+
+    if (!isMountedRef.current) {
+      if (capture.started) {
+        await capture.session.cancel();
+      }
+      return;
+    }
 
     if (!capture.started) {
       setPhase('error');

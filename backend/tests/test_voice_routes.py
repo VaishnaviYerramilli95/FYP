@@ -1,5 +1,6 @@
 import base64
 import os
+import struct
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -28,9 +29,33 @@ def _clear_bhashini_env():
         os.environ.pop(key, None)
 
 
-def _make_valid_wav_bytes(payload_size: int = 128) -> bytes:
-    # Minimal valid RIFF/WAVE header (44 bytes) + PCM bytes
-    return b"RIFF\x24\x00\x00\x00WAVEfmt \x10\x00\x00\x00" + (b"\x01\x00" * (payload_size // 2))
+def _make_valid_wav_bytes(
+    sample_rate: int = 16000,
+    num_channels: int = 1,
+    bits_per_sample: int = 16,
+    num_samples: int = 64,
+) -> bytes:
+    """Build a complete, spec-compliant 16-bit PCM WAV fixture."""
+    block_align = num_channels * (bits_per_sample // 8)
+    byte_rate = sample_rate * block_align
+    pcm_data = b"\x01\x00" * (num_samples * num_channels)
+    data_chunk_size = len(pcm_data)
+    riff_chunk_size = 36 + data_chunk_size
+
+    riff_header = struct.pack("<4sI4s", b"RIFF", riff_chunk_size, b"WAVE")
+    fmt_chunk = struct.pack(
+        "<4sIHHIIHH",
+        b"fmt ",
+        16,
+        1,  # PCM
+        num_channels,
+        sample_rate,
+        byte_rate,
+        block_align,
+        bits_per_sample,
+    )
+    data_chunk = struct.pack("<4sI", b"data", data_chunk_size) + pcm_data
+    return riff_header + fmt_chunk + data_chunk
 
 
 def _auth_override():
@@ -52,7 +77,11 @@ def run_all_http_tests():
     assert status_body["max_audio_bytes"] == MAX_AUDIO_BYTES
 
     # 2. POST /voice/asr MUST reject unauthenticated requests (401)
-    wav_b64 = base64.b64encode(_make_valid_wav_bytes()).decode("ascii")
+    valid_wav = _make_valid_wav_bytes()
+    assert len(valid_wav) == 44 + 128
+    assert struct.unpack_from("<I", valid_wav, 4)[0] == len(valid_wav) - 8
+    wav_b64 = base64.b64encode(valid_wav).decode("ascii")
+
     unauth_resp = client.post(
         "/voice/asr",
         json={"audio_base64": wav_b64, "language": "te", "audio_format": "wav"},
@@ -79,7 +108,7 @@ def run_all_http_tests():
         )
         assert short_resp.status_code == 422
 
-        # 5. Invalid base64 or invalid WAV header returns 400
+        # 5. Invalid base64 & malformed WAV containers return 400
         bad_b64_resp = client.post(
             "/voice/asr",
             json={
@@ -91,11 +120,57 @@ def run_all_http_tests():
         assert bad_b64_resp.status_code == 400
 
         bad_wav_header = base64.b64encode(b"NOT_A_WAV_HEADER_" * 10).decode("ascii")
-        bad_wav_resp = client.post(
-            "/voice/asr",
-            json={"audio_base64": bad_wav_header, "language": "te", "audio_format": "wav"},
+        assert (
+            client.post(
+                "/voice/asr",
+                json={"audio_base64": bad_wav_header, "language": "te", "audio_format": "wav"},
+            ).status_code
+            == 400
         )
-        assert bad_wav_resp.status_code == 400
+
+        # Mismatched RIFF chunk size
+        mismatched_riff = bytearray(valid_wav)
+        struct.pack_into("<I", mismatched_riff, 4, 9999)
+        assert (
+            client.post(
+                "/voice/asr",
+                json={
+                    "audio_base64": base64.b64encode(bytes(mismatched_riff)).decode("ascii"),
+                    "language": "te",
+                    "audio_format": "wav",
+                },
+            ).status_code
+            == 400
+        )
+
+        # Empty data chunk (0 bytes)
+        empty_data_wav = _make_valid_wav_bytes(num_samples=0)
+        assert (
+            client.post(
+                "/voice/asr",
+                json={
+                    "audio_base64": base64.b64encode(empty_data_wav).decode("ascii"),
+                    "language": "te",
+                    "audio_format": "wav",
+                },
+            ).status_code
+            == 400
+        )
+
+        # Inconsistent byte_rate in fmt chunk
+        bad_fmt_wav = bytearray(valid_wav)
+        struct.pack_into("<I", bad_fmt_wav, 28, 12345)  # corrupt byte_rate
+        assert (
+            client.post(
+                "/voice/asr",
+                json={
+                    "audio_base64": base64.b64encode(bytes(bad_fmt_wav)).decode("ascii"),
+                    "language": "te",
+                    "audio_format": "wav",
+                },
+            ).status_code
+            == 400
+        )
 
         # 6. Oversized audio payload (> 5 MB) returns 413
         too_big_b64 = base64.b64encode(b"A" * (MAX_AUDIO_BYTES + 100)).decode("ascii")
@@ -141,7 +216,6 @@ def run_all_http_tests():
             assert ok_resp.status_code == 200
             assert ok_resp.json()["transcript"] == "నా బ్యాలెన్స్ ఎంత"
             assert ok_resp.json()["provider"] == "bhashini"
-            # Verify data URI prefix was stripped before sending audioContent to BHASHINI
             forwarded_json = mock_client.post.call_args_list[1].kwargs["json"]
             assert forwarded_json["inputData"]["audio"][0]["audioContent"] == wav_b64
 

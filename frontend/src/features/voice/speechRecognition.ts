@@ -98,6 +98,42 @@ function releaseCaptureLock(): void {
   activeCaptureSession = null;
 }
 
+function stopMediaStream(stream: MediaStream | null | undefined): void {
+  if (!stream) return;
+  try {
+    stream.getTracks().forEach((track) => {
+      try {
+        track.stop();
+      } catch {
+        // Ignore individual track stop failures.
+      }
+    });
+  } catch {
+    // Ignore stream track iteration errors.
+  }
+}
+
+async function cleanupNativeRecording(
+  recording: Audio.Recording,
+  skipStopUnload = false
+): Promise<void> {
+  if (!skipStopUnload) {
+    try {
+      await recording.stopAndUnloadAsync();
+    } catch {
+      // Ignore if already unloaded or never started.
+    }
+  }
+  try {
+    await Audio.setAudioModeAsync({
+      allowsRecordingIOS: false,
+      playsInSilentModeIOS: true,
+    });
+  } catch {
+    // Ignore audio mode reset errors.
+  }
+}
+
 function getWebSpeechConstructor(): (new () => WebSpeechRecognitionLike) | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
     return null;
@@ -110,7 +146,10 @@ function getWebSpeechConstructor(): (new () => WebSpeechRecognitionLike) | null 
 }
 
 function pickSupportedWebMimeType(): string | undefined {
-  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+  if (
+    typeof MediaRecorder === 'undefined' ||
+    typeof MediaRecorder.isTypeSupported !== 'function'
+  ) {
     return undefined;
   }
   const candidates = [
@@ -268,7 +307,7 @@ async function canUseAuthenticatedBhashiniProxy(): Promise<boolean> {
  * 2. When authenticated and backend BHASHINI proxy is configured, captures audio
  *    with accurate container format & sample rate and sends to POST /voice/asr.
  * 3. On Web when BHASHINI proxy is unavailable or unauthenticated, uses Web Speech API (te-IN / en-IN).
- * 4. Otherwise returns an explicit availability/auth/configuration error without fake transcripts.
+ * 4. Guarantees mic stream cleanup and lock release across success, error, cancel, and unmount.
  */
 export async function startSpeechCapture(
   language: AppLanguage,
@@ -293,7 +332,7 @@ export async function startSpeechCapture(
     };
   }
 
-  // Acquire synchronous lock immediately before any await!
+  // Acquire synchronous lock immediately before any await.
   captureLockAcquired = true;
 
   try {
@@ -347,24 +386,44 @@ export async function startSpeechCapture(
       let capturedSampleRate = 16000;
 
       try {
-        await recording.prepareToRecordAsync(SPEECH_ASR_RECORDING_OPTIONS);
+        try {
+          await recording.prepareToRecordAsync(SPEECH_ASR_RECORDING_OPTIONS);
+        } catch {
+          await recording.prepareToRecordAsync(
+            Audio.RecordingOptionsPresets.HIGH_QUALITY
+          );
+          capturedFormat = 'm4a';
+          capturedSampleRate = 44100;
+        }
+
+        await recording.startAsync();
       } catch {
-        // Fallback to HIGH_QUALITY (44100 Hz .m4a on both Android and iOS) and report exact preset params.
-        await recording.prepareToRecordAsync(
-          Audio.RecordingOptionsPresets.HIGH_QUALITY
-        );
-        capturedFormat = 'm4a';
-        capturedSampleRate = 44100;
+        await cleanupNativeRecording(recording);
+        releaseCaptureLock();
+        return {
+          started: false,
+          result: {
+            success: false,
+            errorCode: 'RECOGNITION_FAILED',
+            errorMessage:
+              language === 'te'
+                ? 'మైక్రోఫోన్ రికార్డింగ్ ప్రారంభించలేకపోయాము.'
+                : 'Unable to start microphone recording.',
+          },
+        };
       }
 
-      await recording.startAsync();
       options?.onStatusChange?.('listening');
 
+      let nativeCleanedUp = false;
       const session: SpeechCaptureSession = {
         async stopAndRecognize(): Promise<SpeechRecognitionResult> {
           try {
             options?.onStatusChange?.('processing');
             await recording.stopAndUnloadAsync();
+            await cleanupNativeRecording(recording, true);
+            nativeCleanedUp = true;
+
             const uri = recording.getURI();
             if (!uri) {
               return {
@@ -427,14 +486,19 @@ export async function startSpeechCapture(
           } catch (err) {
             return mapApiAsrError(err as ApiError, language);
           } finally {
+            if (!nativeCleanedUp) {
+              await cleanupNativeRecording(recording);
+              nativeCleanedUp = true;
+            }
             releaseCaptureLock();
           }
         },
         async cancel() {
           try {
-            await recording.stopAndUnloadAsync();
-          } catch {
-            // Ignore cleanup errors.
+            if (!nativeCleanedUp) {
+              await cleanupNativeRecording(recording);
+              nativeCleanedUp = true;
+            }
           } finally {
             releaseCaptureLock();
           }
@@ -452,8 +516,9 @@ export async function startSpeechCapture(
       navigator.mediaDevices?.getUserMedia &&
       typeof MediaRecorder !== 'undefined'
     ) {
+      let stream: MediaStream | null = null;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const preferredMime = pickSupportedWebMimeType();
         const recorder = preferredMime
           ? new MediaRecorder(stream, { mimeType: preferredMime })
@@ -471,16 +536,53 @@ export async function startSpeechCapture(
         recorder.start();
         options?.onStatusChange?.('listening');
 
+        const activeStream = stream;
+        let settled = false;
+
         const session: SpeechCaptureSession = {
           stopAndRecognize(): Promise<SpeechRecognitionResult> {
             return new Promise((resolve) => {
+              if (settled) {
+                stopMediaStream(activeStream);
+                releaseCaptureLock();
+                resolve({
+                  success: false,
+                  errorCode: 'RECOGNITION_FAILED',
+                  errorMessage:
+                    language === 'te'
+                      ? 'రికార్డింగ్ ఇప్పటికే పూర్తయింది.'
+                      : 'Recording session already finished.',
+                });
+                return;
+              }
+
               options?.onStatusChange?.('processing');
+
+              const finishWith = (result: SpeechRecognitionResult) => {
+                if (settled) return;
+                settled = true;
+                stopMediaStream(activeStream);
+                releaseCaptureLock();
+                resolve(result);
+              };
+
+              recorder.onerror = () => {
+                finishWith({
+                  success: false,
+                  errorCode: 'RECOGNITION_FAILED',
+                  errorMessage:
+                    language === 'te'
+                      ? 'మైక్రోఫోన్ రికార్డింగ్‌లో లోపం ఏర్పడింది.'
+                      : 'An error occurred during microphone recording.',
+                });
+              };
+
               recorder.onstop = async () => {
-                stream.getTracks().forEach((track) => track.stop());
+                stopMediaStream(activeStream);
                 try {
                   const blob = new Blob(chunks, { type: actualMime });
                   if (blob.size < MIN_AUDIO_BYTES) {
-                    resolve({
+                    finishWith({
                       success: false,
                       errorCode: 'NO_SPEECH',
                       errorMessage:
@@ -491,7 +593,7 @@ export async function startSpeechCapture(
                     return;
                   }
                   if (blob.size > MAX_AUDIO_BYTES) {
-                    resolve({
+                    finishWith({
                       success: false,
                       errorCode: 'PAYLOAD_TOO_LARGE',
                       errorMessage:
@@ -509,7 +611,7 @@ export async function startSpeechCapture(
                     sampling_rate: actualSampleRate,
                   });
                   if (!resp.transcript.trim()) {
-                    resolve({
+                    finishWith({
                       success: false,
                       errorCode: 'NO_SPEECH',
                       errorMessage:
@@ -519,27 +621,52 @@ export async function startSpeechCapture(
                     });
                     return;
                   }
-                  resolve({
+                  finishWith({
                     success: true,
                     transcript: resp.transcript.trim(),
                     provider: 'bhashini',
                   });
                 } catch (err) {
-                  resolve(mapApiAsrError(err as ApiError, language));
-                } finally {
-                  releaseCaptureLock();
+                  finishWith(mapApiAsrError(err as ApiError, language));
                 }
               };
-              recorder.stop();
+
+              if (recorder.state === 'inactive') {
+                finishWith({
+                  success: false,
+                  errorCode: 'NO_SPEECH',
+                  errorMessage:
+                    language === 'te'
+                      ? 'మైక్రోఫోన్ రికార్డింగ్ ఆగిపోయింది.'
+                      : 'Microphone recording is no longer active.',
+                });
+                return;
+              }
+
+              try {
+                recorder.stop();
+              } catch {
+                finishWith({
+                  success: false,
+                  errorCode: 'RECOGNITION_FAILED',
+                  errorMessage:
+                    language === 'te'
+                      ? 'మైక్రోఫోన్ రికార్డింగ్ ఆపలేకపోయాము.'
+                      : 'Unable to stop microphone recording.',
+                });
+              }
             });
           },
           async cancel() {
+            settled = true;
             try {
               if (recorder.state !== 'inactive') {
                 recorder.stop();
               }
+            } catch {
+              // Ignore recorder stop errors on cancel.
             } finally {
-              stream.getTracks().forEach((track) => track.stop());
+              stopMediaStream(activeStream);
               releaseCaptureLock();
             }
           },
@@ -548,6 +675,7 @@ export async function startSpeechCapture(
         activeCaptureSession = session;
         return { started: true, session };
       } catch {
+        stopMediaStream(stream);
         // Fall through to Web Speech API or permission error.
       }
     }

@@ -85,7 +85,7 @@ Response (`200 OK`):
 ```
 
 ### `POST /voice/asr` (Auth: Required – `Authorization: Bearer <token>`)
-Protected with JWT auth (`get_current_user`) and per-user rate limiting (20 requests / 60s by default). Maximum decoded audio size is 5 MB. Optional `data:audio/...;base64,` prefixes are stripped and validated before forwarding clean base64 to BHASHINI.
+Protected with JWT auth (`get_current_user`) and a process-local per-user sliding-window rate limiter (20 requests / 60s by default; intended for a single-process academic deployment). Maximum decoded audio size is 5 MB. Optional `data:audio/...;base64,` prefixes are stripped and validated (including full RIFF/`fmt `/`data` structure for WAV files) before forwarding clean base64 to BHASHINI.
 
 Request JSON:
 ```json
