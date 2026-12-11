@@ -7,7 +7,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --module commonjs --moduleResolution node --esModuleInterop --target es2020 --skipLibCheck --outDir .expo/test-dist tests/voiceAssistant.test.ts src/features/qr/qrParser.ts src/features/voice/intentMatcher.ts src/features/voice/fieldParsers.ts src/i18n/translations.ts src/utils/validation.ts && node .expo/test-dist/tests/voiceAssistant.test.js"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.2.3",

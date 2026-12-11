@@ -11,6 +11,7 @@ import {
 import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { TRANSLATIONS } from '../../i18n/translations';
+import { formatAmountForSpeech } from '../../services/speech';
 import { AccountType, AppLanguage, AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { matchVoiceIntent } from './intentMatcher';
@@ -136,22 +137,50 @@ export const VoiceAssistantScreen: React.FC<
 
       switch (match.intent) {
         case 'CHECK_BALANCE':
+          void speak(`${t.voice.openingPrefix} ${t.navigation.balance}`);
           callbacks.onOpenBalance();
           break;
-        case 'SEND_MONEY':
+        case 'SEND_MONEY': {
+          const hasRecipientId = Boolean(
+            match.extractedPhone || match.extractedUpiId
+          );
+          if (match.extractedRecipientName && match.extractedAmount) {
+            const amtSpeech = formatAmountForSpeech(
+              match.extractedAmount,
+              language
+            );
+            void speak(
+              `${match.extractedRecipientName}, ${amtSpeech}. ${
+                hasRecipientId
+                  ? t.voice.sendMoneyVoiceConfirmAsk
+                  : t.voice.sendMoneyMissingRecipient
+              }`
+            );
+          } else if (match.extractedRecipientName && !match.extractedAmount) {
+            void speak(
+              `${match.extractedRecipientName}. ${t.voice.sendMoneyMissingAmount}`
+            );
+          } else if (!hasRecipientId) {
+            void speak(`${t.voice.openingPrefix} ${t.navigation.sendMoney}`);
+          }
           callbacks.onOpenSendMoney({
+            recipientName: match.extractedRecipientName,
             recipientPhone: match.extractedPhone,
             recipientUpiId: match.extractedUpiId,
             presetAmount: match.extractedAmount,
           });
           break;
+        }
         case 'TRANSACTION_HISTORY':
+          void speak(`${t.voice.openingPrefix} ${t.navigation.history}`);
           callbacks.onOpenTransactionHistory();
           break;
         case 'OPEN_PROFILE':
+          void speak(`${t.voice.openingPrefix} ${t.navigation.profile}`);
           callbacks.onOpenProfile();
           break;
         case 'SCAN_QR':
+          void speak(`${t.voice.openingPrefix} ${t.navigation.scanQr}`);
           callbacks.onOpenScanQR();
           break;
         case 'BUSINESS_SUMMARY':
@@ -161,9 +190,11 @@ export const VoiceAssistantScreen: React.FC<
           });
           break;
         case 'MANAGE_ACCOUNTS':
+          void speak(`${t.voice.openingPrefix} ${t.navigation.manageAccounts}`);
           callbacks.onOpenManageAccounts();
           break;
         case 'OPEN_TUTORIAL':
+          void speak(`${t.voice.openingPrefix} ${t.navigation.tutorial}`);
           callbacks.onOpenTutorial();
           break;
         case 'CHANGE_LANGUAGE':
@@ -178,11 +209,23 @@ export const VoiceAssistantScreen: React.FC<
           });
           break;
         case 'HELP':
+          void speak(`${t.voice.openingPrefix} ${t.navigation.help}`);
           callbacks.onShowHelp();
           break;
       }
     },
-    [callbacks, language, speak, t.voice.heardPrefix, t.voice.unknownCommandPrompt]
+    [
+      callbacks,
+      language,
+      speak,
+      t.navigation,
+      t.voice.heardPrefix,
+      t.voice.openingPrefix,
+      t.voice.sendMoneyMissingAmount,
+      t.voice.sendMoneyMissingRecipient,
+      t.voice.sendMoneyVoiceConfirmAsk,
+      t.voice.unknownCommandPrompt,
+    ]
   );
 
   const plannedCommands: PlannedVoiceAction[] = [

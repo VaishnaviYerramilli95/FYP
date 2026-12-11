@@ -332,11 +332,27 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     }
   };
 
+  const missingRecipientHint =
+    params?.recipientName &&
+    !recipientMobile.trim() &&
+    !recipientUpi.trim() &&
+    !recipientEmail.trim()
+      ? `${t.sendMoney.selectedRecipientLabel}: ${params.recipientName}. ${t.voice.sendMoneyMissingRecipient}`
+      : null;
+
+  const missingAmountHint =
+    (params?.recipientName || params?.recipientPhone || params?.recipientUpiId) &&
+    !amount.trim()
+      ? t.voice.sendMoneyMissingAmount
+      : null;
+
   return (
     <ScreenContainer>
       <View style={styles.card}>
         <Text style={styles.title}>{t.sendMoney.screenTitle}</Text>
         <ErrorMessage variant="warning" message={t.sendMoney.simulatedUpiBanner} />
+        <ErrorMessage variant="warning" message={missingRecipientHint} />
+        <ErrorMessage variant="warning" message={missingAmountHint} />
         <Text style={styles.subtitle}>{t.sendMoney.backendLimitNote}</Text>
 
         <VoiceActionButton

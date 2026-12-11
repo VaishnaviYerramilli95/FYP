@@ -329,6 +329,8 @@ export interface TranslationDictionary {
         | 'Balance'
         | 'ManageAccounts'
         | 'TransactionHistory'
+        | 'BusinessSummary'
+        | 'VoiceAssistant'
         | 'Tutorial';
       actionLabel: string;
     }>;
@@ -347,6 +349,7 @@ export interface TranslationDictionary {
     tapToStopLabel: string;
     retryVoiceLabel: string;
     heardPrefix: string;
+    openingPrefix: string;
     unknownCommandPrompt: string;
     businessAccountRequiredSpeech: string;
     languageChangedSpeech: string;
@@ -362,6 +365,9 @@ export interface TranslationDictionary {
     runCommandButton: string;
     changeLanguageLabel: string;
     selectAccountLabel: string;
+    sendMoneyMissingRecipient: string;
+    sendMoneyMissingAmount: string;
+    sendMoneyVoiceConfirmAsk: string;
   };
   profile: {
     screenTitle: string;
@@ -866,6 +872,30 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
           route: 'ManageAccounts',
           actionLabel: 'Open Manage Accounts',
         },
+        {
+          id: 'history',
+          question: 'How do I view past transactions?',
+          answer:
+            'Open Transaction History from Home to see payments sent and received. Tap any item to read or listen to its summary.',
+          route: 'TransactionHistory',
+          actionLabel: 'Open Transaction History',
+        },
+        {
+          id: 'business',
+          question: 'How do I view my Business Summary?',
+          answer:
+            'First select a Business account in Manage Accounts, then tap Business Summary on Home or ask for today’s business summary.',
+          route: 'BusinessSummary',
+          actionLabel: 'Open Business Summary',
+        },
+        {
+          id: 'voice',
+          question: 'How do I use Telugu or English voice commands?',
+          answer:
+            'Tap Voice Assistant on Home or the microphone button on any input field, speak clearly, and confirm before any payment.',
+          route: 'VoiceAssistant',
+          actionLabel: 'Open Voice Assistant',
+        },
       ],
     },
     voice: {
@@ -885,6 +915,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       tapToStopLabel: 'Stop Listening',
       retryVoiceLabel: 'Retry Voice',
       heardPrefix: 'Recognized',
+      openingPrefix: 'Opening',
       unknownCommandPrompt:
         'Sorry, I could not clearly match that command. Please repeat clearly.',
       businessAccountRequiredSpeech:
@@ -905,6 +936,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       runCommandButton: 'Run Voice Command',
       changeLanguageLabel: 'Switch Language',
       selectAccountLabel: 'Select Account',
+      sendMoneyMissingRecipient:
+        'Recipient name noted. Please enter or pick the recipient mobile number or UPI ID before confirming.',
+      sendMoneyMissingAmount:
+        'Please enter or speak the payment amount before reviewing.',
+      sendMoneyVoiceConfirmAsk:
+        'Please review the recipient and amount, tap Review Payment, and confirm with your PIN.',
     },
     profile: {
       screenTitle: 'My Profile',
@@ -1404,6 +1441,30 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
           route: 'ManageAccounts',
           actionLabel: 'ఖాతాల నిర్వహణ తెరవండి',
         },
+        {
+          id: 'history',
+          question: 'లావాదేవీల చరిత్ర ఎలా చూడాలి?',
+          answer:
+            'హోమ్‌లో లావాదేవీల చరిత్ర నొక్కి పంపిన మరియు వచ్చిన చెల్లింపులను చూడవచ్చు. ఏదైనా చెల్లింపుపై నొక్కి సారాంశం వినవచ్చు.',
+          route: 'TransactionHistory',
+          actionLabel: 'లావాదేవీల చరిత్ర తెరవండి',
+        },
+        {
+          id: 'business',
+          question: 'వ్యాపార సారాంశం ఎలా చూడాలి?',
+          answer:
+            'ముందుగా ఖాతాల నిర్వహణలో వ్యాపార ఖాతాను ఎంచుకోండి, తర్వాత హోమ్‌లో వ్యాపార సారాంశం నొక్కండి లేదా వాయిస్ ద్వారా అడగండి.',
+          route: 'BusinessSummary',
+          actionLabel: 'వ్యాపార సారాంశం తెరవండి',
+        },
+        {
+          id: 'voice',
+          question: 'తెలుగు లేదా ఇంగ్లీష్ వాయిస్ కమాండ్లు ఎలా వాడాలి?',
+          answer:
+            'హోమ్‌లో వాయిస్ సహాయకుడు నొక్కి లేదా ఫీల్డ్‌లోని మైక్ నొక్కి స్పష్టంగా మాట్లాడండి. చెల్లింపు ముందు వివరాలు తప్పక నిర్ధారించండి.',
+          route: 'VoiceAssistant',
+          actionLabel: 'వాయిస్ సహాయకుడు తెరవండి',
+        },
       ],
     },
     voice: {
@@ -1422,6 +1483,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       tapToStopLabel: 'వినడం ఆపండి',
       retryVoiceLabel: 'మళ్ళీ ప్రయత్నించండి',
       heardPrefix: 'గుర్తించిన మాట',
+      openingPrefix: 'తెరుస్తున్నాను',
       unknownCommandPrompt:
         'క్షమించండి, ఆ కమాండ్ స్పష్టంగా అర్థం కాలేదు. దయచేసి మళ్ళీ చెప్పండి.',
       businessAccountRequiredSpeech:
@@ -1442,6 +1504,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       runCommandButton: 'కమాండ్ నడపండి',
       changeLanguageLabel: 'భాష మార్చండి',
       selectAccountLabel: 'ఖాతా ఎంచుకోండి',
+      sendMoneyMissingRecipient:
+        'స్వీకర్త పేరు గుర్తించబడింది. కొనసాగే ముందు స్వీకర్త మొబైల్ నంబర్ లేదా UPI ID ఇవ్వండి.',
+      sendMoneyMissingAmount:
+        'దయచేసి పంపవలసిన మొత్తం నమోదు చేయండి లేదా మైక్ ద్వారా చెప్పండి.',
+      sendMoneyVoiceConfirmAsk:
+        'వివరాలు సరిచూసి పరిశీలించండి నొక్కి, మీ పిన్‌తో నిర్ధారించండి.',
     },
     profile: {
       screenTitle: 'నా ప్రొఫైల్',

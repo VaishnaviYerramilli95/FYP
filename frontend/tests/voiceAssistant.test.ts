@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import { parsePaymentQrPayload } from '../src/features/qr/qrParser';
+import {
+  parseSpokenAmount,
+  parseSpokenMobileNumber,
+  parseSpokenRecipientName,
+  parseSpokenUpiId,
+} from '../src/features/voice/fieldParsers';
+import { matchVoiceIntent } from '../src/features/voice/intentMatcher';
+import { TRANSLATIONS } from '../src/i18n/translations';
+import {
+  validateConfirmPin,
+  validateFullName,
+  validateMobileNumber,
+  validatePin,
+  validateUpiId,
+} from '../src/utils/validation';
+
+// 1. All 11 Intents - Telugu Commands
+assert.equal(matchVoiceIntent('నా బ్యాలెన్స్ చూపించు').intent, 'CHECK_BALANCE');
+assert.equal(matchVoiceIntent('నా అకౌంట్ బ్యాలెన్స్ ఎంత?').intent, 'CHECK_BALANCE');
+
+const sendTe = matchVoiceIntent('రమ్యకు ఐదు వందల రూపాయలు పంపించాలి');
+assert.equal(sendTe.intent, 'SEND_MONEY');
+assert.equal(sendTe.extractedAmount, '500');
+assert.equal(sendTe.extractedRecipientName, 'రమ్య');
+
+assert.equal(matchVoiceIntent('నా ట్రాన్సాక్షన్స్ చూపించు').intent, 'TRANSACTION_HISTORY');
+assert.equal(matchVoiceIntent('నా లావాదేవీలు చూపించు').intent, 'TRANSACTION_HISTORY');
+assert.equal(matchVoiceIntent('నా ప్రొఫైల్ చూపించు').intent, 'OPEN_PROFILE');
+assert.equal(matchVoiceIntent('క్యూఆర్ కోడ్ స్కాన్ చేయాలి').intent, 'SCAN_QR');
+
+const bizTe = matchVoiceIntent('ఈరోజు వ్యాపార ఆదాయం ఎంత?');
+assert.equal(bizTe.intent, 'BUSINESS_SUMMARY');
+assert.equal(bizTe.isTodayQuery, true);
+
+assert.equal(matchVoiceIntent('నా అకౌంట్స్ చూపించు').intent, 'MANAGE_ACCOUNTS');
+assert.equal(matchVoiceIntent('సహాయం కావాలి').intent, 'HELP');
+assert.equal(matchVoiceIntent('ట్యుటోరియల్ మళ్లీ చూపించు').intent, 'OPEN_TUTORIAL');
+
+const langTe = matchVoiceIntent('తెలుగులో మాట్లాడండి');
+assert.equal(langTe.intent, 'CHANGE_LANGUAGE');
+assert.equal(langTe.targetLanguage, 'te');
+
+const selBizTe = matchVoiceIntent('బిజినెస్ అకౌంట్ ఎంచుకో');
+assert.equal(selBizTe.intent, 'SELECT_ACCOUNT');
+assert.equal(selBizTe.targetAccountType, 'business');
+
+// 2. All 11 Intents - English Commands
+assert.equal(matchVoiceIntent('Check my balance.').intent, 'CHECK_BALANCE');
+
+const sendEn = matchVoiceIntent('Send 500 rupees to Ramya.');
+assert.equal(sendEn.intent, 'SEND_MONEY');
+assert.equal(sendEn.extractedAmount, '500');
+assert.equal(sendEn.extractedRecipientName, 'Ramya');
+
+assert.equal(matchVoiceIntent('Show my transactions.').intent, 'TRANSACTION_HISTORY');
+assert.equal(matchVoiceIntent('Open my profile').intent, 'OPEN_PROFILE');
+assert.equal(matchVoiceIntent('Scan QR code.').intent, 'SCAN_QR');
+
+const bizEn = matchVoiceIntent("Show today's business summary.");
+assert.equal(bizEn.intent, 'BUSINESS_SUMMARY');
+assert.equal(bizEn.isTodayQuery, true);
+
+assert.equal(matchVoiceIntent('Manage my accounts.').intent, 'MANAGE_ACCOUNTS');
+assert.equal(matchVoiceIntent('Open help.').intent, 'HELP');
+assert.equal(matchVoiceIntent('Open tutorial.').intent, 'OPEN_TUTORIAL');
+
+const langEn = matchVoiceIntent('Change language to Telugu.');
+assert.equal(langEn.intent, 'CHANGE_LANGUAGE');
+assert.equal(langEn.targetLanguage, 'te');
+
+const selBizEn = matchVoiceIntent('Select my business account.');
+assert.equal(selBizEn.intent, 'SELECT_ACCOUNT');
+assert.equal(selBizEn.targetAccountType, 'business');
+
+// 3. Unclear / Ambiguous Commands
+assert.equal(matchVoiceIntent('').intent, 'UNKNOWN');
+assert.equal(matchVoiceIntent('random unclear audio noise').intent, 'UNKNOWN');
+
+// 4. Telugu & English Amount Parsers
+assert.equal(parseSpokenAmount('ఐదు వందల రూపాయలు'), '500');
+assert.equal(parseSpokenAmount('రెండు వేల ఐదు వందలు'), '2500');
+assert.equal(parseSpokenAmount('వంద రూపాయలు'), '100');
+assert.equal(parseSpokenAmount('five hundred rupees'), '500');
+assert.equal(parseSpokenAmount('two thousand five hundred'), '2500');
+assert.equal(parseSpokenAmount('₹250.50'), '250.50');
+assert.equal(parseSpokenAmount('no amount here'), null);
+
+// 5. Mobile Number, UPI ID & Recipient Name Parsers
+assert.equal(parseSpokenMobileNumber('98765 43210'), '9876543210');
+assert.equal(parseSpokenMobileNumber('తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా'), '9876543210');
+assert.equal(parseSpokenMobileNumber('12345'), null);
+assert.equal(parseSpokenUpiId('shop at swarpay'), 'shop@swarpay');
+assert.equal(parseSpokenUpiId('ravi అట్ swarpay'), 'ravi@swarpay');
+assert.equal(parseSpokenUpiId('invalid upi'), null);
+assert.equal(parseSpokenRecipientName('రమ్యకు ఐదు వందల రూపాయలు పంపించాలి'), 'రమ్య');
+assert.equal(parseSpokenRecipientName('Send 500 rupees to Ramya'), 'Ramya');
+
+// 6. Language Translations Completeness
+assert.ok(TRANSLATIONS.te.voice.unknownCommandPrompt.length > 0);
+assert.ok(TRANSLATIONS.en.voice.unknownCommandPrompt.length > 0);
+assert.equal(TRANSLATIONS.te.help.quickTopics.length, 7);
+assert.equal(TRANSLATIONS.en.help.quickTopics.length, 7);
+assert.equal(TRANSLATIONS.te.tutorial.steps.length, 8);
+assert.equal(TRANSLATIONS.en.tutorial.steps.length, 8);
+
+// 7. QR & Form Validation
+assert.equal(parsePaymentQrPayload('upi://pay?pa=kirana@swarpay&pn=Kirana&am=150').valid, true);
+assert.equal(parsePaymentQrPayload('https://not-payment.example').valid, false);
+assert.equal(validateFullName('Ramya'), null);
+assert.equal(validateMobileNumber('9876543210'), null);
+assert.equal(validatePin('1234'), null);
+assert.equal(validateConfirmPin('1234', '1234'), null);
+assert.equal(validateUpiId('ramya@swarpay'), null);
+
+console.log('ALL_SWARPAY_UNIT_TESTS_PASSED');

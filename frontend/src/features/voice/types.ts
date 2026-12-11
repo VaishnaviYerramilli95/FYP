@@ -29,6 +29,7 @@ export interface VoiceCommandMatch {
   confidence: number;
   extractedAmount?: string;
   extractedRecipient?: string;
+  extractedRecipientName?: string;
   extractedPhone?: string;
   extractedUpiId?: string;
   extractedNote?: string;

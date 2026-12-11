@@ -262,6 +262,7 @@ export interface HelpChatMessage {
     | 'TransactionHistory'
     | 'BusinessSummary'
     | 'ManageAccounts'
+    | 'VoiceAssistant'
     | 'Tutorial'
     | 'Profile';
   actionLabel?: string;

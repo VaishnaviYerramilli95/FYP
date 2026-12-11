@@ -13,6 +13,9 @@ export interface SpeechRecognitionResult {
     | 'UNAVAILABLE'
     | 'NO_SPEECH'
     | 'BACKEND_NOT_CONFIGURED'
+    | 'OVERLAPPING_RECORDING'
+    | 'TIMEOUT'
+    | 'NETWORK_ERROR'
     | 'RECOGNITION_FAILED';
   errorMessage?: string;
 }
@@ -34,6 +37,9 @@ interface WebSpeechRecognitionLike {
   stop: () => void;
   abort: () => void;
 }
+
+const MIN_AUDIO_BYTES = 256;
+let activeCaptureSession: SpeechCaptureSession | null = null;
 
 function getWebSpeechConstructor(): (new () => WebSpeechRecognitionLike) | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') {
@@ -59,6 +65,48 @@ function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+function mapApiAsrError(err: ApiError, language: AppLanguage): SpeechRecognitionResult {
+  if (err.isNetworkError) {
+    return {
+      success: false,
+      errorCode: 'NETWORK_ERROR',
+      errorMessage:
+        language === 'te'
+          ? 'వాయిస్ సర్వర్‌కు నెట్‌వర్క్ కనెక్షన్ లేదు. దయచేసి ఇంటర్నెట్ తనిఖీ చేసి మళ్ళీ ప్రయత్నించండి.'
+          : 'Network error while reaching the speech server. Please check your connection and retry.',
+    };
+  }
+  if (err.status === 504) {
+    return {
+      success: false,
+      errorCode: 'TIMEOUT',
+      errorMessage:
+        language === 'te'
+          ? 'వాయిస్ గుర్తింపు సమయం ముగిసింది. దయచేసి మళ్ళీ ప్రయత్నించండి.'
+          : 'Speech recognition request timed out. Please try again.',
+    };
+  }
+  if (err.status === 503) {
+    return {
+      success: false,
+      errorCode: 'BACKEND_NOT_CONFIGURED',
+      errorMessage:
+        language === 'te'
+          ? 'భాషిణి వాయిస్ గుర్తింపు అనుమతి/కీలు ఇంకా బ్యాకెండ్‌లో లేవు. కీబోర్డ్ ఉపయోగించండి.'
+          : 'BHASHINI ASR credentials are not configured on the backend yet. Please use the keyboard.',
+    };
+  }
+  return {
+    success: false,
+    errorCode: 'RECOGNITION_FAILED',
+    errorMessage:
+      err.message ||
+      (language === 'te'
+        ? 'వాయిస్ గుర్తింపు విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.'
+        : 'Speech recognition failed. Please try again.'),
+  };
+}
+
 async function isBhashiniProxyReady(): Promise<boolean> {
   if (!isApiConfigured()) {
     return false;
@@ -73,9 +121,10 @@ async function isBhashiniProxyReady(): Promise<boolean> {
 
 /**
  * Starts language-aware speech recognition:
- * 1. If backend BHASHINI proxy is configured, records audio and transcribes via POST /voice/asr.
- * 2. On Web when BHASHINI proxy is unavailable, uses browser Web Speech API (te-IN / en-IN).
- * 3. Otherwise returns an honest availability/permission error without fabricating transcripts.
+ * 1. Prevents overlapping capture sessions.
+ * 2. If backend BHASHINI proxy is configured, records audio and transcribes via POST /voice/asr.
+ * 3. On Web when BHASHINI proxy is unavailable, uses browser Web Speech API (te-IN / en-IN).
+ * 4. Otherwise returns an explicit availability/configuration error without fake transcripts.
  */
 export async function startSpeechCapture(
   language: AppLanguage,
@@ -86,6 +135,20 @@ export async function startSpeechCapture(
   | { started: true; session: SpeechCaptureSession }
   | { started: false; result: SpeechRecognitionResult }
 > {
+  if (activeCaptureSession) {
+    return {
+      started: false,
+      result: {
+        success: false,
+        errorCode: 'OVERLAPPING_RECORDING',
+        errorMessage:
+          language === 'te'
+            ? 'మరొక వాయిస్ రికార్డింగ్ ఇప్పటికే నడుస్తోంది. ముందుగా దానిని ఆపండి.'
+            : 'Another voice recording is already active. Please stop or cancel it first.',
+      },
+    };
+  }
+
   const bhashiniReady = await isBhashiniProxyReady();
 
   // Path A: Native mobile recording -> BHASHINI backend proxy
@@ -98,8 +161,8 @@ export async function startSpeechCapture(
           errorCode: 'BACKEND_NOT_CONFIGURED',
           errorMessage:
             language === 'te'
-              ? 'భాషిణి వాయిస్ గుర్తింపు సర్వర్ ఇంకా కాన్ఫిగర్ చేయబడలేదు. కీబోర్డ్ ద్వారా టైప్ చేయండి లేదా బ్యాకెండ్ BHASHINI కీలను సెట్ చేయండి.'
-              : 'BHASHINI speech server is not configured yet. Please type using the keyboard or configure BHASHINI credentials on the backend.',
+              ? 'భాషిణి వాయిస్ గుర్తింపు అనుమతి/కీలు ఇంకా సిద్ధం కాలేదు. కీబోర్డ్ ద్వారా టైప్ చేయండి.'
+              : 'BHASHINI speech credentials are pending approval/configuration. Please type using the keyboard.',
         },
       };
     }
@@ -129,70 +192,77 @@ export async function startSpeechCapture(
     await recording.startAsync();
     options?.onStatusChange?.('listening');
 
-    return {
-      started: true,
-      session: {
-        async stopAndRecognize(): Promise<SpeechRecognitionResult> {
-          try {
-            options?.onStatusChange?.('processing');
-            await recording.stopAndUnloadAsync();
-            const uri = recording.getURI();
-            if (!uri) {
-              return {
-                success: false,
-                errorCode: 'RECOGNITION_FAILED',
-                errorMessage:
-                  language === 'te'
-                    ? 'ఆడియో రికార్డింగ్ అందుబాటులో లేదు.'
-                    : 'Audio recording file was not created.',
-              };
-            }
-            const audioBase64 = await FileSystem.readAsStringAsync(uri, {
-              encoding: FileSystem.EncodingType.Base64,
-            });
-            const resp = await voiceService.transcribeSpeech({
-              audio_base64: audioBase64,
-              language,
-              audio_format: 'm4a',
-              sampling_rate: 16000,
-            });
-            if (!resp.transcript.trim()) {
-              return {
-                success: false,
-                errorCode: 'NO_SPEECH',
-                errorMessage:
-                  language === 'te'
-                    ? 'మాట స్పష్టంగా వినిపించలేదు. దయచేసి మళ్ళీ చెప్పండి.'
-                    : 'No clear speech was detected. Please try again.',
-              };
-            }
-            return {
-              success: true,
-              transcript: resp.transcript.trim(),
-              provider: 'bhashini',
-            };
-          } catch (err) {
-            const apiErr = err as ApiError;
+    const session: SpeechCaptureSession = {
+      async stopAndRecognize(): Promise<SpeechRecognitionResult> {
+        try {
+          options?.onStatusChange?.('processing');
+          await recording.stopAndUnloadAsync();
+          const uri = recording.getURI();
+          if (!uri) {
             return {
               success: false,
-              errorCode: 'RECOGNITION_FAILED',
+              errorCode: 'NO_SPEECH',
               errorMessage:
-                apiErr.message ||
-                (language === 'te'
-                  ? 'వాయిస్ గుర్తింపు విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.'
-                  : 'Speech recognition failed. Please try again.'),
+                language === 'te'
+                  ? 'ఆడియో రికార్డింగ్ ఖాళీగా ఉంది. మళ్ళీ చెప్పండి.'
+                  : 'Audio recording is empty. Please try speaking again.',
             };
           }
-        },
-        async cancel() {
-          try {
-            await recording.stopAndUnloadAsync();
-          } catch {
-            // Ignore cleanup errors.
+          const info = await FileSystem.getInfoAsync(uri);
+          if (info.exists && typeof info.size === 'number' && info.size < MIN_AUDIO_BYTES) {
+            return {
+              success: false,
+              errorCode: 'NO_SPEECH',
+              errorMessage:
+                language === 'te'
+                  ? 'మాట లేదా ఆడియో చాలా చిన్నదిగా ఉంది. మళ్ళీ చెప్పండి.'
+                  : 'Recording was empty or silent. Please try speaking again.',
+            };
           }
-        },
+
+          const audioBase64 = await FileSystem.readAsStringAsync(uri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+          const resp = await voiceService.transcribeSpeech({
+            audio_base64: audioBase64,
+            language,
+            audio_format: 'm4a',
+            sampling_rate: 16000,
+          });
+          if (!resp.transcript.trim()) {
+            return {
+              success: false,
+              errorCode: 'NO_SPEECH',
+              errorMessage:
+                language === 'te'
+                  ? 'మాట స్పష్టంగా వినిపించలేదు. దయచేసి మళ్ళీ చెప్పండి.'
+                  : 'No clear speech was detected. Please try again.',
+            };
+          }
+          return {
+            success: true,
+            transcript: resp.transcript.trim(),
+            provider: 'bhashini',
+          };
+        } catch (err) {
+          return mapApiAsrError(err as ApiError, language);
+        } finally {
+          activeCaptureSession = null;
+        }
+      },
+      async cancel() {
+        try {
+          await recording.stopAndUnloadAsync();
+        } catch {
+          // Ignore cleanup errors.
+        } finally {
+          activeCaptureSession = null;
+        }
       },
     };
+
+    activeCaptureSession = session;
+    return { started: true, session };
   }
 
   // Path B: Web MediaRecorder -> BHASHINI backend proxy (when configured)
@@ -214,68 +284,73 @@ export async function startSpeechCapture(
       recorder.start();
       options?.onStatusChange?.('listening');
 
-      return {
-        started: true,
-        session: {
-          stopAndRecognize(): Promise<SpeechRecognitionResult> {
-            return new Promise((resolve) => {
-              options?.onStatusChange?.('processing');
-              recorder.onstop = async () => {
-                stream.getTracks().forEach((track) => track.stop());
-                try {
-                  const blob = new Blob(chunks, {
-                    type: recorder.mimeType || 'audio/webm',
-                  });
-                  const base64 = await blobToBase64(blob);
-                  const resp = await voiceService.transcribeSpeech({
-                    audio_base64: base64,
-                    language,
-                    audio_format: 'webm',
-                    sampling_rate: 16000,
-                  });
-                  if (!resp.transcript.trim()) {
-                    resolve({
-                      success: false,
-                      errorCode: 'NO_SPEECH',
-                      errorMessage:
-                        language === 'te'
-                          ? 'మాట స్పష్టంగా వినిపించలేదు. దయచేసి మళ్ళీ చెప్పండి.'
-                          : 'No clear speech was detected. Please try again.',
-                    });
-                    return;
-                  }
-                  resolve({
-                    success: true,
-                    transcript: resp.transcript.trim(),
-                    provider: 'bhashini',
-                  });
-                } catch (err) {
-                  const apiErr = err as ApiError;
+      const session: SpeechCaptureSession = {
+        stopAndRecognize(): Promise<SpeechRecognitionResult> {
+          return new Promise((resolve) => {
+            options?.onStatusChange?.('processing');
+            recorder.onstop = async () => {
+              stream.getTracks().forEach((track) => track.stop());
+              try {
+                const blob = new Blob(chunks, {
+                  type: recorder.mimeType || 'audio/webm',
+                });
+                if (blob.size < MIN_AUDIO_BYTES) {
                   resolve({
                     success: false,
-                    errorCode: 'RECOGNITION_FAILED',
+                    errorCode: 'NO_SPEECH',
                     errorMessage:
-                      apiErr.message ||
-                      (language === 'te'
-                        ? 'భాషిణి వాయిస్ గుర్తింపు విఫలమైంది.'
-                        : 'BHASHINI speech recognition failed.'),
+                      language === 'te'
+                        ? 'ఆడియో ఖాళీగా ఉంది. మళ్ళీ చెప్పండి.'
+                        : 'No audio captured. Please speak clearly and try again.',
                   });
+                  return;
                 }
-              };
-              recorder.stop();
-            });
-          },
-          async cancel() {
-            try {
-              if (recorder.state !== 'inactive') {
-                recorder.stop();
+                const base64 = await blobToBase64(blob);
+                const resp = await voiceService.transcribeSpeech({
+                  audio_base64: base64,
+                  language,
+                  audio_format: 'webm',
+                  sampling_rate: 16000,
+                });
+                if (!resp.transcript.trim()) {
+                  resolve({
+                    success: false,
+                    errorCode: 'NO_SPEECH',
+                    errorMessage:
+                      language === 'te'
+                        ? 'మాట స్పష్టంగా వినిపించలేదు. దయచేసి మళ్ళీ చెప్పండి.'
+                        : 'No clear speech was detected. Please try again.',
+                  });
+                  return;
+                }
+                resolve({
+                  success: true,
+                  transcript: resp.transcript.trim(),
+                  provider: 'bhashini',
+                });
+              } catch (err) {
+                resolve(mapApiAsrError(err as ApiError, language));
+              } finally {
+                activeCaptureSession = null;
               }
-            } finally {
-              stream.getTracks().forEach((track) => track.stop());
+            };
+            recorder.stop();
+          });
+        },
+        async cancel() {
+          try {
+            if (recorder.state !== 'inactive') {
+              recorder.stop();
             }
-          },
+          } finally {
+            stream.getTracks().forEach((track) => track.stop());
+            activeCaptureSession = null;
+          }
         },
       };
+
+      activeCaptureSession = session;
+      return { started: true, session };
     } catch {
       // Fall through to Web Speech API or permission error.
     }
@@ -296,6 +371,7 @@ export async function startSpeechCapture(
     let resolveStop: ((res: SpeechRecognitionResult) => void) | null = null;
 
     const finalize = () => {
+      activeCaptureSession = null;
       if (!resolveStop) return;
       const done = resolveStop;
       resolveStop = null;
@@ -307,6 +383,17 @@ export async function startSpeechCapture(
             language === 'te'
               ? 'మైక్రోఫోన్ అనుమతి నిరాకరించబడింది.'
               : 'Microphone permission was denied.',
+        });
+        return;
+      }
+      if (latestError === 'network') {
+        done({
+          success: false,
+          errorCode: 'NETWORK_ERROR',
+          errorMessage:
+            language === 'te'
+              ? 'వాయిస్ గుర్తింపు కోసం నెట్‌వర్క్ అందుబాటులో లేదు.'
+              : 'Network unavailable for browser speech recognition.',
         });
         return;
       }
@@ -359,34 +446,36 @@ export async function startSpeechCapture(
       };
     }
 
-    return {
-      started: true,
-      session: {
-        stopAndRecognize(): Promise<SpeechRecognitionResult> {
-          return new Promise((resolve) => {
-            options?.onStatusChange?.('processing');
-            if (ended) {
-              resolveStop = resolve;
-              finalize();
-              return;
-            }
+    const session: SpeechCaptureSession = {
+      stopAndRecognize(): Promise<SpeechRecognitionResult> {
+        return new Promise((resolve) => {
+          options?.onStatusChange?.('processing');
+          if (ended) {
             resolveStop = resolve;
-            try {
-              recognition.stop();
-            } catch {
-              finalize();
-            }
-          });
-        },
-        async cancel() {
-          try {
-            recognition.abort();
-          } catch {
-            // Ignore abort error.
+            finalize();
+            return;
           }
-        },
+          resolveStop = resolve;
+          try {
+            recognition.stop();
+          } catch {
+            finalize();
+          }
+        });
+      },
+      async cancel() {
+        try {
+          recognition.abort();
+        } catch {
+          // Ignore abort error.
+        } finally {
+          activeCaptureSession = null;
+        }
       },
     };
+
+    activeCaptureSession = session;
+    return { started: true, session };
   }
 
   return {
@@ -396,8 +485,8 @@ export async function startSpeechCapture(
       errorCode: bhashiniReady ? 'PERMISSION_DENIED' : 'UNAVAILABLE',
       errorMessage:
         language === 'te'
-          ? 'ఈ బ్రౌజర్‌లో లైవ్ వాయిస్ గుర్తింపు లేదా భాషిణి కీలు అందుబాటులో లేవు. దయచేసి కీబోర్డ్ ద్వారా టైప్ చేయండి.'
-          : 'Live speech recognition or BHASHINI backend credentials are unavailable here. Please type using the keyboard.',
+          ? 'ఈ పరికరంలో లైవ్ వాయిస్ గుర్తింపు లేదా భాషిణి కీలు అందుబాటులో లేవు. దయచేసి కీబోర్డ్ ద్వారా టైప్ చేయండి.'
+          : 'Live speech recognition or BHASHINI credentials are unavailable here. Please type using the keyboard.',
     },
   };
 }

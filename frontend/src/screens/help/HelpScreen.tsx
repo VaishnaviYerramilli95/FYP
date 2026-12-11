@@ -44,6 +44,14 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
     );
   }, [language, t.help.welcomeMessage]);
 
+  useEffect(() => {
+    const incoming = route.params?.initialQuestion?.trim();
+    if (incoming) {
+      void askQuestion(incoming);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.params?.initialQuestion]);
+
   const matchTopic = (
     query: string
   ): {
@@ -54,7 +62,7 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
     const lower = query.toLowerCase();
     const topics = t.help.quickTopics;
 
-    if (lower.includes('qr') || lower.includes('scan') || lower.includes('స్కాన్')) {
+    if (lower.includes('qr') || lower.includes('scan') || lower.includes('స్కాన్') || lower.includes('క్యూఆర్')) {
       return topics[0];
     }
     if (
@@ -74,19 +82,35 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
       return topics[2];
     }
     if (
-      lower.includes('account') ||
       lower.includes('business') ||
+      lower.includes('వ్యాపార') ||
+      lower.includes('ఆదాయం')
+    ) {
+      return topics[5] || topics[3];
+    }
+    if (
+      lower.includes('voice') ||
+      lower.includes('mic') ||
+      lower.includes('వాయిస్') ||
+      lower.includes('మాట్లాడ')
+    ) {
+      return topics[6] || topics[0];
+    }
+    if (
+      lower.includes('account') ||
+      lower.includes('switch') ||
       lower.includes('ఖాతా') ||
-      lower.includes('వ్యాపార')
+      lower.includes('అకౌంట్')
     ) {
       return topics[3];
     }
     if (
       lower.includes('history') ||
       lower.includes('transaction') ||
-      lower.includes('లావాదేవీ')
+      lower.includes('లావాదేవీ') ||
+      lower.includes('ట్రాన్సాక్షన్')
     ) {
-      return {
+      return topics[4] || {
         answer: t.history.tapToInspectHint,
         route: 'TransactionHistory',
         actionLabel: `${t.help.openModulePrefix} ${t.navigation.history}`,

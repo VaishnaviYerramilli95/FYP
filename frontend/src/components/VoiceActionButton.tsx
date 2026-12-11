@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -65,6 +65,25 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
     null
   );
   const sessionRef = useRef<SpeechCaptureSession | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (sessionRef.current) {
+        void sessionRef.current.cancel();
+        sessionRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleCancelListening = async () => {
+    if (sessionRef.current) {
+      const current = sessionRef.current;
+      sessionRef.current = null;
+      await current.cancel();
+    }
+    setPhase('idle');
+    setErrorMsg(null);
+  };
 
   const applyRecognizedTranscript = async (transcript: string) => {
     if (speakReadback) {
@@ -301,6 +320,18 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
         </Text>
       </TouchableOpacity>
 
+      {mode === 'listen' && phase === 'listening' ? (
+        <TouchableOpacity
+          onPress={() => void handleCancelListening()}
+          accessibilityRole="button"
+          accessibilityLabel={t.common.cancel}
+          style={styles.cancelBtn}
+        >
+          <Ionicons name="close-circle-outline" size={18} color={COLORS.error} />
+          <Text style={styles.cancelBtnText}>{t.common.cancel}</Text>
+        </TouchableOpacity>
+      ) : null}
+
       {mode === 'speak' && language === 'te' && !ttsVoiceAvailable ? (
         <Text style={styles.ttsNotice}>{t.voice.ttsUnavailableNotice}</Text>
       ) : null}
@@ -422,6 +453,21 @@ const styles = StyleSheet.create({
     color: COLORS.warning,
     marginTop: 4,
     textAlign: 'center',
+  },
+  cancelBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    marginTop: 6,
+    paddingVertical: 6,
+    borderRadius: RADII.sm,
+    backgroundColor: COLORS.errorLight,
+  },
+  cancelBtnText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.error,
+    fontWeight: '700',
   },
   errorText: {
     ...TYPOGRAPHY.caption,
