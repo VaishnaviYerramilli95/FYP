@@ -5,7 +5,7 @@ import { LoadingIndicator, ScreenContainer } from '../components';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { BusinessSummaryScreen } from '../features/business';
-import { ScanQrScreen } from '../features/qr';
+import { QrDetailsScreen, ScanQrScreen } from '../features/qr';
 import { VoiceAssistantScreen } from '../features/voice';
 import { ManageAccountsScreen } from '../screens/accounts/ManageAccountsScreen';
 import { HelpScreen } from '../screens/help/HelpScreen';
@@ -65,6 +65,11 @@ const AuthenticatedStack: React.FC<{ initialRoute: 'Home' | 'Tutorial' }> = ({
         name="ScanQR"
         component={ScanQrScreen}
         options={{ title: t.navigation.scanQr }}
+      />
+      <AppStack.Screen
+        name="QrDetails"
+        component={QrDetailsScreen}
+        options={{ title: t.navigation.qrDetails }}
       />
       <AppStack.Screen
         name="BusinessSummary"

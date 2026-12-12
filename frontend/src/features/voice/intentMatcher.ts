@@ -46,8 +46,8 @@ const INTENT_RULES: IntentRule[] = [
   {
     intent: 'BUSINESS_SUMMARY',
     strongPatterns: [
-      /(ఈరోజు\s*వ్యాపార\s*(?:ఆదాయం|సారాంశం|వివరాలు)|నేటి\s*వ్యాపార\s*(?:ఆదాయం|సారాంశం)|వ్యాపార\s*సారాంశం|వ్యాపార\s*వివరాలు|వ్యాపార\s*ఆదాయం|రోజువారీ\s*వ్యాపారం)/i,
-      /(today'?s\s+business\s+summary|show\s+today'?s\s+business\s+summary|daily\s+business\s+summary|business\s+summary|shop\s+summary|business\s+income)/i,
+      /(ఈరోజు\s*వ్యాపార\s*(?:ఆదాయం|ఖర్చులు|సారాంశం|వివరాలు)|నేటి\s*వ్యాపార\s*(?:ఆదాయం|ఖర్చులు|సారాంశం)|ఈరోజు\s*(?:ఖర్చులు\s*ఎంత|నికర\s*బ్యాలెన్స్|ఎన్ని\s*లావాదేవీలు)|వ్యాపార\s*(?:సారాంశం|వివరాలు|ఆదాయం|ఖర్చులు)|రోజువారీ\s*వ్యాపారం)/i,
+      /(today'?s\s+business\s+(?:summary|income|expenses)|show\s+today'?s\s+business\s+summary|give\s+me\s+today'?s\s+business\s+summary|what\s+is\s+today'?s\s+business\s+income|tell\s+me\s+today'?s\s+expenses|what\s+is\s+(?:my\s+)?net\s+balance\s+today|net\s+balance\s+today|how\s+many\s+transactions\s+(?:happened\s+)?today|daily\s+business\s+summary|business\s+summary|shop\s+summary|business\s+income|business\s+expenses)/i,
     ],
     weakPatterns: [/(వ్యాపార|వ్యాపారం|business)/i],
   },
@@ -204,6 +204,20 @@ export function matchVoiceIntent(rawTranscript: string): VoiceCommandMatch {
   const isTodayQuery =
     bestIntent === 'BUSINESS_SUMMARY' &&
     /(today|ఈరోజు|నేటి|daily)/i.test(transcript);
+  let businessMetricFocus: VoiceCommandMatch['businessMetricFocus'];
+  if (bestIntent === 'BUSINESS_SUMMARY') {
+    if (/expense|ఖర్చు/i.test(transcript)) {
+      businessMetricFocus = 'expenses';
+    } else if (/net\s*balance|నికర/i.test(transcript)) {
+      businessMetricFocus = 'net_balance';
+    } else if (/how\s*many|count|ఎన్ని/i.test(transcript)) {
+      businessMetricFocus = 'count';
+    } else if (/(income|ఆదాయం)/i.test(transcript) && !/(summary|సారాంశం)/i.test(transcript)) {
+      businessMetricFocus = 'income';
+    } else {
+      businessMetricFocus = 'all';
+    }
+  }
 
   return {
     intent: bestIntent,
@@ -217,5 +231,6 @@ export function matchVoiceIntent(rawTranscript: string): VoiceCommandMatch {
     targetLanguage,
     targetAccountType,
     isTodayQuery,
+    businessMetricFocus,
   };
 }

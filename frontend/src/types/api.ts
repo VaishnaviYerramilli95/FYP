@@ -217,12 +217,32 @@ export interface TransactionHistoryResponse {
   transactions: TransactionItem[];
 }
 
+export interface BusinessTransactionItem {
+  transaction_id: string;
+  transaction_type: string;
+  direction: 'incoming' | 'outgoing';
+  amount: string;
+  sender_email?: string;
+  receiver_email?: string;
+  sender_name?: string;
+  receiver_name?: string;
+  receiver_upi_id?: string;
+  description: string | null;
+  status: string;
+  created_at: string;
+  created_at_ist?: string;
+}
+
 /**
- * Response for GET /transactions/business/summary.
- * Supports both all-time backend shape and today-filtered daily shape.
+ * Response for GET /business/summary/daily and GET /transactions/business/summary.
+ * Supports both all-time Member 2 shape and daily IST-filtered Member 4 shape.
  */
 export interface BusinessSummaryResponse {
+  account_id?: string;
   business_name: string;
+  date?: string;
+  currency?: string;
+  timezone?: string;
   total_income: string;
   total_expenses: string;
   income_transactions: number;
@@ -234,6 +254,21 @@ export interface BusinessSummaryResponse {
   today_expenses?: string;
   net_balance?: string;
   transaction_count?: number;
+  recent_transactions?: BusinessTransactionItem[];
+}
+
+export interface BusinessTransactionsResponse {
+  account_id: string;
+  date: string;
+  timezone?: string;
+  transactions: BusinessTransactionItem[];
+}
+
+export interface OwnAccountQrMatchResponse {
+  matched: boolean;
+  account_type?: AccountType | null;
+  account_id?: string | null;
+  display_name?: string | null;
 }
 
 export interface DatabaseHealthResponse {

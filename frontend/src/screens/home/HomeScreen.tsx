@@ -13,10 +13,19 @@ import { useLanguage } from '../../context/LanguageContext';
 import { AppScreenProps, AppStackParamList } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
+type HomeTileRoute =
+  | 'SendMoney'
+  | 'Balance'
+  | 'TransactionHistory'
+  | 'BusinessSummary'
+  | 'Help'
+  | 'Tutorial'
+  | 'ManageAccounts';
+
 interface DashboardTile {
   title: string;
   subtitle: string;
-  route: keyof AppStackParamList;
+  route: HomeTileRoute;
   icon: keyof typeof Ionicons.glyphMap;
   accent: string;
   bgTint: string;

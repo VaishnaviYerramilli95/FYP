@@ -262,6 +262,9 @@ export interface TranslationDictionary {
     subtitle: string;
     demoNotice: string;
     notBusinessNotice: string;
+    accessRestrictedTitle: string;
+    switchBusinessHint: string;
+    openManageAccountsBtn: string;
     scopeBadgeDaily: string;
     scopeBadge: string;
     dailyIncome: string;
@@ -275,12 +278,35 @@ export interface TranslationDictionary {
     allTimeFootnote: string;
     refreshButton: string;
     readSummaryAloud: string;
+    askVoiceButton: string;
+    askVoiceHint: string;
+    recentTransactionsTitle: string;
+    emptyTransactions: string;
+    failedExcludedNote: string;
+    incomeBadge: string;
+    expenseBadge: string;
+    transactionIdLabel: string;
+    timeLabel: string;
+    typeLabel: string;
+    missingDescriptionFallback: string;
     loadFailedError: string;
     todaySpeechPrefix: string;
   };
   qr: {
     screenTitle: string;
     description: string;
+    frameInstruction: string;
+    scannerHintSubtext: string;
+    torchOnBtn: string;
+    torchOffBtn: string;
+    decodingLoader: string;
+    cameraUnavailable: string;
+    permissionDeniedActionHint: string;
+    pickImageBtn: string;
+    imageScanWebUnsupported: string;
+    imageScanNoQrFound: string;
+    scanAgainBtn: string;
+    manualInputToggle: string;
     permissionTitle: string;
     permissionGranted: string;
     permissionDenied: string;
@@ -306,6 +332,30 @@ export interface TranslationDictionary {
     step4: string;
     goToSendMoney: string;
     readInstructionsAloud: string;
+    detailsScreenTitle: string;
+    detailsSubtitle: string;
+    payeeNameLabel: string;
+    qrTypeLabel: string;
+    amountLabel: string;
+    currencyLabel: string;
+    noteLabel: string;
+    merchantCategoryLabel: string;
+    providerHintLabel: string;
+    statusLabel: string;
+    statusValidBadge: string;
+    notAvailableValue: string;
+    notSpecifiedValue: string;
+    typePersonal: string;
+    typeBusiness: string;
+    typeUnknown: string;
+    verificationOwnAccount: string;
+    verificationBackend: string;
+    verificationMerchantMetadata: string;
+    verificationUnknownNote: string;
+    privacyDisclosureNote: string;
+    sendMoneyAction: string;
+    doneAction: string;
+    readDetailsAloud: string;
   };
   help: {
     screenTitle: string;
@@ -404,6 +454,7 @@ export interface TranslationDictionary {
     sendMoney: string;
     history: string;
     scanQr: string;
+    qrDetails: string;
     businessSummary: string;
     manageAccounts: string;
     help: string;
@@ -769,40 +820,75 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       subtitle:
         'Daily Income, Expenses & Net Balance for Active Business Account',
       demoNotice:
-        'Demo Preview Mode: Sign in with a verified Business account to query GET /transactions/business/summary.',
+        'Demo Preview Mode: Sign in with a verified Business account to query GET /business/summary/daily.',
       notBusinessNotice:
         'Business Summary is available only when the currently selected account is a Business account.',
-      scopeBadgeDaily: 'Scope: Today’s Daily Summary',
+      accessRestrictedTitle: 'Business Account Required',
+      switchBusinessHint:
+        'Personal accounts cannot view Business Dashboard data. Switch to a Business account in Manage Accounts.',
+      openManageAccountsBtn: 'Switch / Manage Accounts',
+      scopeBadgeDaily: 'Scope: Today’s Daily Summary (IST)',
       scopeBadge: 'Scope: All-Time Backend Totals (Daily filter Pending – Member 2)',
       dailyIncome: 'Today’s Income',
       dailyExpenses: 'Today’s Expenses',
       allTimeIncome: 'All-Time Income',
       allTimeExpenses: 'All-Time Expenses',
       netBalance: 'Net Balance',
-      transactionCount: 'Total Transactions',
+      transactionCount: 'Transactions Today',
       currentBalance: 'Current Balance',
       txnsSuffix: 'txns',
       allTimeFootnote:
         'Note: Current backend returned all-time figures without a today-only summary_date. They are labelled accurately as all-time totals.',
       refreshButton: 'Refresh Summary',
       readSummaryAloud: 'Speak Business Summary',
+      askVoiceButton: 'Ask Business Question by Voice',
+      askVoiceHint:
+        'Try saying: "What is today’s business income?", "Tell me today’s expenses", or "How many transactions happened today?"',
+      recentTransactionsTitle: 'Recent Business Transactions',
+      emptyTransactions:
+        'No successful business transactions recorded for this account today.',
+      failedExcludedNote:
+        'Failed and pending transactions are excluded from daily financial totals.',
+      incomeBadge: 'Income',
+      expenseBadge: 'Expense',
+      transactionIdLabel: 'Txn ID',
+      timeLabel: 'Time',
+      typeLabel: 'Type',
+      missingDescriptionFallback: 'Business transaction',
       loadFailedError: 'Unable to fetch business summary.',
       todaySpeechPrefix: 'Today’s business summary for',
     },
     qr: {
       screenTitle: 'Scan QR to Pay',
       description:
-        'Grant camera permission to scan a UPI payment QR code, validate the recipient, and proceed to Send Money.',
+        'Point your camera at a PhonePe, Google Pay, Paytm, or standard UPI QR code to review recipient details safely.',
+      frameInstruction: 'Place the QR code inside the frame.',
+      scannerHintSubtext:
+        'Supports PhonePe, Google Pay, Paytm, and standard UPI QR codes',
+      torchOnBtn: 'Turn Flash On',
+      torchOffBtn: 'Turn Flash Off',
+      decodingLoader: 'Decoding and validating UPI QR code...',
+      cameraUnavailable:
+        'Live camera preview is unavailable on this device or browser. You can still test or paste a UPI QR payload below.',
+      permissionDeniedActionHint:
+        'Camera permission is required for live scanning. Enable permission below or choose a QR payload.',
+      pickImageBtn: 'Scan QR from Image',
+      imageScanWebUnsupported:
+        'Scanning QR from a saved image requires the Android/iOS mobile app. Use live camera or manual QR input below.',
+      imageScanNoQrFound: 'No valid QR code was detected in the chosen image.',
+      scanAgainBtn: 'Scan Again',
+      manualInputToggle: 'Manual / Emulator QR Input',
       permissionTitle: 'Camera Permission Status',
-      permissionGranted: 'Camera access granted. Ready for Member 4 live camera scanner.',
-      permissionDenied: 'Camera access denied. Grant permission or validate a UPI QR payload below.',
+      permissionGranted: 'Camera access granted. Live QR scanner is active.',
+      permissionDenied:
+        'Camera access denied. Grant permission or validate a UPI QR payload below.',
       permissionUndetermined: 'Camera permission is required to scan QR codes.',
       requestPermissionBtn: 'Enable Camera Permission',
       scannerPlaceholderNote:
-        'Member 4 will mount the live camera barcode preview here. Use the UPI QR validator below to test valid payment QR parsing and invalid QR rejection.',
+        'Live camera scanner is active on supported devices. You can also choose a gallery QR image or test payloads below.',
       testPayloadLabel: 'QR Payload to Validate',
       testPayloadPlaceholder: 'upi://pay?pa=shop@swarpay&pn=Kirana%20Store&am=150',
-      parseQrButton: 'Validate & Parse QR',
+      parseQrButton: 'Validate & Open QR Details',
       sampleValidBtn: 'Try Valid UPI QR',
       sampleInvalidBtn: 'Try Invalid QR',
       invalidQrError:
@@ -813,16 +899,43 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       phoneLabel: 'Mobile',
       presetAmountLabel: 'Preset Amount',
       confirmAndProceed: 'Confirm & Open Send Money',
-      contractTitle: 'Member 4 Integration Contract',
-      step1: '1. Camera Permission: Request permission safely via QrPermissionStatus',
-      step2:
-        '2. Format Validation: Return QrParseResult (reject unsupported / non-payment QR codes)',
-      step3:
-        '3. Confirmation & Handoff: Confirm recipient and navigate to SendMoney with ParsedQrRecipient',
-      step4:
-        '4. Backend Dependency: Recipient lookup & phone/UPI transfer in POST /transactions/send (Pending – Member 2)',
+      contractTitle: 'Member 4 QR Flow',
+      step1: '1. Camera & Image Scan: Safe permission check and duplicate-scan lock',
+      step2: '2. Strict UPI Validation: Reject non-UPI URLs, bad amounts, and invalid currencies',
+      step3: '3. QR Account Details: Show only verified or encoded fields without inventing bank info',
+      step4: '4. Explicit Pay Handoff: Navigate to Send Money with confirmation and PIN required',
       goToSendMoney: 'Go to Send Money Manually',
       readInstructionsAloud: 'Listen to QR Instructions',
+      detailsScreenTitle: 'UPI Account Details',
+      detailsSubtitle:
+        'Verify the decoded UPI QR details below before choosing whether to send money.',
+      payeeNameLabel: 'Payee / Name',
+      qrTypeLabel: 'QR Type',
+      amountLabel: 'Amount',
+      currencyLabel: 'Currency',
+      noteLabel: 'Transaction Note',
+      merchantCategoryLabel: 'Merchant Category',
+      providerHintLabel: 'QR App / Handle',
+      statusLabel: 'Status',
+      statusValidBadge: 'Valid UPI QR',
+      notAvailableValue: 'Not available',
+      notSpecifiedValue: 'Not specified',
+      typePersonal: 'Personal',
+      typeBusiness: 'Business',
+      typeUnknown: 'Unknown',
+      verificationOwnAccount:
+        'Verified: Matches one of your linked SwarPay accounts.',
+      verificationBackend:
+        'Verified via authenticated SwarPay account matching.',
+      verificationMerchantMetadata:
+        'Verified via UPI merchant category code (MCC) encoded in the QR.',
+      verificationUnknownNote:
+        'Account type cannot be reliably verified from QR metadata alone. SwarPay never guesses Personal or Business from @handle alone.',
+      privacyDisclosureNote:
+        'Standard UPI QR codes do not contain bank account number, IFSC, bank name, or mobile number. Unverified fields are never invented.',
+      sendMoneyAction: 'Send Money to this UPI ID',
+      doneAction: 'Done / Back to Home',
+      readDetailsAloud: 'Read UPI Details Aloud',
     },
     help: {
       screenTitle: 'Help & Support Chat',
@@ -980,6 +1093,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       sendMoney: 'Send Money',
       history: 'Transaction History',
       scanQr: 'Scan QR',
+      qrDetails: 'UPI QR Details',
       businessSummary: 'Business Summary',
       manageAccounts: 'Manage Accounts',
       help: 'Help & Support',
@@ -1344,37 +1458,71 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'డెమో మోడ్: వ్యాపార ఖాతాతో బ్యాకెండ్ లాగిన్ అయినప్పుడే వివరాలు వస్తాయి.',
       notBusinessNotice:
         'ప్రస్తుతం ఎంచుకున్న ఖాతా వ్యాపార ఖాతా అయినప్పుడు మాత్రమే వ్యాపార సారాంశం కనిపిస్తుంది.',
-      scopeBadgeDaily: 'పరిధి: ఈరోజు రోజువారీ సారాంశం',
+      accessRestrictedTitle: 'వ్యాపార ఖాతా అవసరం',
+      switchBusinessHint:
+        'వ్యక్తిగత ఖాతాలో వ్యాపార డ్యాష్‌బోర్డ్ కనిపించదు. ఖాతాల నిర్వహణలో వ్యాపార ఖాతాను ఎంచుకోండి.',
+      openManageAccountsBtn: 'ఖాతాలు మార్చండి / నిర్వహించండి',
+      scopeBadgeDaily: 'పరిధి: ఈరోజు రోజువారీ సారాంశం (IST)',
       scopeBadge: 'పరిధి: మొత్తం కాలం (నేటి ఫిల్టర్ మెంబర్ 2 వద్ద పెండింగ్)',
       dailyIncome: 'ఈరోజు ఆదాయం',
       dailyExpenses: 'ఈరోజు ఖర్చులు',
       allTimeIncome: 'మొత్తం ఆదాయం',
       allTimeExpenses: 'మొత్తం ఖర్చులు',
       netBalance: 'నికర బ్యాలెన్స్',
-      transactionCount: 'మొత్తం లావాదేవీలు',
+      transactionCount: 'ఈరోజు లావాదేవీలు',
       currentBalance: 'ప్రస్తుత బ్యాలెన్స్',
       txnsSuffix: 'లావాదేవీలు',
       allTimeFootnote:
         'గమనిక: బ్యాకెండ్ నేటి తేదీ ఫిల్టర్ లేని మొత్తం కాలం లెక్కలను పంపింది. అందుకే ఇవి మొత్తం లెక్కలుగా చూపబడ్డాయి.',
       refreshButton: 'మళ్ళీ లోడ్ చేయండి',
       readSummaryAloud: 'వ్యాపార సారాంశం వినండి',
+      askVoiceButton: 'వాయిస్‌తో వ్యాపార ప్రశ్న అడగండి',
+      askVoiceHint:
+        'ఉదాహరణకు అడగండి: "ఈరోజు వ్యాపార ఆదాయం ఎంత?", "ఈరోజు ఖర్చులు ఎంత?", లేదా "ఈరోజు ఎన్ని లావాదేవీలు జరిగాయి?"',
+      recentTransactionsTitle: 'ఇటీవలి వ్యాపార లావాదేవీలు',
+      emptyTransactions:
+        'ఈ వ్యాపార ఖాతాలో ఈరోజు పూర్తయిన లావాదేవీలు ఇంకా లేవు.',
+      failedExcludedNote:
+        'విఫలమైన మరియు పెండింగ్ లావాదేవీలు రోజువారీ లెక్కలలో కలపబడవు.',
+      incomeBadge: 'ఆదాయం',
+      expenseBadge: 'ఖర్చు',
+      transactionIdLabel: 'లావాదేవీ ID',
+      timeLabel: 'సమయం',
+      typeLabel: 'రకం',
+      missingDescriptionFallback: 'వ్యాపార లావాదేవీ',
       loadFailedError: 'వ్యాపార సారాంశం పొందలేకపోయాము.',
       todaySpeechPrefix: 'ఈరోజు వ్యాపార సారాంశం',
     },
     qr: {
       screenTitle: 'QR స్కాన్ చేసి చెల్లించండి',
       description:
-        'UPI చెల్లింపు QR కోడ్‌ను స్కాన్ చేయడానికి కెమెరా అనుమతి ఇవ్వండి, స్వీకర్తను నిర్ధారించి డబ్బు పంపే స్క్రీన్‌కు వెళ్ళండి.',
+        'PhonePe, Google Pay, Paytm లేదా UPI QR కోడ్‌ను కెమెరాతో స్కాన్ చేసి, ఖాతా వివరాలు సరిచూసి పంపండి.',
+      frameInstruction: 'QR కోడ్‌ను ఫ్రేమ్ లోపల ఉంచండి.',
+      scannerHintSubtext:
+        'PhonePe, Google Pay, Paytm మరియు సాధారణ UPI QR కోడ్‌లు పనిచేస్తాయి',
+      torchOnBtn: 'ఫ్లాష్ ఆన్ చేయండి',
+      torchOffBtn: 'ఫ్లాష్ ఆఫ్ చేయండి',
+      decodingLoader: 'QR కోడ్ వివరాలు తనిఖీ చేస్తోంది...',
+      cameraUnavailable:
+        'ఈ పరికరం లేదా బ్రౌజర్‌లో లైవ్ కెమెరా అందుబాటులో లేదు. చిత్రం ఎంచుకోవచ్చు లేదా క్రింద QR లింక్‌ను పరీక్షించవచ్చు.',
+      permissionDeniedActionHint:
+        'లైవ్ స్కాన్ కోసం కెమెరా అనుమతి అవసరం. అనుమతి ఇవ్వండి లేదా క్రింద QR లింక్‌ను నమోదు చేయండి.',
+      pickImageBtn: 'చిత్రం నుండి QR స్కాన్ చేయండి',
+      imageScanWebUnsupported:
+        'గ్యాలరీ చిత్రం నుండి QR స్కాన్ Android/iOS మొబైల్ యాప్‌లో పనిచేస్తుంది. లైవ్ కెమెరా లేదా క్రింది ఇన్‌పుట్ వాడండి.',
+      imageScanNoQrFound: 'ఎంచుకున్న చిత్రంలో సరైన QR కోడ్ కనిపించలేదు.',
+      scanAgainBtn: 'మళ్ళీ స్కాన్ చేయండి',
+      manualInputToggle: 'మాన్యువల్ / ఎమ్యులేటర్ QR ఇన్‌పుట్',
       permissionTitle: 'కెమెరా అనుమతి స్థితి',
-      permissionGranted: 'కెమెరా అనుమతి ఇవ్వబడింది. మెంబర్ 4 లైవ్ స్కానర్‌కు సిద్ధంగా ఉంది.',
+      permissionGranted: 'కెమెరా అనుమతి ఇవ్వబడింది. లైవ్ QR స్కానర్ సిద్ధంగా ఉంది.',
       permissionDenied: 'కెమెరా అనుమతి నిరాకరించబడింది. అనుమతి ఇవ్వండి లేదా క్రింద QR కోడ్‌ను పరీక్షించండి.',
       permissionUndetermined: 'QR కోడ్ స్కాన్ చేయడానికి కెమెరా అనుమతి అవసరం.',
       requestPermissionBtn: 'కెమెరా అనుమతి ఇవ్వండి',
       scannerPlaceholderNote:
-        'మెంబర్ 4 ఇక్కడ లైవ్ కెమెరా స్కానర్‌ను జతచేస్తారు. చెల్లుబాటు అయ్యే మరియు చెల్లని QR కోడ్‌లను క్రింద పరీక్షించవచ్చు.',
+        'మొబైల్ పరికరంలో లైవ్ కెమెరా పనిచేస్తుంది. క్రింద చిత్రం లేదా QR పేలోడ్ ద్వారా కూడా పరీక్షించవచ్చు.',
       testPayloadLabel: 'పరీక్షించే QR డేటా',
       testPayloadPlaceholder: 'upi://pay?pa=shop@swarpay&pn=Kirana%20Store&am=150',
-      parseQrButton: 'QR తనిఖీ చేసి చదవండి',
+      parseQrButton: 'QR తనిఖీ చేసి వివరాలు చూడండి',
       sampleValidBtn: 'సరైన UPI QR ప్రయత్నించండి',
       sampleInvalidBtn: 'చెల్లని QR ప్రయత్నించండి',
       invalidQrError:
@@ -1385,13 +1533,43 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       phoneLabel: 'మొబైల్',
       presetAmountLabel: 'ముందే ఇచ్చిన మొత్తం',
       confirmAndProceed: 'నిర్ధారించి డబ్బు పంపండి',
-      contractTitle: 'మెంబర్ 4 ఇంటిగ్రేషన్ వివరాలు',
-      step1: '1. కెమెరా అనుమతి: QrPermissionStatus ద్వారా సురక్షిత అనుమతి',
-      step2: '2. ఫార్మాట్ తనిఖీ: చెల్లని QR కోడ్‌లను QrParseResult ద్వారా తిరస్కరించడం',
-      step3: '3. నిర్ధారణ: ParsedQrRecipient తో SendMoney కు వెళ్ళడం',
-      step4: '4. బ్యాకెండ్ అవసరం: మొబైల్/UPI లుకప్ (మెంబర్ 2 వద్ద పెండింగ్)',
+      contractTitle: 'QR స్కాన్ & చెల్లింపు దశలు',
+      step1: '1. కెమెరా & చిత్ర స్కాన్: సురక్షిత అనుమతి మరియు నకిలీ స్కాన్ నిరోధం',
+      step2: '2. ఖచ్చితమైన UPI తనిఖీ: చెల్లని URLలు మరియు తప్పు మొత్తాలను తిరస్కరించడం',
+      step3: '3. UPI ఖాతా వివరాలు: ఉన్న వివరాలను మాత్రమే చూపించడం',
+      step4: '4. పిన్ నిర్ధారణ: డబ్బు పంపే ముందు తప్పనిసరిగా నిర్ధారణ మరియు పిన్',
       goToSendMoney: 'నేరుగా డబ్బు పంపే స్క్రీన్‌కు వెళ్ళండి',
       readInstructionsAloud: 'QR సూచనలు వినండి',
+      detailsScreenTitle: 'UPI ఖాతా వివరాలు',
+      detailsSubtitle:
+        'డబ్బు పంపే ముందు QR కోడ్ నుండి వచ్చిన ఖాతా వివరాలను జాగ్రత్తగా సరిచూడండి.',
+      payeeNameLabel: 'స్వీకర్త పేరు',
+      qrTypeLabel: 'QR ఖాతా రకం',
+      amountLabel: 'మొత్తం',
+      currencyLabel: 'కరెన్సీ',
+      noteLabel: 'లావాదేవీ గమనిక',
+      merchantCategoryLabel: 'వ్యాపార కోడ్',
+      providerHintLabel: 'QR యాప్ / హ్యాండిల్',
+      statusLabel: 'స్థితి',
+      statusValidBadge: 'సరైన UPI QR',
+      notAvailableValue: 'అందుబాటులో లేదు',
+      notSpecifiedValue: 'పేర్కొనబడలేదు',
+      typePersonal: 'వ్యక్తిగతం',
+      typeBusiness: 'వ్యాపారం',
+      typeUnknown: 'తెలియదు',
+      verificationOwnAccount:
+        'ధృవీకరించబడింది: మీ స్వర్‌పే ఖాతాకు సరిపోలింది.',
+      verificationBackend:
+        'ధృవీకరించిన స్వర్‌పే ఖాతా తనిఖీ ద్వారా నిర్ధారించబడింది.',
+      verificationMerchantMetadata:
+        'QR లోని UPI వ్యాపార కోడ్ (MCC) ఆధారంగా నిర్ధారించబడింది.',
+      verificationUnknownNote:
+        'QR డేటా నుండి మాత్రమే ఖాతా రకాన్ని ఖచ్చితంగా నిర్ధారించలేము. @హ్యాండిల్ ఆధారంగా స్వర్‌పే అంచనా వేయదు.',
+      privacyDisclosureNote:
+        'సాధారణ UPI QR లో బ్యాంకు ఖాతా నంబర్, IFSC, బ్యాంకు పేరు లేదా మొబైల్ నంబర్ ఉండవు. లేని వివరాలు ఎప్పుడూ ఊహించబడవు.',
+      sendMoneyAction: 'ఈ UPI ID కి డబ్బు పంపండి',
+      doneAction: 'పూర్తయింది / హోమ్‌కు వెళ్ళండి',
+      readDetailsAloud: 'UPI వివరాలు వినండి',
     },
     help: {
       screenTitle: 'సహాయం & చాట్',
@@ -1547,6 +1725,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       sendMoney: 'డబ్బు పంపండి',
       history: 'లావాదేవీల చరిత్ర',
       scanQr: 'QR స్కాన్',
+      qrDetails: 'QR వివరాలు',
       businessSummary: 'వ్యాపార సారాంశం',
       manageAccounts: 'ఖాతాల నిర్వహణ',
       help: 'సహాయం',

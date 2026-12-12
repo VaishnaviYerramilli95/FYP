@@ -37,6 +37,7 @@ export interface VoiceCommandMatch {
   targetAccountType?: AccountType;
   targetAccountName?: string;
   isTodayQuery?: boolean;
+  businessMetricFocus?: 'all' | 'income' | 'expenses' | 'net_balance' | 'count';
 }
 
 /**

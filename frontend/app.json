@@ -12,7 +12,9 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "SwarPay uses the microphone for Telugu and English voice commands and voice form input."
+        "NSMicrophoneUsageDescription": "SwarPay uses the microphone for Telugu and English voice commands and voice form input.",
+        "NSCameraUsageDescription": "SwarPay uses the camera to scan UPI payment QR codes.",
+        "NSPhotoLibraryUsageDescription": "SwarPay accesses your photo library when you choose a saved QR code image to scan."
       }
     },
     "android": {
@@ -20,6 +22,7 @@
         "backgroundColor": "#0B5ED7"
       },
       "permissions": [
+        "CAMERA",
         "RECORD_AUDIO",
         "READ_CONTACTS"
       ]

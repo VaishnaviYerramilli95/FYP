@@ -1,8 +1,20 @@
+import type { AccountType } from '../../types/api';
+
 export type QrPermissionStatus = 'undetermined' | 'granted' | 'denied';
 
+export type QrProviderHint = 'PhonePe' | 'Google Pay' | 'Paytm' | 'UPI';
+
+export type QrAccountTypeStatus = AccountType | 'unknown';
+
+export type QrAccountVerificationSource =
+  | 'own_account'
+  | 'backend_verified'
+  | 'merchant_metadata'
+  | 'unverified';
+
 /**
- * Standardized recipient data extracted from UPI QR codes by Member 4.
- * Passed into SendMoney screen parameters or shared transactionService.
+ * Standardized recipient data extracted from UPI QR codes (PhonePe, Google Pay,
+ * Paytm, and standard NPCI UPI URIs). Passed into QrDetails and SendMoney screens.
  */
 export interface ParsedQrRecipient {
   upiId?: string;
@@ -10,7 +22,21 @@ export interface ParsedQrRecipient {
   email?: string;
   merchantName?: string;
   presetAmount?: string;
+  currency?: string;
   note?: string;
+  transactionRef?: string;
+  merchantCategoryCode?: string;
+  paymentMode?: string;
+  orgId?: string;
+  providerHint?: QrProviderHint;
+  rawUri?: string;
+}
+
+export interface QrAccountClassification {
+  accountTypeStatus: QrAccountTypeStatus;
+  verificationSource: QrAccountVerificationSource;
+  matchedOwnAccountId?: string;
+  matchedOwnAccountName?: string;
 }
 
 /**

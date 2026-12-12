@@ -10,10 +10,12 @@ import {
   BalanceEnquiryResponse,
   BankAccountsListResponse,
   BusinessSummaryResponse,
+  BusinessTransactionsResponse,
   CreateBankAccountRequest,
   DatabaseHealthResponse,
   MobilePinLoginPayload,
   MobilePinRegisterPayload,
+  OwnAccountQrMatchResponse,
   RecipientLookupRequest,
   RecipientLookupResponse,
   SendMoneyRequest,
@@ -319,6 +321,71 @@ export const transactionService = {
     const response = await apiClient.get<BusinessSummaryResponse>(
       '/transactions/business/summary',
       { params: { period } }
+    );
+    return response.data;
+  },
+};
+
+/**
+ * Member 4 Business Dashboard & safe own-account QR match endpoints
+ * (backend/app/routes/business_routes.py).
+ */
+export const businessService = {
+  async getDailySummary(params?: {
+    accountId?: string;
+    date?: string;
+  }): Promise<BusinessSummaryResponse> {
+    const queryParams: Record<string, string> = {};
+    if (params?.accountId) {
+      queryParams.account_id = params.accountId;
+    }
+    if (params?.date) {
+      queryParams.date = params.date;
+    }
+
+    try {
+      const response = await apiClient.get<BusinessSummaryResponse>(
+        '/business/summary/daily',
+        { params: queryParams }
+      );
+      return response.data;
+    } catch (err) {
+      const apiErr = normalizeApiError(err);
+      // Graceful compatibility only when running against Member 2's older server
+      // that does not yet mount /business/summary/daily.
+      if (apiErr.status === 404 && !apiErr.message.toLowerCase().includes('account')) {
+        return transactionService.getBusinessSummary('today');
+      }
+      throw err;
+    }
+  },
+
+  async getDailyTransactions(params?: {
+    accountId?: string;
+    date?: string;
+    limit?: number;
+  }): Promise<BusinessTransactionsResponse> {
+    const queryParams: Record<string, string | number> = {};
+    if (params?.accountId) {
+      queryParams.account_id = params.accountId;
+    }
+    if (params?.date) {
+      queryParams.date = params.date;
+    }
+    if (params?.limit) {
+      queryParams.limit = params.limit;
+    }
+    const response = await apiClient.get<BusinessTransactionsResponse>(
+      '/business/transactions',
+      { params: queryParams }
+    );
+    return response.data;
+  },
+
+  async matchOwnQrAccount(upiId: string): Promise<OwnAccountQrMatchResponse> {
+    const response = await apiClient.get<OwnAccountQrMatchResponse>(
+      '/business/qr/own-account-match',
+      { params: { upi_id: upiId } }
     );
     return response.data;
   },

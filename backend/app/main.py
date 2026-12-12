@@ -6,6 +6,7 @@ from backend.app.database import test_connection
 from backend.app.routes.user_routes import router as user_router
 from backend.app.routes.transaction_routes import router as transaction_router
 from backend.app.routes.voice_routes import router as voice_router
+from backend.app.routes.business_routes import router as business_router
 
 
 # Create FastAPI application
@@ -36,6 +37,7 @@ app.add_middleware(
 app.include_router(user_router)
 app.include_router(transaction_router)
 app.include_router(voice_router)
+app.include_router(business_router)
 
 
 # Root endpoint

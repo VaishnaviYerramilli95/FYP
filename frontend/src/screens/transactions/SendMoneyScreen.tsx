@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   Modal,
@@ -101,6 +101,32 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   const [loadingContacts, setLoadingContacts] = useState(false);
 
   const idempotencyKeyRef = useRef<string>(generateUuidV4());
+
+  useEffect(() => {
+    if (!params) {
+      return;
+    }
+    const nextMethod: RecipientMethod = params.recipientUpiId
+      ? 'upi'
+      : params.recipientPhone
+        ? 'mobile'
+        : params.recipientEmail
+          ? 'email'
+          : 'mobile';
+    setMethod(nextMethod);
+    setSelectedContactName(params.recipientName || '');
+    setVerifiedRecipientName(params.recipientName || null);
+    setRecipientUpi(params.recipientUpiId || '');
+    setRecipientMobile(params.recipientPhone || '');
+    setRecipientEmail(params.recipientEmail || '');
+    setAmount(params.presetAmount || '');
+    setDescription(params.note || '');
+    setPin('');
+    setReviewStep(false);
+    setError(null);
+    setSuccessMessage(null);
+    idempotencyKeyRef.current = generateUuidV4();
+  }, [params]);
 
   const resetIdempotencyKey = () => {
     idempotencyKeyRef.current = generateUuidV4();

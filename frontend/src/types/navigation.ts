@@ -1,4 +1,5 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { ParsedQrRecipient } from '../features/qr/types';
 
 export type AuthStackParamList = {
   Welcome: undefined;
@@ -22,7 +23,16 @@ export type AppStackParamList = {
     | undefined;
   TransactionHistory: undefined;
   ScanQR: undefined;
-  BusinessSummary: { autoSpeak?: boolean; period?: 'today' | 'all_time' } | undefined;
+  QrDetails: {
+    recipient: ParsedQrRecipient;
+  };
+  BusinessSummary:
+    | {
+        autoSpeak?: boolean;
+        period?: 'today' | 'all_time';
+        metricFocus?: 'all' | 'income' | 'expenses' | 'net_balance' | 'count';
+      }
+    | undefined;
   ManageAccounts: undefined;
   Help: { initialQuestion?: string } | undefined;
   Profile: undefined;

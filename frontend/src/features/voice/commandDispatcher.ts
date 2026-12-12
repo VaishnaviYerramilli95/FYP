@@ -118,6 +118,7 @@ export async function dispatchVoiceCommand(
       callbacks.onOpenBusinessSummary({
         autoSpeak: Boolean(match.isTodayQuery),
         period: 'today',
+        metricFocus: match.businessMetricFocus,
       });
       return {
         handled: true,
