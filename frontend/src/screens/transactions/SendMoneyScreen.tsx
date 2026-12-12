@@ -318,6 +318,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         description: description.trim() || t.sendMoney.defaultNote,
         idempotency_key: idempotencyKeyRef.current,
         account_id: activeAccount?.id,
+        pin: enteredPin.trim(),
       };
 
       if (method === 'upi') {

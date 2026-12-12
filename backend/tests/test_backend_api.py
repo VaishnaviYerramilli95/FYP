@@ -449,6 +449,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
                 "account_id": sender_acc_id,
                 "amount": "0.00",
                 "idempotency_key": str(uuid.uuid4()),
+                "pin": "1234",
             },
             headers=headers_sender,
         ).status_code
@@ -462,6 +463,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
                 "account_id": sender_acc_id,
                 "amount": "100.00",
                 "idempotency_key": str(uuid.uuid4()),
+                "pin": "1234",
             },
             headers=headers_sender,
         ).status_code
@@ -475,6 +477,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
                 "account_id": sender_acc_id,
                 "amount": "9999.00",
                 "idempotency_key": str(uuid.uuid4()),
+                "pin": "1234",
             },
             headers=headers_sender,
         ).status_code
@@ -488,6 +491,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
                 "account_id": sender_acc_id,
                 "amount": "50.00",
                 "idempotency_key": str(uuid.uuid4()),
+                "pin": "1234",
             },
             headers=headers_sender,
         ).status_code
@@ -503,6 +507,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
             "amount": "1000.00",
             "description": "Groceries",
             "idempotency_key": idem_1,
+            "pin": "1234",
         },
         headers=headers_sender,
     )
@@ -517,6 +522,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
             "amount": "1000.00",
             "description": "Groceries",
             "idempotency_key": idem_1,
+            "pin": "1234",
         },
         headers=headers_sender,
     )
@@ -531,6 +537,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
             "amount": "250.00",
             "description": "Groceries",
             "idempotency_key": idem_1,
+            "pin": "1234",
         },
         headers=headers_sender,
     )
@@ -544,6 +551,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
             "amount": "500.00",
             "description": "Milk",
             "idempotency_key": str(uuid.uuid4()),
+            "pin": "1234",
         },
         headers=headers_sender,
     )
@@ -573,6 +581,144 @@ def test_transfers_lookup_idempotency_and_history(api_env):
 
     assert client.get(f"/transactions/{tx1_id}", headers=headers_receiver).status_code == 200
     assert client.get(f"/transactions/{tx1_id}", headers=headers_third).status_code == 404
+
+def test_send_money_mandatory_pin_security(api_env):
+    client, fake_db = api_env
+
+    _, _, headers_sender = _register_and_login(
+        client,
+        full_name="Pin Sender",
+        phone="9876544441",
+        pin="1234",
+        account_type="personal",
+        upi_id="pinsender@swarpay",
+    )
+    _, _, headers_sender_6 = _register_and_login(
+        client,
+        full_name="Pin Six User",
+        phone="9876544442",
+        pin="654321",
+        account_type="personal",
+        upi_id="pinsix@swarpay",
+    )
+    _, _, headers_receiver = _register_and_login(
+        client,
+        full_name="Pin Receiver",
+        phone="9876544443",
+        pin="4321",
+        account_type="personal",
+        upi_id="pinreceiver@swarpay",
+    )
+
+    sender_acc_id = client.get("/bank-accounts", headers=headers_sender).json()["accounts"][0]["id"]
+    sender6_acc_id = client.get("/bank-accounts", headers=headers_sender_6).json()["accounts"][0]["id"]
+    recv_acc_id = client.get("/bank-accounts", headers=headers_receiver).json()["accounts"][0]["id"]
+
+    fake_db["bank_accounts"].update_one(
+        {"_id": ObjectId(sender_acc_id)},
+        {"$set": {"balance": Decimal128("5000.00")}},
+    )
+    fake_db["bank_accounts"].update_one(
+        {"_id": ObjectId(sender6_acc_id)},
+        {"$set": {"balance": Decimal128("2000.00")}},
+    )
+
+    base_payload = {
+        "receiver_upi_id": "pinreceiver@swarpay",
+        "account_id": sender_acc_id,
+        "amount": "150.00",
+        "description": "PIN Check",
+    }
+
+    missing_pin_resp = client.post(
+        "/transactions/send",
+        json={**base_payload, "idempotency_key": str(uuid.uuid4())},
+        headers=headers_sender,
+    )
+    assert missing_pin_resp.status_code == 422
+
+    null_pin_resp = client.post(
+        "/transactions/send",
+        json={**base_payload, "idempotency_key": str(uuid.uuid4()), "pin": None},
+        headers=headers_sender,
+    )
+    assert null_pin_resp.status_code == 422
+
+    for bad_pin in ["", "    ", "123", "12345", "1234567", "12ab", "12#4", "12 4", " 1234 "]:
+        bad_resp = client.post(
+            "/transactions/send",
+            json={**base_payload, "idempotency_key": str(uuid.uuid4()), "pin": bad_pin},
+            headers=headers_sender,
+        )
+        assert bad_resp.status_code == 422
+
+    wrong_pin_resp = client.post(
+        "/transactions/send",
+        json={**base_payload, "idempotency_key": str(uuid.uuid4()), "pin": "9999"},
+        headers=headers_sender,
+    )
+    assert wrong_pin_resp.status_code == 403
+    assert "9999" not in wrong_pin_resp.text
+
+    sender_acc_after_fail = fake_db["bank_accounts"].find_one({"_id": ObjectId(sender_acc_id)})
+    recv_acc_after_fail = fake_db["bank_accounts"].find_one({"_id": ObjectId(recv_acc_id)})
+    assert str(sender_acc_after_fail["balance"]) == "5000.00"
+    assert str(recv_acc_after_fail["balance"]) == "0.00"
+    assert len(fake_db["transactions"].docs) == 0
+
+    sender_user = fake_db["users"].find_one({"phone": "9876544441"})
+    saved_pin_hash = sender_user["pin_hash"]
+    fake_db["users"].update_one(
+        {"_id": sender_user["_id"]},
+        {"$set": {"pin_hash": None, "password_hash": saved_pin_hash}},
+    )
+    no_fallback_resp = client.post(
+        "/transactions/send",
+        json={**base_payload, "idempotency_key": str(uuid.uuid4()), "pin": "1234"},
+        headers=headers_sender,
+    )
+    assert no_fallback_resp.status_code == 403
+    assert len(fake_db["transactions"].docs) == 0
+
+    fake_db["users"].update_one(
+        {"_id": sender_user["_id"]},
+        {"$set": {"pin_hash": saved_pin_hash}},
+    )
+
+    ok_4 = client.post(
+        "/transactions/send",
+        json={**base_payload, "idempotency_key": str(uuid.uuid4()), "pin": "1234"},
+        headers=headers_sender,
+    )
+    assert ok_4.status_code == 200
+    assert ok_4.json()["status"] == "completed"
+
+    ok_6 = client.post(
+        "/transactions/send",
+        json={
+            "receiver_upi_id": "pinreceiver@swarpay",
+            "account_id": sender6_acc_id,
+            "amount": "250.00",
+            "description": "Six digit PIN",
+            "idempotency_key": str(uuid.uuid4()),
+            "pin": "654321",
+        },
+        headers=headers_sender_6,
+    )
+    assert ok_6.status_code == 200
+    assert ok_6.json()["status"] == "completed"
+
+    assert len(fake_db["transactions"].docs) == 2
+    for tx_doc in fake_db["transactions"].docs:
+        assert "pin" not in tx_doc
+        assert "pin_hash" not in tx_doc
+        serialized = str(tx_doc)
+        assert "1234" not in serialized
+        assert "654321" not in serialized
+
+    assert str(fake_db["bank_accounts"].find_one({"_id": ObjectId(sender_acc_id)})["balance"]) == "4850.00"
+    assert str(fake_db["bank_accounts"].find_one({"_id": ObjectId(sender6_acc_id)})["balance"]) == "1750.00"
+    assert str(fake_db["bank_accounts"].find_one({"_id": ObjectId(recv_acc_id)})["balance"]) == "400.00"
     assert client.get("/transactions/bad_id", headers=headers_sender).status_code == 400
 
 def test_qr_own_match_and_business_summary(api_env):
@@ -773,6 +919,7 @@ def test_end_to_end_integrated_flow_with_voice_route(api_env):
             "amount": "450.00",
             "description": "Vegetables",
             "idempotency_key": str(uuid.uuid4()),
+            "pin": "1357",
         },
         headers=cust_headers,
     )

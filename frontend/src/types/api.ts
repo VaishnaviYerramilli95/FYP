@@ -146,6 +146,7 @@ export interface SendMoneyRequest {
   amount: string;
   description?: string;
   idempotency_key: string;
+  pin: string;
 }
 
 export interface SendMoneyResponse {

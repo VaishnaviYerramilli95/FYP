@@ -142,13 +142,12 @@ def send_money(
     transactions_coll = db["transactions"]
     users_coll = db["users"]
 
-    if transaction.pin is not None:
-        stored_hash = current_user.get("pin_hash") or current_user.get("password_hash")
-        if not verify_pin(transaction.pin, stored_hash or ""):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid PIN",
-            )
+    stored_hash = current_user.get("pin_hash")
+    if not stored_hash or not verify_pin(transaction.pin, stored_hash):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid PIN",
+        )
 
     sender_id = current_user["_id"]
     sender_account = resolve_owned_bank_account(db, sender_id, transaction.account_id)

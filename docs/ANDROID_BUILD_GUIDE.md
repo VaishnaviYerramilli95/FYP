@@ -7,7 +7,7 @@
 
 ## 1. Verified Android Configuration Checklist
 
-Inspected in [app.json](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/app.json) and [eas.json](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/eas.json):
+Inspected in [frontend/app.json](../frontend/app.json) and [frontend/eas.json](../frontend/eas.json):
 
 - **Expo SDK:** `~51.0.39` (`react-native` `0.74.5`)
 - **Android Package Identifier:** `com.swarpay.app` (`versionCode: 1`)
@@ -17,10 +17,10 @@ Inspected in [app.json](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/app
   - `MODIFY_AUDIO_SETTINGS`
   - `READ_CONTACTS` (phone contact picker via `expo-contacts` `~13.0.5`)
 - **Expo Config Plugins Configured:** `expo-camera`, `expo-image-picker`
-- **EAS Build Profiles ([eas.json](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/eas.json)):**
+- **EAS Build Profiles ([frontend/eas.json](../frontend/eas.json)):**
   - `preview`: `"android": { "buildType": "apk" }` for direct sideloadable Android APK distribution.
   - `production`: `"android": { "buildType": "app-bundle" }`.
-- **Voice & Audio Native Config:** `expo-av` (`~14.0.7`) for `.m4a` audio capture with atomic lock protection in [speechRecognition.ts](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/src/features/voice/speechRecognition.ts), and `expo-speech` (`~12.0.2`) for `te-IN`/`en-IN` narration in [speech.ts](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/src/services/speech.ts).
+- **Voice & Audio Native Config:** `expo-av` (`~14.0.7`) for `.m4a` audio capture with atomic lock protection in [speechRecognition.ts](../frontend/src/features/voice/speechRecognition.ts), and `expo-speech` (`~12.0.2`) for `te-IN`/`en-IN` narration in [speech.ts](../frontend/src/services/speech.ts).
 - **Current Build Status:** Configuration is verified via `npx expo config --type public`, **not** yet compiled into an `.apk` artifact (requires `eas login` + deployed HTTPS backend URL or local Android SDK/JDK 17).
 
 ---

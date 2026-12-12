@@ -8,8 +8,8 @@ No actual credentials are stored in Git. Copy the `.env.example` templates local
 
 ## 1. Backend Environment (`backend/.env`)
 
-Template file: [backend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/.env.example)  
-Loader module: [env_loader.py](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/app/env_loader.py) (resolves `backend/.env` by absolute path regardless of working directory)
+Template file: [backend/.env.example](../backend/.env.example)  
+Loader module: [backend/app/env_loader.py](../backend/app/env_loader.py) (resolves `backend/.env` by absolute path regardless of working directory)
 
 | Variable Name | Purpose | Where to Obtain It | Where to Configure It | Mandatory / Optional | Dependent Features |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@ Loader module: [env_loader.py](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backe
 
 ## 2. Frontend Environment (`frontend/.env`)
 
-Template file: [frontend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/.env.example)
+Template file: [frontend/.env.example](../frontend/.env.example)
 
 | Variable Name | Purpose | Where to Obtain / Choose Value | Where to Configure It | Mandatory / Optional | Dependent Features |
 |---|---|---|---|---|---|

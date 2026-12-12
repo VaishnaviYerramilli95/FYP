@@ -53,7 +53,14 @@ class TransactionCreate(BaseModel):
     amount: Decimal = Field(..., gt=0, max_digits=12, decimal_places=2)
     description: Optional[str] = "Payment"
     idempotency_key: UUID
-    pin: Optional[str] = None
+    pin: str = Field(..., min_length=4, max_length=6)
+
+    @field_validator("pin")
+    @classmethod
+    def validate_pin_digits(cls, value: str) -> str:
+        if not isinstance(value, str) or not re.fullmatch(r"(?:\d{4}|\d{6})", value):
+            raise ValueError("PIN must be exactly 4 or 6 numeric digits.")
+        return value
 
     @field_validator("receiver_phone")
     @classmethod

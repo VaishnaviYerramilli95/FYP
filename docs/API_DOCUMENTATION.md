@@ -37,7 +37,7 @@
 | Endpoint | Method | Auth | Request / Query | Response (`2xx`) |
 |---|---|---|---|---|
 | `/transactions/lookup` | `POST` | Bearer JWT | `{ phone?, upi_id?, email? }` | `200`: `{ found: true, full_name, phone, upi_id, email }` or `404` |
-| `/transactions/send` | `POST` | Bearer JWT | `{ receiver_phone?, receiver_upi_id?, receiver_email?, account_id?, amount, description?, idempotency_key, pin? }` | `200`: `{ message, transaction_id, amount, receiver_email, receiver_phone, receiver_upi_id, status }` |
+| `/transactions/send` | `POST` | Bearer JWT | `{ receiver_phone?, receiver_upi_id?, receiver_email?, account_id?, amount, description?, idempotency_key, pin }` (`pin` mandatory 4 or 6 numeric digits) | `200`: `{ message, transaction_id, amount, receiver_email, receiver_phone, receiver_upi_id, status }` (`403` on wrong PIN) |
 | `/transactions/history` | `GET` | Bearer JWT | Query: `skip=0`, `limit=20`, `account_id?` | `200`: `{ total, skip, limit, transactions: TransactionItem[] }` |
 | `/transactions/business/summary` | `GET` | Bearer JWT | Query: `period=today\|all_time`, `account_id?` | `200`: Business summary metrics (`403` if active/selected account is Personal) |
 | `/transactions/{transaction_id}` | `GET` | Bearer JWT | Path: `transaction_id` | `200`: Single `TransactionItem` (participant-only access) |
@@ -46,7 +46,7 @@
 
 ---
 
-## 4. Member 4 Business Dashboard & QR Match (`/business`)
+## 4. Business Dashboard & QR Match (`/business`)
 
 | Endpoint | Method | Auth | Query Params | Response (`2xx`) |
 |---|---|---|---|---|
@@ -56,7 +56,7 @@
 
 ---
 
-## 5. Member 3 Speech Recognition Proxy (`/voice`)
+## 5. Speech Recognition Proxy (`/voice`)
 
 | Endpoint | Method | Auth | Request / Response |
 |---|---|---|---|

@@ -45,7 +45,7 @@ cd ..
 ## B. Backend Startup
 
 ### 1. Create `backend/.env`
-Copy [backend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/.env.example) to `backend/.env` (never commit `backend/.env`):
+Copy [backend/.env.example](../backend/.env.example) to `backend/.env` (never commit `backend/.env`):
 
 ```powershell
 copy backend\.env.example backend\.env
@@ -65,7 +65,7 @@ Edit `backend/.env` and fill:
 - `CORS_ALLOW_ORIGINS`: keep the default Expo/Web localhost list or add your web URL.
 - **BHASHINI keys (optional initially):** leave empty until your BHASHINI Abhilekh approval is granted.
 
-> **Path Reliability:** [env_loader.py](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/app/env_loader.py) loads `backend/.env` using an absolute path, so starting Uvicorn from the repository root (`FYP/`) or inside `backend/` works reliably.
+> **Path Reliability:** [backend/app/env_loader.py](../backend/app/env_loader.py) loads `backend/.env` using an absolute path, so starting Uvicorn from the repository root (`FYP/`) or inside `backend/` works reliably without overwriting already-exported OS environment variables.
 
 ### 2. Start FastAPI and Verify Health
 From the `FYP/` root directory with `.venv` active:
@@ -85,7 +85,7 @@ Verify in your browser on the laptop:
 ## C. Frontend Startup
 
 ### 1. Configure `frontend/.env`
-Copy [frontend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/.env.example) to `frontend/.env`:
+Copy [frontend/.env.example](../frontend/.env.example) to `frontend/.env`:
 
 ```powershell
 copy frontend\.env.example frontend\.env
@@ -154,7 +154,7 @@ Run this ordered end-to-end test using two demo accounts (**User A** and **User 
 6. **Hidden PIN-Protected Balance Enquiry**
    - **What to tap:** Tap **Check Balance** -> verify balance displays `₹ ••••••` -> tap **Verify PIN & Reveal Balance** -> tap **Speak Balance**.
    - **Enter:** PIN `1234` (test wrong PIN `9999` first).
-   - **Expected result:** Wrong PIN keeps balance hidden with an error; correct PIN reveals server balance (`₹1000.00` or current balance), and Speak Balance reads it aloud only when tapped. (Tip: create/seed demo balances for User A/B or use MongoDB Atlas Compass/Dashboard to update test `balance` if needed for larger transfer tests.)
+   - **Expected result:** Wrong PIN keeps balance hidden with an error; correct PIN reveals server balance (`₹0.00` initially for freshly registered accounts unless seeded for testing in Atlas). **Note on Simulated Balances:** Registration initializes simulated wallet balances to `₹0.00` and there is intentionally no public balance top-up API endpoint; before testing transfers, set a demo balance (such as `5000.00` stored as `Decimal128`) on your test sender account inside MongoDB Atlas Data Explorer or MongoDB Compass. Speak Balance reads the revealed amount aloud only when tapped.
    - **Failure sign:** Balance visible before PIN, wrong PIN revealing balance, or automatic PIN readback.
 
 7. **Send Money (Contacts, Mobile Number, UPI ID)**
@@ -237,7 +237,7 @@ Run this ordered end-to-end test using two demo accounts (**User A** and **User 
 
 ## I. Android APK Build & Device Testing
 
-See [ANDROID_BUILD_GUIDE.md](file:///C:/Users/vaish/OneDrive/Desktop/FYP/docs/ANDROID_BUILD_GUIDE.md) for full details:
+See [ANDROID_BUILD_GUIDE.md](ANDROID_BUILD_GUIDE.md) for full details:
 
 1. Deploy FastAPI (`uvicorn backend.app.main:app --host 0.0.0.0 --port 8000`) behind an HTTPS URL (cloud host or Cloudflare/ngrok tunnel).
 2. Set `frontend/.env`:
