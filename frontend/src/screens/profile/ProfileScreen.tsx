@@ -171,6 +171,14 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
       ) : null}
 
       <PrimaryButton
+        title={t.navigation.settings}
+        iconName="settings-outline"
+        onPress={() => navigation.navigate('Settings')}
+        variant="outline"
+        style={styles.buttonGap}
+      />
+
+      <PrimaryButton
         title={t.common.backToHome}
         iconName="home-outline"
         onPress={() => navigation.navigate('Home')}

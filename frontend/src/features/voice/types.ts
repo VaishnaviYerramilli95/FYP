@@ -15,6 +15,7 @@ export type VoiceCommandIntent =
   | 'OPEN_TUTORIAL'
   | 'CHANGE_LANGUAGE'
   | 'SELECT_ACCOUNT'
+  | 'OPEN_HOME'
   | 'UNKNOWN';
 
 export type VoiceRecognitionPhase =
@@ -59,6 +60,7 @@ export interface VoiceNavigationCallbacks {
     accountName?: string;
   }) => Promise<boolean> | boolean;
   onShowHelp: (initialQuestion?: string) => void;
+  onOpenHome?: () => void;
 }
 
 export interface VoiceAssistantCallbacks extends VoiceNavigationCallbacks {

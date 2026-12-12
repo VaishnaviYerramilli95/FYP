@@ -10,6 +10,7 @@ import {
   VoiceActionButton,
 } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { transactionService } from '../../services/api';
 import { formatAmountForSpeech } from '../../services/speech';
@@ -21,6 +22,7 @@ export const TransactionHistoryScreen: React.FC<
   AppScreenProps<'TransactionHistory'>
 > = ({ navigation }) => {
   const { isAuthenticated, isDemoPreview, profile, session } = useAuth();
+  const { activeAccount, backendSyncPending } = useBankAccounts();
   const { language, t } = useLanguage();
   const [items, setItems] = useState<TransactionItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -37,7 +39,12 @@ export const TransactionHistoryScreen: React.FC<
     setLoading(true);
     setError(null);
     try {
-      const response = await transactionService.getHistory(0, 20);
+      const targetAccountId =
+        activeAccount &&
+        (!backendSyncPending || !activeAccount.id.startsWith('acc_'))
+          ? activeAccount.id
+          : undefined;
+      const response = await transactionService.getHistory(0, 20, targetAccountId);
       setItems(response.transactions);
     } catch (err) {
       const apiErr = err as ApiError;
@@ -45,7 +52,7 @@ export const TransactionHistoryScreen: React.FC<
     } finally {
       setLoading(false);
     }
-  }, [t.history.loadFailedError]);
+  }, [activeAccount, backendSyncPending, t.history.loadFailedError]);
 
   useFocusEffect(
     useCallback(() => {
@@ -110,12 +117,15 @@ export const TransactionHistoryScreen: React.FC<
 
       {items.map((tx) => {
         const isOutgoing =
-          Boolean(currentUserEmail) &&
-          tx.sender_email.toLowerCase() === currentUserEmail;
+          tx.direction === 'outgoing' ||
+          (tx.direction !== 'incoming' &&
+            Boolean(currentUserEmail) &&
+            tx.sender_email.toLowerCase() === currentUserEmail);
         const isIncoming =
-          Boolean(currentUserEmail) &&
-          tx.receiver_email.toLowerCase() === currentUserEmail &&
-          !isOutgoing;
+          tx.direction === 'incoming' ||
+          (!isOutgoing &&
+            Boolean(currentUserEmail) &&
+            tx.receiver_email.toLowerCase() === currentUserEmail);
 
         const directionLabel = isOutgoing
           ? t.history.sentBadge

@@ -1,64 +1,65 @@
-# Voice-First UPI Assistant for Illiterate and Low-Literacy Users
+# Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners
 
-An academic FastAPI + MongoDB Atlas + React Native (Expo SDK 51) prototype (`SwarPay`) providing simulated UPI operations, multi-account management, QR payment lookup, and daily Business summary endpoints.
+**Application Name:** SwarPay  
+**Integration Branch:** `integration/swarpay-final`
 
-> **Academic Simulated Prototype Disclaimer:** No real bank accounts, live NPCI APIs, or real financial transfers are used.
+> **Academic Simulated UPI Disclaimer:** SwarPay is an academic prototype. All balances, bank accounts, UPI IDs, and transfers are simulated inside MongoDB Atlas. No real bank accounts, live NPCI payment rails, or real financial transfers are used.
 
 ---
 
-## Backend Setup (`feature/backend-setup`)
+## Key Capabilities Integrated Across Team Members
 
-### 1. Install Python Dependencies
+- **Member 1 (Frontend):** Telugu & English localization (`te` primary + `en`), low-literacy accessible UI, Welcome choice screen, Mobile + PIN registration/login, 8-step guided tutorial, Home dashboard, Multi-account management (explicit Personal / Business selection), Balance enquiry (hidden by default behind PIN), Send Money (Contacts, Mobile Number, UPI ID, Email compatibility), Transaction History & spoken summaries, Profile, Settings, and rule-based Help chat.
+- **Member 2 (Backend & Database):** FastAPI REST APIs with MongoDB Atlas (`pymongo`), Argon2 PIN hashing (`pwdlib`), JWT Bearer authentication (`PyJWT`), per-user bank account CRUD & ownership isolation, PIN verification, recipient lookup, atomic ACID replica-set transfers with idempotency protection, paginated transaction history, and CORS configuration.
+- **Member 3 (Telugu & English Voice Assistant):** Expo AV audio recording + Web MediaRecorder support with atomic mic lock & cleanup, backend BHASHINI ASR proxy (`GET /voice/status`, `POST /voice/asr` with JWT auth, 5 MB payload & WAV structure checks, process-local sliding-window rate limiter), Telugu & English TTS (`expo-speech` / Web Speech without wrong-language silent substitution), rule-based intent matching + Telugu/English number/amount/phone/UPI parsers, reusable `VoiceActionButton`, and voice input/navigation across screens.
+- **Member 4 (QR Scanner & Business Dashboard):** Expo SDK 51 `CameraView` + `expo-image-picker` QR scanner (PhonePe, Google Pay, Paytm, standard NPCI UPI QRs), strict UPI URI parser & validation, `QrDetailsScreen` displaying verified/encoded fields without inventing bank details, safe own-account QR matching, and Business Account Dashboard displaying IST-scoped (`UTC+05:30`) daily income, expenses, net balance, transaction count, recent transactions, and Telugu/English daily voice summary.
 
-```bash
+---
+
+## Documentation Index
+
+- [Project Architecture](docs/PROJECT_ARCHITECTURE.md)
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [Environment Setup Guide](docs/ENVIRONMENT_SETUP.md)
+- [Android APK Build Guide](docs/ANDROID_BUILD_GUIDE.md)
+- [Feature Completion Matrix](docs/FEATURE_COMPLETION_MATRIX.md)
+- [Testing Report](docs/TESTING_REPORT.md)
+
+---
+
+## Quick Start
+
+### 1. Backend
+
+```powershell
 python -m venv .venv
-# Windows PowerShell:
 .\.venv\Scripts\Activate.ps1
-# macOS / Linux:
-source .venv/bin/activate
-
 pip install -r requirements.txt
-```
-
-### 2. Configure MongoDB Atlas & Environment Variables
-
-1. Create a free M0 MongoDB Atlas cluster (note: Atlas clusters run as replica sets, which is required for multi-document ACID transactions in `POST /transactions/send`).
-2. Allow your IP in **Network Access** and create a database user under **Database Access**.
-3. Copy `backend/.env.example` to `backend/.env` (or `.env` in repo root) and fill in actual values:
-
-```env
-MONGODB_URL=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
-DATABASE_NAME=swarpay_db
-JWT_SECRET_KEY=<generate-a-long-random-hex-secret>
-ACCESS_TOKEN_EXPIRE_MINUTES=60
-CORS_ALLOW_ORIGINS=http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006,http://127.0.0.1:19006
-```
-
-Never commit `.env`, passwords, or JWT secrets.
-
-### 3. Start the FastAPI Server
-
-```bash
+copy backend\.env.example backend\.env   # Fill MONGODB_URL and JWT_SECRET_KEY
 uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-### 4. Access Swagger Documentation
+Swagger UI: `http://127.0.0.1:8000/docs`
 
-Once running, open:
+### 2. Frontend
 
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- OpenAPI JSON: `http://127.0.0.1:8000/openapi.json`
-
-### 5. Run Backend Tests (`pytest`)
-
-```bash
-pytest backend/tests/test_backend_api.py -v
+```powershell
+cd frontend
+npm install
+copy .env.example .env   # Set EXPO_PUBLIC_API_BASE_URL
+npx expo start
 ```
 
-### 6. Connect the Expo Frontend
+### 3. Automated Tests
 
-In the frontend branch (`frontend/.env`):
+```powershell
+# Backend (from repository root)
+$env:PYTHONPATH="."; python -m pytest backend/tests/test_backend_api.py -v
+$env:PYTHONPATH="."; python backend/tests/test_voice_routes.py
+$env:PYTHONPATH="."; python backend/tests/test_business_routes.py
 
-- **Expo Web (same machine):** `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000`
-- **Android Emulator:** `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8000`
-- **Physical Phone on same Wi-Fi:** `EXPO_PUBLIC_API_BASE_URL=http://<YOUR_PC_LAN_IP>:8000`
+# Frontend (inside frontend/)
+npm test
+npx tsc --noEmit
+npx expo export --platform web
+```

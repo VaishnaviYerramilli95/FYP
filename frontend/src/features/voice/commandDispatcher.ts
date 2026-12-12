@@ -179,5 +179,15 @@ export async function dispatchVoiceCommand(
         requestedClarification: false,
         autoSubmittedTransfer: false,
       };
+
+    case 'OPEN_HOME':
+      void speak(`${t.voice.openingPrefix} ${t.navigation.home}`);
+      callbacks.onOpenHome?.();
+      return {
+        handled: true,
+        navigatedTo: 'Home',
+        requestedClarification: false,
+        autoSubmittedTransfer: false,
+      };
   }
 }

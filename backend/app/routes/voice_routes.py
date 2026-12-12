@@ -9,7 +9,7 @@ from typing import Any, Deque, Dict, Literal, Optional
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -43,8 +43,8 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def require_voice_auth(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
-    db: Any = Depends(get_db),
 ) -> dict:
     """Protect voice ASR with the project's existing JWT authentication."""
     if credentials is None or not credentials.credentials:
@@ -54,7 +54,9 @@ def require_voice_auth(
         )
     from backend.app.auth import get_current_user
 
-    return get_current_user(credentials, db)
+    db_override = request.app.dependency_overrides.get(get_db)
+    resolved_db = db_override() if db_override is not None else get_db()
+    return get_current_user(credentials, resolved_db)
 
 
 def _enforce_rate_limit(user_key: str) -> None:

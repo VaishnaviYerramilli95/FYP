@@ -18,8 +18,7 @@ const DEFAULT_MESSAGES: ValidationMessages = {
   simulatedAccRequired:
     'Please enter or generate a simulated account identifier (at least 4 digits).',
   invalidAmount: 'Enter a valid amount greater than zero.',
-  invalidEmail:
-    'Current backend requires a valid receiver email address (Pending – Member 2 for mobile/UPI lookup).',
+  invalidEmail: 'Enter a valid email address.',
   invalidUpi: 'Enter a valid UPI ID (example: name@swarpay).',
 };
 

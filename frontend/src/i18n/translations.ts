@@ -510,7 +510,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       existingUserSubtitle: 'Sign in with your mobile number and PIN',
       demoPreviewButton: 'Preview App Screens (Demo Mode)',
       demoPreviewHint:
-        'Backend currently uses email + password. Use Demo Preview to explore the full UI without faking authentication.',
+        'Use Demo Preview to explore the app UI without signing in to a live backend account.',
       voiceInstructions:
         'Welcome to SwarPay. To create a new account, tap I am a new user Register. If you already have an account, tap I already have an account Login.',
     },
@@ -584,8 +584,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       simulatedAccRequired:
         'Please enter or generate a simulated account identifier (at least 4 digits).',
       invalidAmount: 'Enter a valid amount greater than zero.',
-      invalidEmail:
-        'Current backend requires a valid receiver email address (Pending – Member 2 for mobile/UPI lookup).',
+      invalidEmail: 'Enter a valid email address.',
       invalidUpi: 'Enter a valid UPI ID (example: name@swarpay).',
     },
     tutorial: {
@@ -743,7 +742,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       simulatedUpiBanner:
         'Simulated UPI Academic Project — No real bank transfer or real money movement is performed.',
       backendLimitNote:
-        'Backend note: Current POST /transactions/send requires receiver email. Mobile, UPI ID, lookup, and PIN verification endpoints are Pending – Member 2.',
+        'Send money using Contacts, Mobile Number, UPI ID, or compatibility Email. Review details and verify your PIN before confirming.',
       recipientMethodLabel: 'Choose Recipient Method',
       methodContacts: 'Contacts',
       methodMobile: 'Mobile',
@@ -1147,7 +1146,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       existingUserSubtitle: 'మీ మొబైల్ నంబర్ మరియు పిన్‌తో లాగిన్ అవ్వండి',
       demoPreviewButton: 'యాప్ స్క్రీన్‌లను చూడండి (డెమో మోడ్)',
       demoPreviewHint:
-        'ప్రస్తుత బ్యాకెండ్‌లో ఈమెయిల్ మరియు పాస్‌వర్డ్ ఉంది. యాప్ స్క్రీన్‌లను చూడడానికి డెమో ప్రివ్యూ ఉపయోగించండి.',
+        'బ్యాకెండ్ లాగిన్ లేకుండా యాప్ స్క్రీన్‌లను చూడడానికి డెమో ప్రివ్యూ ఉపయోగించండి.',
       voiceInstructions:
         'స్వర్‌పేకు స్వాగతం. కొత్త ఖాతా తెరవడానికి, నేను కొత్త వినియోగదారుడిని రిజిస్టర్ బటన్ నొక్కండి. ఇప్పటికే ఖాతా ఉంటే, లాగిన్ బటన్ నొక్కండి.',
     },
@@ -1221,8 +1220,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       simulatedAccRequired:
         'కనీసం 4 అంకెల డెమో ఖాతా నంబర్ నమోదు చేయండి లేదా తయారు చేయండి.',
       invalidAmount: 'సున్నా కంటే ఎక్కువ సరైన మొత్తం నమోదు చేయండి.',
-      invalidEmail:
-        'ప్రస్తుత బ్యాకెండ్‌కు సరైన రిసీవర్ ఈమెయిల్ అవసరం (మొబైల్/UPI మెంబర్ 2 వద్ద పెండింగ్‌లో ఉంది).',
+      invalidEmail: 'సరైన ఈమెయిల్ చిరునామా నమోదు చేయండి.',
       invalidUpi: 'సరైన UPI ID నమోదు చేయండి (ఉదా: name@swarpay).',
     },
     tutorial: {
@@ -1379,7 +1377,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       simulatedUpiBanner:
         'డెమో UPI విద్యాపరమైన ప్రాజెక్ట్ — నిజమైన బ్యాంకు బదిలీ లేదా నిజమైన డబ్బు పంపబడదు.',
       backendLimitNote:
-        'బ్యాకెండ్ గమనిక: ప్రస్తుత POST /transactions/send కు రిసీవర్ ఈమెయిల్ అవసరం. మొబైల్, UPI లుకప్ మరియు పిన్ నిర్ధారణ మెంబర్ 2 వద్ద పెండింగ్‌లో ఉన్నాయి.',
+        'కాంటాక్ట్స్, మొబైల్ నంబర్, UPI ID లేదా ఈమెయిల్ ద్వారా డబ్బు పంపండి. చెల్లింపు ముందు వివరాలు సరిచూసి పిన్‌తో నిర్ధారించండి.',
       recipientMethodLabel: 'స్వీకర్త విధానాన్ని ఎంచుకోండి',
       methodContacts: 'కాంటాక్ట్స్',
       methodMobile: 'మొబైల్',

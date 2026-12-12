@@ -222,6 +222,7 @@ export const BusinessSummaryScreen: React.FC<
       },
       onShowHelp: (initialQuestion) =>
         navigation.navigate('Help', initialQuestion ? { initialQuestion } : undefined),
+      onOpenHome: () => navigation.navigate('Home'),
     }),
     [
       accounts,

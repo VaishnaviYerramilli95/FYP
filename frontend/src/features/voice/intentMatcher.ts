@@ -60,9 +60,17 @@ const INTENT_RULES: IntentRule[] = [
     weakPatterns: [/(ట్యుటోరియల్|మార్గదర్శి|tutorial|guidance)/i],
   },
   {
+    intent: 'OPEN_HOME',
+    strongPatterns: [
+      /(హోమ్‌కు\s*వెళ్ళు|హోమ్\s*చూపించు|హోమ్\s*స్క్రీన్|మొదటి\s*పేజీకి\s*వెళ్ళు)/i,
+      /(go\s+to\s+home|open\s+home|home\s+screen|back\s+to\s+home)/i,
+    ],
+    weakPatterns: [/(హోమ్|home)/i],
+  },
+  {
     intent: 'SCAN_QR',
     strongPatterns: [
-      /((?:క్యూఆర్|QR)\s*(?:కోడ్\s*)?స్కాన్\s*(?:చేయి|చేయాలి|చేయండి)|స్కాన్\s*చేసి\s*చెల్లించు)/i,
+      /((?:క్యూఆర్|QR)\s*(?:కోడ్\s*)?స్కాన్\s*(?:చేయి|చేయాలి|చేయండి)|స్కాన్\s*(?:క్యూఆర్|QR)|స్కాన్\s*చేసి\s*చెల్లించు)/i,
       /(scan\s*qr(\s*code)?|open\s+qr\s*scanner|pay\s+by\s*qr)/i,
     ],
     weakPatterns: [/(క్యూఆర్|qr|స్కాన్|scan)/i],
@@ -78,18 +86,18 @@ const INTENT_RULES: IntentRule[] = [
   {
     intent: 'TRANSACTION_HISTORY',
     strongPatterns: [
-      /(నా\s*(?:లావాదేవీలు|ట్రాన్సాక్షన్స్)\s*చూపించు|లావాదేవీల\s*చరిత్ర|(?:లావాదేవీలు|ట్రాన్సాక్షన్స్)\s*చూపించు|పాత\s*చెల్లింపులు)/i,
+      /(నా\s*(?:లావాదేవీలు|ట్రాన్సాక్షన్స్)\s*చూపించు|లావాదేవీల\s*చరిత్ర|(?:ట్రాన్సాక్షన్|లావాదేవీ)\s*(?:హిస్టరీ|చరిత్ర)\s*చూపించు|(?:లావాదేవీలు|ట్రాన్సాక్షన్స్)\s*చూపించు|పాత\s*చెల్లింపులు)/i,
       /(show\s+(my\s+)?(?:transaction\s+history|transactions)|transaction\s+history|recent\s+transactions|payment\s+history|my\s+transactions)/i,
     ],
-    weakPatterns: [/(లావాదేవీలు|ట్రాన్సాక్షన్స్|చరిత్ర|history|transactions)/i],
+    weakPatterns: [/(లావాదేవీలు|లావాదేవీ|ట్రాన్సాక్షన్స్|ట్రాన్సాక్షన్|హిస్టరీ|చరిత్ర|history|transactions)/i],
   },
   {
     intent: 'SEND_MONEY',
     strongPatterns: [
-      /(డబ్బులు\s*పంపాలి|డబ్బు\s*పంపించు|డబ్బు\s*పంపండి|డబ్బులు\s*పంపు|రూపాయలు\s*(?:పంపించాలి|పంపాలి|పంపించు)|చెల్లింపు\s*చేయాలి)/i,
+      /(డబ్బులు\s*(?:పంపాలి|పంపించు|పంపండి|పంపు)|డబ్బు\s*(?:పంపాలి|పంపించు|పంపండి|పంపు)|రూపాయలు\s*(?:పంపించాలి|పంపాలి|పంపించు)|చెల్లింపు\s*చేయాలి)/i,
       /(send\s+money|transfer\s+money|send\s+\d+|send\s+[a-z\s]+rupees|pay\s+\d+|pay\s+to\s+)/i,
     ],
-    weakPatterns: [/(పంపించాలి|పంపాలి|పంపు|send|transfer|pay)/i],
+    weakPatterns: [/(పంపించాలి|పంపించు|పంపాలి|పంపు|send|transfer|pay)/i],
   },
   {
     intent: 'OPEN_PROFILE',

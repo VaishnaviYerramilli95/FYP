@@ -110,6 +110,7 @@ export const VoiceAssistantScreen: React.FC<
           navigation.navigate('Help');
         }
       },
+      onOpenHome: () => navigation.navigate('Home'),
     }),
     [
       activeAccount?.accountType,

@@ -22,6 +22,10 @@ import {
 // 1. All 11 Intents - Telugu Commands
 assert.equal(matchVoiceIntent('నా బ్యాలెన్స్ చూపించు').intent, 'CHECK_BALANCE');
 assert.equal(matchVoiceIntent('నా అకౌంట్ బ్యాలెన్స్ ఎంత?').intent, 'CHECK_BALANCE');
+assert.equal(matchVoiceIntent('డబ్బులు పంపించు').intent, 'SEND_MONEY');
+assert.equal(matchVoiceIntent('ట్రాన్సాక్షన్ హిస్టరీ చూపించు').intent, 'TRANSACTION_HISTORY');
+assert.equal(matchVoiceIntent('స్కాన్ QR').intent, 'SCAN_QR');
+assert.equal(matchVoiceIntent('Go to home').intent, 'OPEN_HOME');
 
 const sendTe = matchVoiceIntent('రమ్యకు ఐదు వందల రూపాయలు పంపించాలి');
 assert.equal(sendTe.intent, 'SEND_MONEY');

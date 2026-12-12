@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.app.database import get_db
@@ -29,10 +29,14 @@ def get_business_db(db: Any = Depends(get_db)):
 
 
 def require_business_auth(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
-    db: Any = Depends(get_business_db),
 ) -> dict:
-    """Protect business endpoints using the shared JWT authentication helper."""
+    """
+    Protect business endpoints using the shared JWT authentication helper.
+    Checks missing Bearer token before opening a database dependency so
+    unauthenticated requests always fail cleanly with 401.
+    """
     if credentials is None or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -40,7 +44,12 @@ def require_business_auth(
         )
     from backend.app.auth import get_current_user
 
-    return get_current_user(credentials, db)
+    db_override = (
+        request.app.dependency_overrides.get(get_business_db)
+        or request.app.dependency_overrides.get(get_db)
+    )
+    resolved_db = db_override() if db_override is not None else get_db()
+    return get_current_user(credentials, resolved_db)
 
 
 def _parse_target_ist_date(date_param: Optional[str]) -> date:

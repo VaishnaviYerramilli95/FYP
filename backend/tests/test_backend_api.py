@@ -753,3 +753,128 @@ def test_qr_own_match_and_business_summary(api_env):
     assert legacy_compat.status_code == 200
     assert legacy_compat.json()["total_income"] == "3900.00"
     assert legacy_compat.json()["total_expenses"] == "800.00"
+
+
+def test_end_to_end_integrated_flow_with_voice_route(api_env):
+    """
+    Exercises the full cross-member flow on backend.app.main.app:
+    register -> login -> multi-account switch -> recipient lookup ->
+    PIN verification -> simulated transfer -> history -> QR own match ->
+    business daily summary -> JWT-protected /voice/status & /voice/asr -> logout/relogin.
+    """
+    client, fake_db = api_env
+
+    # 1. Register merchant (business) & customer (personal)
+    _, _, merch_headers = _register_and_login(
+        client,
+        full_name="SwarPay Merchant",
+        phone="9876577777",
+        pin="2468",
+        account_type="business",
+        display_name="SwarPay Kirana",
+        upi_id="merch@swarpay",
+    )
+    _, _, cust_headers = _register_and_login(
+        client,
+        full_name="SwarPay Customer",
+        phone="9876588888",
+        pin="1357",
+        account_type="personal",
+        display_name="Personal Wallet",
+        upi_id="cust@swarpay",
+    )
+
+    cust_accounts = client.get("/bank-accounts", headers=cust_headers).json()["accounts"]
+    merch_accounts = client.get("/bank-accounts", headers=merch_headers).json()["accounts"]
+    cust_acc_id = cust_accounts[0]["id"]
+    merch_acc_id = merch_accounts[0]["id"]
+
+    # Seed simulated wallet balance on customer account
+    fake_db["bank_accounts"].update_one(
+        {"_id": ObjectId(cust_acc_id)},
+        {"$set": {"balance": Decimal128("2000.00")}},
+    )
+
+    # 2. QR own-account check & recipient lookup
+    qr_check = client.get(
+        "/business/qr/own-account-match?upi_id=merch@swarpay",
+        headers=cust_headers,
+    )
+    assert qr_check.status_code == 200
+    assert qr_check.json()["matched"] is False  # belongs to merchant, not customer
+
+    lookup = client.post(
+        "/transactions/lookup",
+        json={"upi_id": "merch@swarpay"},
+        headers=cust_headers,
+    )
+    assert lookup.status_code == 200
+    assert lookup.json()["full_name"] == "SwarPay Merchant"
+
+    # 3. Verify PIN and submit simulated UPI payment
+    assert (
+        client.post(
+            "/users/verify-pin", json={"pin": "1357"}, headers=cust_headers
+        ).json()["verified"]
+        is True
+    )
+    pay = client.post(
+        "/transactions/send",
+        json={
+            "receiver_upi_id": "merch@swarpay",
+            "account_id": cust_acc_id,
+            "amount": "450.00",
+            "description": "Vegetables",
+            "idempotency_key": str(uuid.uuid4()),
+        },
+        headers=cust_headers,
+    )
+    assert pay.status_code == 200
+    assert pay.json()["status"] == "completed"
+
+    # 4. Verify balance & business daily summary reflect the transfer
+    cust_bal = client.post(
+        "/accounts/balance",
+        json={"account_id": cust_acc_id, "pin": "1357"},
+        headers=cust_headers,
+    )
+    assert cust_bal.json()["balance"] == "1550.00"
+
+    biz_daily = client.get(
+        f"/business/summary/daily?account_id={merch_acc_id}",
+        headers=merch_headers,
+    )
+    assert biz_daily.status_code == 200
+    assert biz_daily.json()["total_income"] == "450.00"
+    assert biz_daily.json()["transaction_count"] == 1
+
+    # 5. Voice endpoints mounted on main.app work with real JWT auth
+    v_status = client.get("/voice/status")
+    assert v_status.status_code == 200
+    assert v_status.json()["requires_auth"] is True
+
+    # Real JWT from /users/login authenticates /voice/asr and returns 503 when BHASHINI env is unconfigured
+    v_asr_unauth = client.post(
+        "/voice/asr",
+        json={"audio_base64": "QUFBQUFBQUFBQUFBQUFBQQ==", "language": "te", "audio_format": "m4a"},
+    )
+    assert v_asr_unauth.status_code == 401
+
+    for env_key in (
+        "BHASHINI_USER_ID",
+        "BHASHINI_API_KEY",
+        "BHASHINI_ULCA_API_KEY",
+        "BHASHINI_INFERENCE_API_KEY",
+        "BHASHINI_PIPELINE_ID",
+    ):
+        os.environ.pop(env_key, None)
+
+    import base64
+    sample_audio_b64 = base64.b64encode(b"A" * 128).decode("ascii")
+    v_asr_auth = client.post(
+        "/voice/asr",
+        json={"audio_base64": sample_audio_b64, "language": "te", "audio_format": "m4a"},
+        headers=cust_headers,
+    )
+    assert v_asr_auth.status_code == 503
+

@@ -450,6 +450,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     setRecipientMobile(normalizeDigits(text).slice(0, 10));
                     setSelectedContactName('');
                     setVerifiedRecipientName(null);
+                    setRecipientEmail('');
                     resetIdempotencyKey();
                   }}
                   keyboardType="phone-pad"
@@ -471,6 +472,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     setRecipientMobile(val);
                     setSelectedContactName('');
                     setVerifiedRecipientName(null);
+                    setRecipientEmail('');
                     resetIdempotencyKey();
                   }}
                   formatReadback={(val) =>
@@ -488,6 +490,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onChangeText={(text) => {
                   setRecipientMobile(normalizeDigits(text).slice(0, 10));
                   setVerifiedRecipientName(null);
+                  setRecipientEmail('');
                   resetIdempotencyKey();
                 }}
                 keyboardType="phone-pad"
@@ -508,6 +511,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onVoiceValue={(val) => {
                   setRecipientMobile(val);
                   setVerifiedRecipientName(null);
+                  setRecipientEmail('');
                   resetIdempotencyKey();
                 }}
                 formatReadback={(val) =>
@@ -524,6 +528,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onChangeText={(text) => {
                   setRecipientUpi(text);
                   setVerifiedRecipientName(null);
+                  setRecipientEmail('');
                   resetIdempotencyKey();
                 }}
                 autoCapitalize="none"
@@ -539,6 +544,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onVoiceValue={(val) => {
                   setRecipientUpi(val);
                   setVerifiedRecipientName(null);
+                  setRecipientEmail('');
                   resetIdempotencyKey();
                 }}
               />
@@ -753,6 +759,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     setSelectedContactName(item.name);
                     setVerifiedRecipientName(item.name);
                     setRecipientMobile(item.phone);
+                    setRecipientEmail('');
                     setContactsModalOpen(false);
                     resetIdempotencyKey();
                   }}

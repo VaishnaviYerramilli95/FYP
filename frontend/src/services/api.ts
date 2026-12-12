@@ -300,10 +300,18 @@ export const transactionService = {
     return response.data;
   },
 
-  async getHistory(skip = 0, limit = 20): Promise<TransactionHistoryResponse> {
+  async getHistory(
+    skip = 0,
+    limit = 20,
+    accountId?: string
+  ): Promise<TransactionHistoryResponse> {
+    const params: Record<string, string | number> = { skip, limit };
+    if (accountId) {
+      params.account_id = accountId;
+    }
     const response = await apiClient.get<TransactionHistoryResponse>(
       '/transactions/history',
-      { params: { skip, limit } }
+      { params }
     );
     return response.data;
   },
