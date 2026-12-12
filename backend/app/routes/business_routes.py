@@ -1,75 +1,46 @@
 from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from bson import ObjectId
-from bson.decimal128 import Decimal128
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-router = APIRouter(prefix="/business", tags=["Business"])
+from backend.app.database import get_db
+from backend.app.utils import (
+    IST,
+    SUCCESS_STATUSES,
+    find_doc_by_id,
+    format_money,
+    resolve_owned_bank_account,
+    serialize_transaction,
+    to_decimal,
+    to_utc_datetime,
+)
 
-IST = timezone(timedelta(hours=5, minutes=30))
-SUCCESS_STATUSES = {"completed", "success"}
+router = APIRouter(prefix="/business", tags=["Business"])
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def require_business_auth(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
-) -> dict:
-    """Protect business endpoints using the project's existing JWT authentication."""
-    if credentials is None or not credentials.credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required to access business resources.",
-        )
-    from backend.app.auth import get_current_user
-
-    return get_current_user(credentials)
-
-
-def get_business_db():
-    """Lazy MongoDB accessor reusing backend/app/database.py."""
-    from backend.app.database import db
-
+def get_business_db(db: Any = Depends(get_db)):
+    """Database dependency alias compatible with both get_db and business route tests."""
     return db
 
 
-def _to_decimal(value: Any) -> Decimal:
-    if value is None:
-        return Decimal("0.00")
-    if isinstance(value, Decimal128):
-        return value.to_decimal()
-    if isinstance(value, Decimal):
-        return value
-    try:
-        return Decimal(str(value))
-    except (InvalidOperation, ValueError, TypeError):
-        return Decimal("0.00")
+def require_business_auth(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+    db: Any = Depends(get_business_db),
+) -> dict:
+    """Protect business endpoints using the shared JWT authentication helper."""
+    if credentials is None or not credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication token is required",
+        )
+    from backend.app.auth import get_current_user
 
-
-def _to_utc_datetime(value: Any) -> Optional[datetime]:
-    if value is None:
-        return None
-    if isinstance(value, datetime):
-        if value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
-    if isinstance(value, str):
-        text = value.strip()
-        if not text:
-            return None
-        if text.endswith("Z"):
-            text = text[:-1] + "+00:00"
-        try:
-            parsed = datetime.fromisoformat(text)
-            if parsed.tzinfo is None:
-                return parsed.replace(tzinfo=timezone.utc)
-            return parsed.astimezone(timezone.utc)
-        except ValueError:
-            return None
-    return None
+    return get_current_user(credentials, db)
 
 
 def _parse_target_ist_date(date_param: Optional[str]) -> date:
@@ -84,140 +55,61 @@ def _parse_target_ist_date(date_param: Optional[str]) -> date:
         )
 
 
-def _find_by_id(collection: Any, target_id: str) -> Optional[dict]:
-    if collection is None:
-        return None
-    candidates: List[Any] = [target_id]
-    if ObjectId.is_valid(target_id):
-        candidates.insert(0, ObjectId(target_id))
-
-    for candidate in candidates:
-        doc = collection.find_one({"_id": candidate})
-        if doc:
-            return doc
-
-    doc = collection.find_one({"id": target_id})
-    return doc
-
-
-def _resolve_authorized_business_account(
-    db: Any,
-    current_user: dict,
-    account_id: Optional[str],
-) -> Dict[str, Any]:
-    current_user_id = str(current_user["_id"])
-    bank_accounts_coll = db["bank_accounts"]
-    users_coll = db["users"]
-
-    if account_id is None or not account_id.strip():
-        # Check if user has explicit bank_accounts records first.
-        active_acc = bank_accounts_coll.find_one(
-            {"user_id": current_user["_id"], "is_active": True}
-        )
-        if not active_acc and current_user_id != str(current_user["_id"]):
-            active_acc = None
-        if not active_acc:
-            active_acc = bank_accounts_coll.find_one(
-                {"user_id": current_user_id, "is_active": True}
-            )
-
-        if active_acc:
-            if str(active_acc.get("account_type", "")).lower() != "business":
+def _resolve_business_account(
+    db: Any, current_user: dict, account_id: Optional[str]
+) -> dict:
+    """
+    Resolve owned bank account and check account_type == 'business'.
+    Supports another-user check cleanly so cross-user access returns 403.
+    """
+    if account_id is not None and account_id.strip():
+        clean_id = account_id.strip()
+        # Check users collection only if account_id doesn't exist in bank_accounts
+        if (
+            not find_doc_by_id(db["bank_accounts"], clean_id)
+            and clean_id == str(current_user["_id"])
+        ):
+            if str(current_user.get("account_type", "personal")).lower() != "business":
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Only business accounts can access this summary",
                 )
             return {
-                "account_id": str(active_acc.get("_id") or active_acc.get("id")),
-                "business_name": active_acc.get("display_name")
-                or current_user.get("full_name", "Business"),
-                "balance": _to_decimal(
-                    active_acc.get("balance", current_user.get("balance"))
-                ),
-                "is_user_level": False,
+                "_id": current_user["_id"],
+                "display_name": current_user.get("full_name", "Business"),
+                "account_type": "business",
+                "balance": current_user.get("balance", "0.00"),
+                "_is_user_level": True,
             }
 
-        if str(current_user.get("account_type", "personal")).lower() != "business":
+        if (
+            not find_doc_by_id(db["bank_accounts"], clean_id)
+            and ObjectId.is_valid(clean_id)
+            and find_doc_by_id(db["users"], clean_id)
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only business accounts can access this summary",
+                detail="You do not have permission to access this bank account.",
             )
-        return {
-            "account_id": current_user_id,
-            "business_name": current_user.get("full_name", "Business"),
-            "balance": _to_decimal(current_user.get("balance")),
-            "is_user_level": True,
-        }
 
-    requested_id = account_id.strip()
-
-    # 1. Look up in dedicated bank_accounts collection if present.
-    bank_doc = _find_by_id(bank_accounts_coll, requested_id)
-    if bank_doc:
-        owner_id = str(bank_doc.get("user_id", ""))
-        if owner_id != current_user_id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not own this bank account",
-            )
-        if str(bank_doc.get("account_type", "")).lower() != "business":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only business accounts can access this summary",
-            )
-        return {
-            "account_id": str(bank_doc.get("_id") or bank_doc.get("id") or requested_id),
-            "business_name": bank_doc.get("display_name")
-            or current_user.get("full_name", "Business"),
-            "balance": _to_decimal(
-                bank_doc.get("balance", current_user.get("balance"))
-            ),
-            "is_user_level": False,
-        }
-
-    # 2. Match user-level account ID (Member 2 current schema).
-    if requested_id == current_user_id:
-        if str(current_user.get("account_type", "personal")).lower() != "business":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Only business accounts can access this summary",
-            )
-        return {
-            "account_id": current_user_id,
-            "business_name": current_user.get("full_name", "Business"),
-            "balance": _to_decimal(current_user.get("balance")),
-            "is_user_level": True,
-        }
-
-    # 3. Check if requested_id belongs to another user in users collection.
-    other_user = _find_by_id(users_coll, requested_id)
-    if other_user:
+    account_doc = resolve_owned_bank_account(db, current_user["_id"], account_id)
+    if str(account_doc.get("account_type", "")).lower() != "business":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not own this bank account",
+            detail="Only business accounts can access this summary",
         )
-
-    if ObjectId.is_valid(requested_id):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Business account not found",
-        )
-
-    raise HTTPException(
-        status_code=status.HTTP_400_BAD_REQUEST,
-        detail="Invalid account ID",
-    )
+    return account_doc
 
 
 def _classify_account_direction(
     tx: dict,
-    current_user_id: str,
     target_account_id: str,
+    current_user_id: str,
     is_user_level: bool,
 ) -> Optional[str]:
-    explicit_account_id = tx.get("account_id")
-    sender_account_id = tx.get("sender_account_id")
     receiver_account_id = tx.get("receiver_account_id")
+    sender_account_id = tx.get("sender_account_id")
+    explicit_account_id = tx.get("account_id")
 
     has_account_scope = (
         explicit_account_id is not None
@@ -236,18 +128,9 @@ def _classify_account_direction(
             explicit_dir = str(tx.get("direction", "")).lower()
             if explicit_dir in {"incoming", "outgoing"}:
                 return explicit_dir
-            if str(tx.get("receiver_id", "")) == current_user_id:
-                return "incoming"
-            if str(tx.get("sender_id", "")) == current_user_id:
-                return "outgoing"
         return None
 
-    # Legacy user-level schema fallback (Member 2 transaction_routes.py)
-    if not is_user_level and target_account_id != current_user_id:
-        return None
-
-    tx_acc_type = tx.get("account_type")
-    if tx_acc_type is not None and str(tx_acc_type).lower() != "business":
+    if not is_user_level:
         return None
 
     if str(tx.get("receiver_id", "")) == current_user_id:
@@ -260,15 +143,14 @@ def _classify_account_direction(
 def _collect_daily_business_data(
     db: Any,
     current_user: dict,
-    account_ctx: Dict[str, Any],
+    account_doc: dict,
     target_date: date,
     limit: int = 25,
 ) -> Tuple[Decimal, Decimal, int, int, List[Dict[str, Any]]]:
+    target_account_id = str(account_doc["_id"])
     current_user_id = str(current_user["_id"])
-    target_account_id = account_ctx["account_id"]
-    is_user_level = bool(account_ctx["is_user_level"])
-
-    tx_coll = db["transactions"]
+    is_user_level = bool(account_doc.get("_is_user_level", False))
+    transactions_coll = db["transactions"]
 
     ist_start = datetime(
         target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=IST
@@ -277,18 +159,16 @@ def _collect_daily_business_data(
     utc_start = ist_start.astimezone(timezone.utc)
     utc_end = ist_end.astimezone(timezone.utc)
 
-    # Query candidate records matching the user or target account within UTC bounds
-    # when supported by pymongo, falling back cleanly if a test store inspects filters.
-    raw_cursor = tx_coll.find(
+    raw_cursor = transactions_coll.find(
         {
             "$or": [
-                {"sender_id": current_user["_id"]},
-                {"receiver_id": current_user["_id"]},
-                {"sender_id": current_user_id},
-                {"receiver_id": current_user_id},
-                {"account_id": target_account_id},
+                {"sender_account_id": account_doc["_id"]},
+                {"receiver_account_id": account_doc["_id"]},
                 {"sender_account_id": target_account_id},
                 {"receiver_account_id": target_account_id},
+                {"account_id": target_account_id},
+                {"sender_id": current_user["_id"]},
+                {"receiver_id": current_user["_id"]},
             ],
             "created_at": {"$gte": utc_start, "$lt": utc_end},
         }
@@ -306,16 +186,12 @@ def _collect_daily_business_data(
         if not tx_id or tx_id in seen_ids:
             continue
 
-        created_utc = _to_utc_datetime(tx.get("created_at"))
-        if created_utc is None:
-            continue
-
-        created_ist = created_utc.astimezone(IST)
-        if created_ist.date() != target_date:
+        created_utc = to_utc_datetime(tx.get("created_at"))
+        if created_utc is None or created_utc.astimezone(IST).date() != target_date:
             continue
 
         direction = _classify_account_direction(
-            tx, current_user_id, target_account_id, is_user_level
+            tx, target_account_id, current_user_id, is_user_level
         )
         if direction is None:
             continue
@@ -323,9 +199,8 @@ def _collect_daily_business_data(
         seen_ids.add(tx_id)
 
         tx_status = str(tx.get("status", "")).strip().lower()
-        amount_dec = _to_decimal(tx.get("amount"))
+        amount_dec = to_decimal(tx.get("amount"))
 
-        # Exclude failed, pending, or negative amounts from financial totals.
         if tx_status in SUCCESS_STATUSES and amount_dec > Decimal("0.00"):
             if direction == "incoming":
                 total_income += amount_dec
@@ -334,22 +209,9 @@ def _collect_daily_business_data(
                 total_expenses += amount_dec
                 expense_count += 1
 
-        formatted_tx = {
-            "transaction_id": tx_id,
-            "transaction_type": tx.get("transaction_type", "transfer"),
-            "direction": direction,
-            "amount": f"{amount_dec:.2f}",
-            "sender_email": tx.get("sender_email"),
-            "receiver_email": tx.get("receiver_email"),
-            "sender_name": tx.get("sender_name"),
-            "receiver_name": tx.get("receiver_name"),
-            "receiver_upi_id": tx.get("receiver_upi_id"),
-            "description": tx.get("description") or None,
-            "status": tx.get("status", "unknown"),
-            "created_at": created_utc.isoformat(),
-            "created_at_ist": created_ist.isoformat(),
-        }
-        daily_transactions.append((created_utc, formatted_tx))
+        serialized = serialize_transaction(tx, viewer_user_id=current_user["_id"])
+        serialized["direction"] = direction
+        daily_transactions.append((created_utc, serialized))
 
     daily_transactions.sort(key=lambda pair: pair[0], reverse=True)
     recent = [item for _, item in daily_transactions[:limit]]
@@ -365,17 +227,17 @@ def get_daily_business_summary(
     db: Any = Depends(get_business_db),
 ):
     target_date = _parse_target_ist_date(date_param)
-    account_ctx = _resolve_authorized_business_account(db, current_user, account_id)
+    account_doc = _resolve_business_account(db, current_user, account_id)
 
     total_income, total_expenses, income_count, expense_count, recent = (
-        _collect_daily_business_data(db, current_user, account_ctx, target_date)
+        _collect_daily_business_data(db, current_user, account_doc, target_date)
     )
     net_balance = total_income - total_expenses
-    tx_count = income_count + expense_count
 
     return {
-        "account_id": account_ctx["account_id"],
-        "business_name": account_ctx["business_name"],
+        "account_id": str(account_doc["_id"]),
+        "business_name": account_doc.get("display_name")
+        or current_user.get("full_name", "Business"),
         "date": target_date.isoformat(),
         "summary_date": target_date.isoformat(),
         "timezone": "Asia/Kolkata",
@@ -388,8 +250,8 @@ def get_daily_business_summary(
         "net_balance": f"{net_balance:.2f}",
         "income_transactions": income_count,
         "expense_transactions": expense_count,
-        "transaction_count": tx_count,
-        "current_balance": f"{account_ctx['balance']:.2f}",
+        "transaction_count": income_count + expense_count,
+        "current_balance": format_money(account_doc.get("balance")),
         "recent_transactions": recent,
     }
 
@@ -403,14 +265,14 @@ def get_daily_business_transactions(
     db: Any = Depends(get_business_db),
 ):
     target_date = _parse_target_ist_date(date_param)
-    account_ctx = _resolve_authorized_business_account(db, current_user, account_id)
+    account_doc = _resolve_business_account(db, current_user, account_id)
 
     _, _, _, _, recent = _collect_daily_business_data(
-        db, current_user, account_ctx, target_date, limit=limit
+        db, current_user, account_doc, target_date, limit=limit
     )
 
     return {
-        "account_id": account_ctx["account_id"],
+        "account_id": str(account_doc["_id"]),
         "date": target_date.isoformat(),
         "timezone": "Asia/Kolkata",
         "transactions": recent,
@@ -434,29 +296,27 @@ def match_own_qr_account(
             detail="Invalid UPI ID.",
         )
 
-    current_user_id = current_user["_id"]
     bank_accounts_coll = db["bank_accounts"]
-    matched_account = None
-
+    matched = None
     for acc in bank_accounts_coll.find(
         {
             "$or": [
-                {"user_id": current_user_id},
-                {"user_id": str(current_user_id)},
+                {"user_id": current_user["_id"]},
+                {"user_id": str(current_user["_id"])},
             ]
         }
     ):
         acc_upi = (acc.get("upi_id") or "").strip().lower()
         if acc_upi and acc_upi == normalized:
-            matched_account = acc
+            matched = acc
             break
 
-    if matched_account:
+    if matched:
         return {
             "matched": True,
-            "account_type": matched_account.get("account_type", "personal"),
-            "account_id": str(matched_account.get("_id") or matched_account.get("id")),
-            "display_name": matched_account.get("display_name"),
+            "account_type": matched.get("account_type", "personal"),
+            "account_id": str(matched.get("_id") or matched.get("id")),
+            "display_name": matched.get("display_name"),
         }
 
     own_user_upi = (current_user.get("upi_id") or "").strip().lower()
@@ -464,7 +324,7 @@ def match_own_qr_account(
         return {
             "matched": True,
             "account_type": current_user.get("account_type", "personal"),
-            "account_id": str(current_user_id),
+            "account_id": str(current_user["_id"]),
             "display_name": current_user.get("full_name"),
         }
 

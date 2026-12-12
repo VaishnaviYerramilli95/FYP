@@ -5,7 +5,7 @@ import struct
 import time
 from collections import defaultdict, deque
 from threading import Lock
-from typing import Deque, Dict, Literal, Optional
+from typing import Any, Deque, Dict, Literal, Optional
 
 import httpx
 from dotenv import load_dotenv
@@ -37,11 +37,14 @@ RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("VOICE_RATE_LIMIT_WINDOW_SECONDS", "60
 _rate_limit_buckets: Dict[str, Deque[float]] = defaultdict(deque)
 _rate_limit_lock = Lock()
 
+from backend.app.database import get_db
+
 _bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def require_voice_auth(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
+    db: Any = Depends(get_db),
 ) -> dict:
     """Protect voice ASR with the project's existing JWT authentication."""
     if credentials is None or not credentials.credentials:
@@ -51,7 +54,7 @@ def require_voice_auth(
         )
     from backend.app.auth import get_current_user
 
-    return get_current_user(credentials)
+    return get_current_user(credentials, db)
 
 
 def _enforce_rate_limit(user_key: str) -> None:

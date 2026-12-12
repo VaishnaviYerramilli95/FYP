@@ -16,6 +16,7 @@ pydantic==2.14.4
 pydantic_core==2.50.5
 PyJWT==2.15.1
 pymongo==4.8.0
+pytest==9.1.1
 python-dotenv==1.2.4
 starlette==0.38.6
 typing-inspection==0.4.5
