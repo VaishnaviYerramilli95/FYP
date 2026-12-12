@@ -8,12 +8,14 @@ from threading import Lock
 from typing import Any, Deque, Dict, Literal, Optional
 
 import httpx
-from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-load_dotenv()
+from backend.app.database import get_db
+from backend.app.env_loader import load_backend_env
+
+load_backend_env()
 
 router = APIRouter(prefix="/voice", tags=["Voice Assistant"])
 
@@ -24,7 +26,7 @@ DEFAULT_BHASHINI_INFERENCE_URL = (
     "https://dhruva-api.bhashini.gov.in/services/inference/pipeline"
 )
 
-MAX_AUDIO_BYTES = 5 * 1024 * 1024  # 5 MB decoded audio limit
+MAX_AUDIO_BYTES = 5 * 1024 * 1024
 MAX_BASE64_CHARS = int(MAX_AUDIO_BYTES * 4 / 3) + 1024
 MIN_AUDIO_BYTES = 64
 MIN_WAV_BYTES = 44
@@ -32,21 +34,15 @@ MIN_WAV_BYTES = 44
 RATE_LIMIT_MAX_REQUESTS = int(os.getenv("VOICE_RATE_LIMIT_MAX_REQUESTS", "20"))
 RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("VOICE_RATE_LIMIT_WINDOW_SECONDS", "60"))
 
-# NOTE: This rate limiter uses process-local in-memory state and is intended for
-# a single-process academic deployment (multi-worker deployments would not share state).
 _rate_limit_buckets: Dict[str, Deque[float]] = defaultdict(deque)
 _rate_limit_lock = Lock()
 
-from backend.app.database import get_db
-
 _bearer_scheme = HTTPBearer(auto_error=False)
-
 
 def require_voice_auth(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
 ) -> dict:
-    """Protect voice ASR with the project's existing JWT authentication."""
     if credentials is None or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -58,9 +54,7 @@ def require_voice_auth(
     resolved_db = db_override() if db_override is not None else get_db()
     return get_current_user(credentials, resolved_db)
 
-
 def _enforce_rate_limit(user_key: str) -> None:
-    """Enforce per-user sliding-window request limit within the current process."""
     now = time.monotonic()
     with _rate_limit_lock:
         bucket = _rate_limit_buckets[user_key]
@@ -75,11 +69,9 @@ def _enforce_rate_limit(user_key: str) -> None:
             )
         bucket.append(now)
 
-
 def reset_rate_limits_for_tests() -> None:
     with _rate_limit_lock:
         _rate_limit_buckets.clear()
-
 
 class VoiceAsrRequest(BaseModel):
     audio_base64: str = Field(..., min_length=16, max_length=MAX_BASE64_CHARS)
@@ -87,12 +79,10 @@ class VoiceAsrRequest(BaseModel):
     audio_format: Literal["wav", "webm", "m4a", "mp3", "ogg", "flac"] = "wav"
     sampling_rate: int = Field(default=16000, ge=8000, le=48000)
 
-
 class VoiceAsrResponse(BaseModel):
     transcript: str
     language: Literal["te", "en"]
     provider: str
-
 
 def _get_bhashini_credentials() -> Optional[dict]:
     user_id = os.getenv("BHASHINI_USER_ID", "").strip()
@@ -121,9 +111,7 @@ def _get_bhashini_credentials() -> Optional[dict]:
         ).strip(),
     }
 
-
 def _validate_wav_structure(raw_bytes: bytes) -> None:
-    """Validate RIFF/WAVE header, chunk bounds, fmt parameters, and non-empty data chunk."""
     if len(raw_bytes) < MIN_WAV_BYTES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -206,7 +194,6 @@ def _validate_wav_structure(raw_bytes: bytes) -> None:
                 )
             data_valid = True
 
-        # RIFF chunks are word-aligned (padded to even length)
         offset = chunk_data_end + (chunk_size % 2)
 
     if not fmt_valid or not data_valid:
@@ -215,11 +202,9 @@ def _validate_wav_structure(raw_bytes: bytes) -> None:
             detail="WAV payload must contain valid fmt and non-empty data chunks.",
         )
 
-
 def _normalize_and_validate_audio(
     audio_base64: str, audio_format: str
 ) -> str:
-    """Normalize optional data-URI prefix, validate base64, and enforce byte/format bounds."""
     cleaned = audio_base64.strip()
     if cleaned.lower().startswith("data:"):
         if ";base64," not in cleaned.lower():
@@ -229,7 +214,6 @@ def _normalize_and_validate_audio(
             )
         cleaned = cleaned.split(",", 1)[1].strip()
 
-    # Reject oversized payloads before decoding large buffers
     if len(cleaned) > MAX_BASE64_CHARS:
         raise HTTPException(
             status_code=413,
@@ -261,7 +245,6 @@ def _normalize_and_validate_audio(
 
     return cleaned
 
-
 @router.get("/status")
 def voice_service_status():
     creds = _get_bhashini_credentials()
@@ -273,7 +256,6 @@ def voice_service_status():
         "supported_audio_formats": ["wav", "webm", "m4a", "mp3", "ogg", "flac"],
         "max_audio_bytes": MAX_AUDIO_BYTES,
     }
-
 
 @router.post("/asr", response_model=VoiceAsrResponse)
 def transcribe_speech(

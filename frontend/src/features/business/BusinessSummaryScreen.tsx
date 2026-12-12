@@ -434,7 +434,6 @@ export const BusinessSummaryScreen: React.FC<
                 ) : null}
               </View>
 
-              {/* Recent Business Transactions */}
               <View style={styles.transactionsCard}>
                 <Text style={styles.sectionTitle}>
                   {t.business.recentTransactionsTitle}

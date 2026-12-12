@@ -9,7 +9,6 @@ from fastapi import HTTPException, status
 IST = timezone(timedelta(hours=5, minutes=30))
 SUCCESS_STATUSES = {"completed", "success"}
 
-
 def to_decimal(value: Any) -> Decimal:
     if value is None:
         return Decimal("0.00")
@@ -22,10 +21,8 @@ def to_decimal(value: Any) -> Decimal:
     except (InvalidOperation, ValueError, TypeError):
         return Decimal("0.00")
 
-
 def format_money(value: Any) -> str:
     return f"{to_decimal(value):.2f}"
-
 
 def to_utc_datetime(value: Any) -> Optional[datetime]:
     if value is None:
@@ -49,7 +46,6 @@ def to_utc_datetime(value: Any) -> Optional[datetime]:
             return None
     return None
 
-
 def find_doc_by_id(collection: Any, target_id: Any) -> Optional[dict]:
     if collection is None or target_id is None:
         return None
@@ -65,7 +61,6 @@ def find_doc_by_id(collection: Any, target_id: Any) -> Optional[dict]:
         return doc
     return collection.find_one({"id": raw})
 
-
 def get_user_bank_accounts(db: Any, user_id: Any) -> list:
     bank_accounts_coll = db["bank_accounts"]
     accounts = list(
@@ -78,7 +73,6 @@ def get_user_bank_accounts(db: Any, user_id: Any) -> list:
     )
     return accounts
 
-
 def get_active_or_first_account(db: Any, user_id: Any) -> Optional[dict]:
     accounts = get_user_bank_accounts(db, user_id)
     if not accounts:
@@ -88,16 +82,11 @@ def get_active_or_first_account(db: Any, user_id: Any) -> Optional[dict]:
             return acc
     return accounts[0]
 
-
 def resolve_owned_bank_account(
     db: Any,
     user_id: Any,
     account_id: Optional[str],
 ) -> dict:
-    """
-    Resolve a linked bank account for the authenticated user, strictly verifying
-    existence (400/404) and ownership (403).
-    """
     if account_id is None or not str(account_id).strip():
         active = get_active_or_first_account(db, user_id)
         if not active:
@@ -128,7 +117,6 @@ def resolve_owned_bank_account(
         )
     return doc
 
-
 def serialize_bank_account(doc: dict) -> dict:
     created_at = doc.get("created_at")
     if isinstance(created_at, datetime):
@@ -146,7 +134,6 @@ def serialize_bank_account(doc: dict) -> dict:
         "balance": format_money(doc.get("balance")),
         "created_at": created_iso,
     }
-
 
 def serialize_transaction(
     record: dict, viewer_user_id: Optional[Any] = None

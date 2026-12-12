@@ -33,7 +33,7 @@ export const ManageAccountsScreen: React.FC<
     selectActiveAccount,
     removeAccount,
   } = useBankAccounts();
-  const { t, speak } = useLanguage();
+  const { t } = useLanguage();
 
   const [displayName, setDisplayName] = useState('');
   const [accountType, setAccountType] = useState<AccountType>('personal');
@@ -337,7 +337,6 @@ export const ManageAccountsScreen: React.FC<
         variant="outline"
       />
 
-      {/* Account Details Modal */}
       <Modal
         visible={Boolean(selectedDetailsAccount)}
         transparent
@@ -392,7 +391,6 @@ export const ManageAccountsScreen: React.FC<
         </View>
       </Modal>
 
-      {/* Confirm Removal Modal */}
       <Modal
         visible={Boolean(accountPendingRemoval)}
         transparent

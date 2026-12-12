@@ -49,7 +49,6 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
     if (incoming) {
       void askQuestion(incoming);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.initialQuestion]);
 
   const matchTopic = (

@@ -5,13 +5,13 @@ from typing import Any, Optional
 import jwt
 from bson import ObjectId
 from bson.errors import InvalidId
-from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.app.database import get_db
+from backend.app.env_loader import load_backend_env
 
-load_dotenv()
+load_backend_env()
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))

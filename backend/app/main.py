@@ -4,6 +4,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.env_loader import load_backend_env
+
+load_backend_env()
+
 from backend.app.database import ensure_indexes, test_connection
 from backend.app.routes.bank_account_routes import (
     accounts_router,
@@ -18,12 +22,10 @@ PROJECT_TITLE = (
     "Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners"
 )
 
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     ensure_indexes()
     yield
-
 
 app = FastAPI(
     title=PROJECT_TITLE,
@@ -49,14 +51,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register all SwarPay domain routers
 app.include_router(user_router)
 app.include_router(bank_accounts_router)
 app.include_router(accounts_router)
 app.include_router(transaction_router)
 app.include_router(business_router)
 app.include_router(voice_router)
-
 
 @app.get("/")
 def home():
@@ -67,7 +67,6 @@ def home():
         "status": "Running",
     }
 
-
 @app.get("/health")
 def health_check():
     return {
@@ -76,7 +75,6 @@ def health_check():
         "backend": "FastAPI",
         "status": "Healthy",
     }
-
 
 @app.get("/database-health")
 def database_health():

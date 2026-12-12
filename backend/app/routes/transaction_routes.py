@@ -31,7 +31,6 @@ from backend.app.utils import (
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
 
-
 def _transaction_response(
     record: dict, message: str = "Money transferred successfully"
 ) -> dict:
@@ -44,7 +43,6 @@ def _transaction_response(
         "receiver_upi_id": record.get("receiver_upi_id"),
         "status": record["status"],
     }
-
 
 def _resolve_recipient(
     db: Any,
@@ -92,7 +90,6 @@ def _resolve_recipient(
         )
     return user, acc
 
-
 def _check_existing_transaction(
     existing: dict,
     transaction: TransactionCreate,
@@ -113,14 +110,13 @@ def _check_existing_transaction(
         message="This transaction was already processed",
     )
 
-
 @router.post("/lookup", response_model=RecipientLookupResponse)
 def lookup_recipient(
     payload: RecipientLookupRequest,
     current_user: dict = Depends(get_current_user),
     db: Any = Depends(get_db),
 ):
-    del current_user  # Authenticated access required.
+    del current_user
     receiver_user, receiver_account = _resolve_recipient(
         db,
         receiver_upi_id=payload.upi_id,
@@ -134,7 +130,6 @@ def lookup_recipient(
         "upi_id": receiver_account.get("upi_id"),
         "email": receiver_user.get("email"),
     }
-
 
 @router.post("/send")
 def send_money(
@@ -183,7 +178,6 @@ def send_money(
             detail="Cannot transfer money to the same account",
         )
 
-    # Disallow self-transfer when sender and receiver resolve to the same user via same phone/email.
     if str(sender_id) == str(receiver_user["_id"]) and not transaction.receiver_upi_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -254,7 +248,6 @@ def send_money(
                         detail="Receiver balance update failed",
                     )
 
-                # Keep user-level aggregate balances synced as well.
                 users_coll.update_one(
                     {"_id": sender_id},
                     {"$inc": {"balance": debit_dec128}},
@@ -293,7 +286,6 @@ def send_money(
         )
 
     return _transaction_response(transaction_document)
-
 
 @router.get("/history")
 def transaction_history(
@@ -352,7 +344,6 @@ def transaction_history(
         "limit": limit,
         "transactions": history,
     }
-
 
 @router.get("/business/summary")
 def get_business_summary(
@@ -433,7 +424,6 @@ def get_business_summary(
         "transaction_count": tx_count,
         "current_balance": format_money(target_account.get("balance")),
     }
-
 
 @router.get("/{transaction_id}")
 def get_transaction_details(

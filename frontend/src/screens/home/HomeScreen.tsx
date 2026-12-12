@@ -10,7 +10,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { AppScreenProps, AppStackParamList } from '../../types';
+import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
 type HomeTileRoute =
@@ -107,7 +107,6 @@ export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
 
   return (
     <ScreenContainer>
-      {/* Top Bar: Language switch beside Profile icon at top-right */}
       <View style={styles.topBar}>
         <View style={styles.brandBadge}>
           <Ionicons name="mic" size={20} color={COLORS.primary} />
@@ -182,7 +181,6 @@ export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
         <ErrorMessage variant="warning" message={t.common.demoModeBanner} />
       ) : null}
 
-      {/* Voice Assistant & Instructions */}
       <View style={styles.voiceRow}>
         <VoiceActionButton
           mode="speak"
@@ -198,7 +196,6 @@ export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
         />
       </View>
 
-      {/* 1. Large Scan QR Module First */}
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => navigation.navigate('ScanQR')}
@@ -224,7 +221,6 @@ export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
         />
       </TouchableOpacity>
 
-      {/* 2..8 Ordered Action Grid */}
       <View style={styles.grid}>
         {tiles.map((item) => (
           <TouchableOpacity

@@ -47,12 +47,6 @@ type SupportedAudioFormat = 'wav' | 'webm' | 'm4a' | 'mp3' | 'ogg';
 const MIN_AUDIO_BYTES = 256;
 const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
 
-/**
- * Explicit ASR-targeted recording preset:
- * - Android: 16 kHz mono AAC inside MPEG-4 (.m4a)
- * - iOS: 16 kHz mono 16-bit Linear PCM (.wav)
- * Falls back to Expo's HIGH_QUALITY preset (44.1 kHz .m4a) if a device rejects custom options.
- */
 export const SPEECH_ASR_RECORDING_OPTIONS: Audio.RecordingOptions = {
   isMeteringEnabled: false,
   android: {
@@ -80,7 +74,6 @@ export const SPEECH_ASR_RECORDING_OPTIONS: Audio.RecordingOptions = {
   },
 };
 
-// Synchronous atomic capture lock acquired before any async permission/network step.
 let captureLockAcquired = false;
 let activeCaptureSession: SpeechCaptureSession | null = null;
 
@@ -105,11 +98,9 @@ function stopMediaStream(stream: MediaStream | null | undefined): void {
       try {
         track.stop();
       } catch {
-        // Ignore individual track stop failures.
       }
     });
   } catch {
-    // Ignore stream track iteration errors.
   }
 }
 
@@ -121,7 +112,6 @@ async function cleanupNativeRecording(
     try {
       await recording.stopAndUnloadAsync();
     } catch {
-      // Ignore if already unloaded or never started.
     }
   }
   try {
@@ -130,7 +120,6 @@ async function cleanupNativeRecording(
       playsInSilentModeIOS: true,
     });
   } catch {
-    // Ignore audio mode reset errors.
   }
 }
 
@@ -193,7 +182,6 @@ function detectWebStreamSampleRate(stream: MediaStream): number {
           return Math.round(rate);
         }
       } catch {
-        // Ignore AudioContext query failure; use standard 48000 Hz browser default.
       }
     }
   }
@@ -301,14 +289,6 @@ async function canUseAuthenticatedBhashiniProxy(): Promise<boolean> {
   }
 }
 
-/**
- * Starts language-aware speech recognition with atomic overlap protection:
- * 1. Synchronously acquires capture lock before any async calls.
- * 2. When authenticated and backend BHASHINI proxy is configured, captures audio
- *    with accurate container format & sample rate and sends to POST /voice/asr.
- * 3. On Web when BHASHINI proxy is unavailable or unauthenticated, uses Web Speech API (te-IN / en-IN).
- * 4. Guarantees mic stream cleanup and lock release across success, error, cancel, and unmount.
- */
 export async function startSpeechCapture(
   language: AppLanguage,
   options?: {
@@ -332,13 +312,11 @@ export async function startSpeechCapture(
     };
   }
 
-  // Acquire synchronous lock immediately before any await.
   captureLockAcquired = true;
 
   try {
     const bhashiniReady = await canUseAuthenticatedBhashiniProxy();
 
-    // Path A: Native mobile recording -> authenticated BHASHINI backend proxy
     if (Platform.OS !== 'web') {
       if (!bhashiniReady) {
         const hasToken = Boolean(await getAuthToken());
@@ -509,7 +487,6 @@ export async function startSpeechCapture(
       return { started: true, session };
     }
 
-    // Path B: Web MediaRecorder -> authenticated BHASHINI backend proxy (when configured)
     if (
       bhashiniReady &&
       typeof navigator !== 'undefined' &&
@@ -664,7 +641,6 @@ export async function startSpeechCapture(
                 recorder.stop();
               }
             } catch {
-              // Ignore recorder stop errors on cancel.
             } finally {
               stopMediaStream(activeStream);
               releaseCaptureLock();
@@ -676,11 +652,9 @@ export async function startSpeechCapture(
         return { started: true, session };
       } catch {
         stopMediaStream(stream);
-        // Fall through to Web Speech API or permission error.
       }
     }
 
-    // Path C: Web Speech API fallback in supported browsers (te-IN / en-IN)
     const WebSpeechCtor = getWebSpeechConstructor();
     if (WebSpeechCtor) {
       const recognition = new WebSpeechCtor();
@@ -795,7 +769,6 @@ export async function startSpeechCapture(
           try {
             recognition.abort();
           } catch {
-            // Ignore abort error.
           } finally {
             releaseCaptureLock();
           }

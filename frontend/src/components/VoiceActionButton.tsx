@@ -35,12 +35,6 @@ export interface VoiceActionButtonProps {
   style?: ViewStyle;
 }
 
-/**
- * Unified reusable voice interaction component across every SwarPay module.
- * - mode="speak": reads `textToSpeak` aloud in the active language (Telugu/English).
- * - mode="listen": handles mic permissions, listening/processing/error states,
- *   BHASHINI / Web Speech recognition, optional readback & confirmation, and intent callbacks.
- */
 export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
   mode = 'speak',
   compact = false,
@@ -143,7 +137,6 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
       return;
     }
 
-    // Start new speech capture session
     setErrorMsg(null);
     await stopSpeaking();
     const capture = await startSpeechCapture(language, {

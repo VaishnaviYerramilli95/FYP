@@ -18,10 +18,6 @@ export interface VoiceDispatchOutcome {
   autoSubmittedTransfer: false;
 }
 
-/**
- * Shared rule-based command dispatcher connecting matched voice intents
- * to navigation callbacks without ever auto-submitting financial transfers.
- */
 export async function dispatchVoiceCommand(
   match: VoiceCommandMatch,
   options: VoiceDispatchOptions

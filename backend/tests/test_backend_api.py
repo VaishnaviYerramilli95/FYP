@@ -14,21 +14,17 @@ os.environ.setdefault("JWT_SECRET_KEY", "test-only-jwt-secret-key-at-least-32-ch
 from backend.app.database import get_db, get_mongo_client
 from backend.app.main import app
 
-
 class FakeUpdateResult:
     def __init__(self, modified_count: int):
         self.modified_count = modified_count
-
 
 class FakeInsertResult:
     def __init__(self, inserted_id: ObjectId):
         self.inserted_id = inserted_id
 
-
 class FakeDeleteResult:
     def __init__(self, deleted_count: int):
         self.deleted_count = deleted_count
-
 
 class FakeCollection:
     def __init__(self, initial_docs: List[Dict[str, Any]] | None = None):
@@ -141,7 +137,6 @@ class FakeCollection:
                 )
                 doc[k] = Decimal128(str(curr_dec + delta_dec))
 
-
 class FakeDb:
     def __init__(self):
         self._collections = {
@@ -153,14 +148,12 @@ class FakeDb:
     def __getitem__(self, name: str):
         return self._collections[name]
 
-
 class FakeTransaction:
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc, tb):
         return False
-
 
 class FakeSession:
     def start_transaction(self):
@@ -172,11 +165,9 @@ class FakeSession:
     def __exit__(self, exc_type, exc, tb):
         return False
 
-
 class FakeMongoClient:
     def start_session(self):
         return FakeSession()
-
 
 @pytest.fixture()
 def api_env():
@@ -189,7 +180,6 @@ def api_env():
         yield client, fake_db
     finally:
         app.dependency_overrides.clear()
-
 
 def _register_and_login(
     client: TestClient,
@@ -225,7 +215,6 @@ def _register_and_login(
     headers = {"Authorization": f"Bearer {token}"}
     return reg_resp.json(), login_resp.json(), headers
 
-
 def test_health_endpoints(api_env):
     client, _ = api_env
     root = client.get("/").json()
@@ -233,7 +222,6 @@ def test_health_endpoints(api_env):
     assert root["project"] == "Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners"
     assert health["project"] == "Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners"
     assert health["status"] == "Healthy"
-
 
 def test_protected_endpoints_require_token(api_env):
     client, _ = api_env
@@ -243,11 +231,9 @@ def test_protected_endpoints_require_token(api_env):
     assert client.get("/transactions/history").status_code == 401
     assert client.get("/business/summary/daily").status_code == 401
 
-
 def test_registration_login_and_pin_security(api_env):
     client, fake_db = api_env
 
-    # Mismatched confirm_pin fails cleanly
     mismatch = client.post(
         "/users/register",
         json={"full_name": "Vaishnavi", "phone": "9876543210", "pin": "1234", "confirm_pin": "5678"},
@@ -266,32 +252,27 @@ def test_registration_login_and_pin_security(api_env):
     assert reg_data["account_type"] == "personal"
     assert login_data["token_type"] == "bearer"
 
-    # PIN is Argon2 hashed and never stored plaintext
     stored_user = fake_db["users"].find_one({"phone": "9876543210"})
     assert stored_user is not None
     assert "pin" not in stored_user
     assert "confirm_pin" not in stored_user
     assert stored_user["pin_hash"].startswith("$argon2")
 
-    # Duplicate mobile number blocked with 409
     dup_resp = client.post(
         "/users/register",
         json={"full_name": "Another Name", "phone": "9876543210", "pin": "1234"},
     )
     assert dup_resp.status_code == 409
 
-    # Incorrect PIN on login rejected with 401
     bad_login = client.post(
         "/users/login", json={"phone": "9876543210", "pin": "9999"}
     )
     assert bad_login.status_code == 401
 
-    # Profile returns JSON-safe string balance
     me_resp = client.get("/users/me", headers=headers)
     assert me_resp.status_code == 200
     assert me_resp.json()["user"]["balance"] == "0.00"
 
-    # PIN verification helper (200 verified true/false)
     assert (
         client.post("/users/verify-pin", json={"pin": "1234"}, headers=headers).json()["verified"]
         is True
@@ -300,7 +281,6 @@ def test_registration_login_and_pin_security(api_env):
         client.post("/users/verify-pin", json={"pin": "0000"}, headers=headers).json()["verified"]
         is False
     )
-
 
 def test_multi_account_crud_and_ownership(api_env):
     client, _ = api_env
@@ -346,22 +326,18 @@ def test_multi_account_crud_and_ownership(api_env):
     assert len(accs) == 2
     personal_acc = next(a for a in accs if a["account_type"] == "personal")
 
-    # Switch active back to Personal, then delete Business and verify remaining promoted
     sel = client.patch(f"/bank-accounts/{personal_acc['id']}/select", headers=headers_u1)
     assert sel.status_code == 200
     assert sel.json()["is_active"] is True
 
-    # Non-owner blocked with 403
     assert client.patch(f"/bank-accounts/{biz_acc['id']}/select", headers=headers_u2).status_code == 403
     assert client.delete(f"/bank-accounts/{biz_acc['id']}", headers=headers_u2).status_code == 403
 
-    # Owner removes Personal active account -> Business becomes active automatically
     del_resp = client.delete(f"/bank-accounts/{personal_acc['id']}", headers=headers_u1)
     assert del_resp.status_code == 200
     after_del = client.get("/bank-accounts", headers=headers_u1).json()
     assert len(after_del["accounts"]) == 1
     assert after_del["active_account_id"] == biz_acc["id"]
-
 
 def test_balance_enquiry_pin_and_ownership(api_env):
     client, fake_db = api_env
@@ -396,7 +372,6 @@ def test_balance_enquiry_pin_and_ownership(api_env):
     assert ok.json()["balance"] == "4200.50"
     assert ok.json()["currency"] == "INR"
 
-    # Wrong PIN returns 403 (keeps JWT session valid)
     assert (
         client.post(
             "/accounts/balance", json={"account_id": acc_id, "pin": "9999"}, headers=headers_u1
@@ -404,14 +379,12 @@ def test_balance_enquiry_pin_and_ownership(api_env):
         == 403
     )
 
-    # Another user cannot read Lakshmi's balance
     assert (
         client.post(
             "/accounts/balance", json={"account_id": acc_id, "pin": "5678"}, headers=headers_u2
         ).status_code
         == 403
     )
-
 
 def test_transfers_lookup_idempotency_and_history(api_env):
     client, fake_db = api_env
@@ -449,7 +422,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
         {"$set": {"balance": Decimal128("5000.00")}},
     )
 
-    # Recipient lookup by phone, UPI ID, and missing recipient
     assert (
         client.post(
             "/transactions/lookup", json={"phone": "9876522222"}, headers=headers_sender
@@ -469,7 +441,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
         == 404
     )
 
-    # Validation: invalid amount, missing recipient, insufficient balance, self-transfer
     assert (
         client.post(
             "/transactions/send",
@@ -523,7 +494,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
         == 400
     )
 
-    # Transfer 1 by UPI ID + idempotency key
     idem_1 = str(uuid.uuid4())
     t1 = client.post(
         "/transactions/send",
@@ -539,7 +509,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     assert t1.status_code == 200
     tx1_id = t1.json()["transaction_id"]
 
-    # Replay same idempotency_key -> idempotent 200 without double debit
     replay = client.post(
         "/transactions/send",
         json={
@@ -554,7 +523,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     assert replay.status_code == 200
     assert replay.json()["transaction_id"] == tx1_id
 
-    # Reusing same idempotency_key for different amount -> 409 conflict
     conflict = client.post(
         "/transactions/send",
         json={
@@ -568,7 +536,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     )
     assert conflict.status_code == 409
 
-    # Transfer 2 by mobile number
     t2 = client.post(
         "/transactions/send",
         json={
@@ -582,7 +549,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     )
     assert t2.status_code == 200
 
-    # Check updated balances
     assert (
         client.post(
             "/accounts/balance",
@@ -600,7 +566,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
         == "1500.00"
     )
 
-    # Transaction history sorted newest-first & third-party isolation
     hist = client.get("/transactions/history", headers=headers_sender).json()
     assert hist["total"] == 2
     assert hist["transactions"][0]["amount"] == "500.00"
@@ -609,7 +574,6 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     assert client.get(f"/transactions/{tx1_id}", headers=headers_receiver).status_code == 200
     assert client.get(f"/transactions/{tx1_id}", headers=headers_third).status_code == 404
     assert client.get("/transactions/bad_id", headers=headers_sender).status_code == 400
-
 
 def test_qr_own_match_and_business_summary(api_env):
     client, fake_db = api_env
@@ -646,7 +610,6 @@ def test_qr_own_match_and_business_summary(api_env):
     accs_owner = client.get("/bank-accounts", headers=headers_owner).json()["accounts"]
     personal_acc_id = next(a["id"] for a in accs_owner if a["account_type"] == "personal")
 
-    # Safe own-account QR matching
     m_personal = client.get(
         "/business/qr/own-account-match?upi_id=owner.personal@axl", headers=headers_owner
     )
@@ -667,7 +630,6 @@ def test_qr_own_match_and_business_summary(api_env):
     assert m_foreign.status_code == 200
     assert m_foreign.json()["matched"] is False
 
-    # Personal account blocked from Business summary
     assert (
         client.get(
             f"/business/summary/daily?account_id={personal_acc_id}", headers=headers_owner
@@ -675,7 +637,6 @@ def test_qr_own_match_and_business_summary(api_env):
         == 403
     )
 
-    # Seed IST date transactions (2026-12-12 IST) including failed & other-account entries
     ist = timezone(timedelta(hours=5, minutes=30))
     now_ist_date = datetime(2026, 12, 12, tzinfo=ist).date().isoformat()
     fake_db["transactions"].insert_one(
@@ -686,7 +647,7 @@ def test_qr_own_match_and_business_summary(api_env):
             "transaction_type": "transfer",
             "status": "completed",
             "description": "Counter Sales",
-            "created_at": datetime(2026, 12, 12, 6, 0, tzinfo=timezone.utc),  # 11:30 IST
+            "created_at": datetime(2026, 12, 12, 6, 0, tzinfo=timezone.utc),
         }
     )
     fake_db["transactions"].insert_one(
@@ -697,7 +658,7 @@ def test_qr_own_match_and_business_summary(api_env):
             "transaction_type": "transfer",
             "status": "completed",
             "description": "Supplies",
-            "created_at": datetime(2026, 12, 12, 9, 0, tzinfo=timezone.utc),  # 14:30 IST
+            "created_at": datetime(2026, 12, 12, 9, 0, tzinfo=timezone.utc),
         }
     )
     fake_db["transactions"].insert_one(
@@ -711,7 +672,6 @@ def test_qr_own_match_and_business_summary(api_env):
             "created_at": datetime(2026, 12, 12, 10, 0, tzinfo=timezone.utc),
         }
     )
-    # Next IST day (18:31 UTC == 00:01 IST next day) excluded from Dec 12
     fake_db["transactions"].insert_one(
         {
             "sender_account_id": ObjectId(),
@@ -734,9 +694,8 @@ def test_qr_own_match_and_business_summary(api_env):
     assert body["total_expenses"] == "800.00"
     assert body["net_balance"] == "2200.00"
     assert body["transaction_count"] == 2
-    assert len(body["recent_transactions"]) == 3  # includes failed tx display, excluded from totals
+    assert len(body["recent_transactions"]) == 3
 
-    # Another user rejected with 403
     assert (
         client.get(
             f"/business/summary/daily?account_id={biz_acc_id}&date={now_ist_date}",
@@ -745,7 +704,6 @@ def test_qr_own_match_and_business_summary(api_env):
         == 403
     )
 
-    # /transactions/business/summary endpoint compatibility
     legacy_compat = client.get(
         f"/transactions/business/summary?period=all_time&account_id={biz_acc_id}",
         headers=headers_owner,
@@ -754,17 +712,9 @@ def test_qr_own_match_and_business_summary(api_env):
     assert legacy_compat.json()["total_income"] == "3900.00"
     assert legacy_compat.json()["total_expenses"] == "800.00"
 
-
 def test_end_to_end_integrated_flow_with_voice_route(api_env):
-    """
-    Exercises the full cross-member flow on backend.app.main.app:
-    register -> login -> multi-account switch -> recipient lookup ->
-    PIN verification -> simulated transfer -> history -> QR own match ->
-    business daily summary -> JWT-protected /voice/status & /voice/asr -> logout/relogin.
-    """
     client, fake_db = api_env
 
-    # 1. Register merchant (business) & customer (personal)
     _, _, merch_headers = _register_and_login(
         client,
         full_name="SwarPay Merchant",
@@ -789,19 +739,17 @@ def test_end_to_end_integrated_flow_with_voice_route(api_env):
     cust_acc_id = cust_accounts[0]["id"]
     merch_acc_id = merch_accounts[0]["id"]
 
-    # Seed simulated wallet balance on customer account
     fake_db["bank_accounts"].update_one(
         {"_id": ObjectId(cust_acc_id)},
         {"$set": {"balance": Decimal128("2000.00")}},
     )
 
-    # 2. QR own-account check & recipient lookup
     qr_check = client.get(
         "/business/qr/own-account-match?upi_id=merch@swarpay",
         headers=cust_headers,
     )
     assert qr_check.status_code == 200
-    assert qr_check.json()["matched"] is False  # belongs to merchant, not customer
+    assert qr_check.json()["matched"] is False
 
     lookup = client.post(
         "/transactions/lookup",
@@ -811,7 +759,6 @@ def test_end_to_end_integrated_flow_with_voice_route(api_env):
     assert lookup.status_code == 200
     assert lookup.json()["full_name"] == "SwarPay Merchant"
 
-    # 3. Verify PIN and submit simulated UPI payment
     assert (
         client.post(
             "/users/verify-pin", json={"pin": "1357"}, headers=cust_headers
@@ -832,7 +779,6 @@ def test_end_to_end_integrated_flow_with_voice_route(api_env):
     assert pay.status_code == 200
     assert pay.json()["status"] == "completed"
 
-    # 4. Verify balance & business daily summary reflect the transfer
     cust_bal = client.post(
         "/accounts/balance",
         json={"account_id": cust_acc_id, "pin": "1357"},
@@ -848,12 +794,10 @@ def test_end_to_end_integrated_flow_with_voice_route(api_env):
     assert biz_daily.json()["total_income"] == "450.00"
     assert biz_daily.json()["transaction_count"] == 1
 
-    # 5. Voice endpoints mounted on main.app work with real JWT auth
     v_status = client.get("/voice/status")
     assert v_status.status_code == 200
     assert v_status.json()["requires_auth"] is True
 
-    # Real JWT from /users/login authenticates /voice/asr and returns 503 when BHASHINI env is unconfigured
     v_asr_unauth = client.post(
         "/voice/asr",
         json={"audio_base64": "QUFBQUFBQUFBQUFBQUFBQQ==", "language": "te", "audio_format": "m4a"},

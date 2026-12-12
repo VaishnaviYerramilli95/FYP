@@ -15,7 +15,6 @@ from backend.app.routes.business_routes import (
 test_app = FastAPI()
 test_app.include_router(business_router)
 
-
 class FakeCollection:
     def __init__(self, docs: List[Dict[str, Any]]):
         self.docs = docs
@@ -60,7 +59,6 @@ class FakeCollection:
             return val.replace(tzinfo=timezone.utc)
         return val.astimezone(timezone.utc)
 
-
 class FakeDb:
     def __init__(self, users, bank_accounts, transactions):
         self._collections = {
@@ -71,7 +69,6 @@ class FakeDb:
 
     def __getitem__(self, name: str):
         return self._collections[name]
-
 
 def run_all_business_http_tests():
     client = TestClient(test_app)
@@ -130,7 +127,6 @@ def run_all_business_http_tests():
         },
     ]
 
-    # Target IST date: 2026-12-12 (00:00 IST == 2026-12-11T18:30:00Z .. 2026-12-12T18:30:00Z)
     tx_same_1 = ObjectId("675a30000000000000000101")
     tx_expense_1 = ObjectId("675a30000000000000000102")
     tx_expense_2 = ObjectId("675a30000000000000000103")
@@ -141,7 +137,6 @@ def run_all_business_http_tests():
     tx_other_user = ObjectId("675a30000000000000000108")
 
     transactions = [
-        # Income 1: ₹3000 completed
         {
             "_id": tx_same_1,
             "sender_id": other_user_id,
@@ -151,9 +146,8 @@ def run_all_business_http_tests():
             "transaction_type": "transfer",
             "status": "completed",
             "description": "Morning sales",
-            "created_at": datetime(2026, 12, 12, 5, 0, tzinfo=timezone.utc),  # 10:30 IST
+            "created_at": datetime(2026, 12, 12, 5, 0, tzinfo=timezone.utc),
         },
-        # Income 2 (naive UTC at 23:59 IST on 2026-12-12 -> included!)
         {
             "_id": tx_ist_boundary_in,
             "sender_id": other_user_id,
@@ -163,9 +157,8 @@ def run_all_business_http_tests():
             "transaction_type": "transfer",
             "status": "completed",
             "description": None,
-            "created_at": datetime(2026, 12, 12, 18, 29),  # naive UTC -> 23:59 IST
+            "created_at": datetime(2026, 12, 12, 18, 29),
         },
-        # Duplicate reference for tx_same_1 -> must NOT double-count!
         {
             "_id": tx_same_1,
             "sender_id": other_user_id,
@@ -177,7 +170,6 @@ def run_all_business_http_tests():
             "description": "Morning sales duplicate",
             "created_at": datetime(2026, 12, 12, 5, 0, tzinfo=timezone.utc),
         },
-        # Expense 1: ₹500 completed
         {
             "_id": tx_expense_1,
             "sender_id": owner_id,
@@ -189,7 +181,6 @@ def run_all_business_http_tests():
             "description": "Packaging",
             "created_at": datetime(2026, 12, 12, 8, 0, tzinfo=timezone.utc),
         },
-        # Expense 2: ₹1000 completed
         {
             "_id": tx_expense_2,
             "sender_id": owner_id,
@@ -201,7 +192,6 @@ def run_all_business_http_tests():
             "description": "Wholesale stock",
             "created_at": datetime(2026, 12, 12, 9, 30, tzinfo=timezone.utc),
         },
-        # Failed incoming tx -> excluded from totals!
         {
             "_id": tx_failed,
             "sender_id": other_user_id,
@@ -213,7 +203,6 @@ def run_all_business_http_tests():
             "description": "Failed UPI",
             "created_at": datetime(2026, 12, 12, 10, 0, tzinfo=timezone.utc),
         },
-        # Same user's PERSONAL account tx -> must NOT mix into business account!
         {
             "_id": tx_personal_same_user,
             "sender_id": other_user_id,
@@ -225,7 +214,6 @@ def run_all_business_http_tests():
             "description": "Personal gift",
             "created_at": datetime(2026, 12, 12, 11, 0, tzinfo=timezone.utc),
         },
-        # Next IST day boundary (2026-12-12 18:31Z == 2026-12-13 00:01 IST) -> excluded on 12th!
         {
             "_id": tx_ist_boundary_next_day,
             "sender_id": other_user_id,
@@ -237,7 +225,6 @@ def run_all_business_http_tests():
             "description": "Midnight next day",
             "created_at": datetime(2026, 12, 12, 18, 31, tzinfo=timezone.utc),
         },
-        # Other user's transaction -> excluded!
         {
             "_id": tx_other_user,
             "sender_id": other_user_id,
@@ -253,7 +240,6 @@ def run_all_business_http_tests():
 
     fake_db = FakeDb(users, bank_accounts, transactions)
 
-    # 10. Authentication required -> 401
     assert (
         client.get(f"/business/summary/daily?account_id={biz_acc_id}").status_code
         == 401
@@ -265,7 +251,6 @@ def run_all_business_http_tests():
     test_app.dependency_overrides[require_business_auth] = lambda: users[0]
 
     try:
-        # 1..4, 6, 8, 9, 12: Authorized Business Account daily summary for 2026-12-12 IST
         resp = client.get(
             f"/business/summary/daily?account_id={biz_acc_id}&date=2026-12-12"
         )
@@ -283,14 +268,12 @@ def run_all_business_http_tests():
         assert body["expense_transactions"] == 2
         assert body["transaction_count"] == 4
         assert body["current_balance"] == "12000.00"
-        # Recent list contains only Kirana Shop tx on 2026-12-12 (no personal, no other user, no next day)
         recent_ids = {item["transaction_id"] for item in body["recent_transactions"]}
         assert str(tx_personal_same_user) not in recent_ids
         assert str(tx_other_user) not in recent_ids
         assert str(tx_ist_boundary_next_day) not in recent_ids
         assert str(tx_ist_boundary_in) in recent_ids
 
-        # Verify IST next day (2026-12-13) picks up 2026-12-12T18:31:00Z!
         next_day_resp = client.get(
             f"/business/summary/daily?account_id={biz_acc_id}&date=2026-12-13"
         )
@@ -301,7 +284,6 @@ def run_all_business_http_tests():
         assert next_body["net_balance"] == "750.00"
         assert next_body["transaction_count"] == 1
 
-        # 5. Empty transaction list for a date with no activity returns zero totals
         empty_resp = client.get(
             f"/business/summary/daily?account_id={biz_acc_id}&date=2026-12-01"
         )
@@ -313,19 +295,16 @@ def run_all_business_http_tests():
         assert empty_body["transaction_count"] == 0
         assert empty_body["recent_transactions"] == []
 
-        # 7. Personal account access rejected -> 403
         personal_resp = client.get(
             f"/business/summary/daily?account_id={personal_acc_id}&date=2026-12-12"
         )
         assert personal_resp.status_code == 403
 
-        # 11. Ownership check: another user's Business account rejected -> 403
         other_acc_resp = client.get(
             f"/business/summary/daily?account_id={other_biz_acc_id}&date=2026-12-12"
         )
         assert other_acc_resp.status_code == 403
 
-        # Invalid account_id -> 400, valid nonexistent ObjectId -> 404, invalid date -> 400
         assert (
             client.get("/business/summary/daily?account_id=not_an_id").status_code
             == 400
@@ -343,7 +322,6 @@ def run_all_business_http_tests():
             == 400
         )
 
-        # GET /business/transactions endpoint
         tx_resp = client.get(
             f"/business/transactions?account_id={biz_acc_id}&date=2026-12-12"
         )
@@ -351,7 +329,6 @@ def run_all_business_http_tests():
         assert tx_resp.json()["account_id"] == str(biz_acc_id)
         assert len(tx_resp.json()["transactions"]) >= 4
 
-        # Safe own-account QR matching: matches own accounts ONLY, never leaks others
         own_match = client.get(
             "/business/qr/own-account-match?upi_id=vaishnavi@axl"
         )
@@ -376,7 +353,6 @@ def run_all_business_http_tests():
         test_app.dependency_overrides.clear()
 
     print("ALL_FASTAPI_HTTP_BUSINESS_TESTS_PASSED")
-
 
 if __name__ == "__main__":
     run_all_business_http_tests()

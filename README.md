@@ -18,6 +18,7 @@
 
 ## Documentation Index
 
+- [Final App Testing Guide](docs/FINAL_APP_TESTING_GUIDE.md)
 - [Project Architecture](docs/PROJECT_ARCHITECTURE.md)
 - [API Documentation](docs/API_DOCUMENTATION.md)
 - [Environment Setup Guide](docs/ENVIRONMENT_SETUP.md)

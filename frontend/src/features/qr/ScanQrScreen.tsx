@@ -218,7 +218,6 @@ export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
           style={styles.buttonGap}
         />
 
-        {/* Camera Scanner Viewport */}
         {!cameraAvailable || mountError ? (
           <View style={styles.unavailableBox}>
             <Ionicons
@@ -337,7 +336,6 @@ export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
           style={styles.buttonGap}
         />
 
-        {/* Manual / Emulator UPI QR Validator using the exact same parser & QrDetails flow */}
         <TouchableOpacity
           onPress={() => setShowManualInput((prev) => !prev)}
           accessibilityRole="button"

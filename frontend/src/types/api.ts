@@ -7,10 +7,6 @@ export interface ApiError {
   isNetworkError: boolean;
 }
 
-/**
- * Simulated bank account entity (separate from user profile).
- * Scoped per authenticated user (and synced with /bank-accounts when available).
- */
 export interface BankAccount {
   id: string;
   ownerId?: string;
@@ -51,17 +47,11 @@ export interface BankAccountsListResponse {
   active_account_id?: string | null;
 }
 
-/**
- * Agreed Mobile + PIN UI payload (pending Member 2 backend alignment).
- */
 export interface MobilePinLoginPayload {
   phone: string;
   pin: string;
 }
 
-/**
- * Agreed Mobile + PIN registration payload with initial simulated bank account.
- */
 export interface MobilePinRegisterPayload {
   full_name: string;
   phone: string;
@@ -104,9 +94,6 @@ export interface RecipientLookupResponse {
   email?: string;
 }
 
-/**
- * Actual backend request for POST /users/register (backend/app/schemas/user.py).
- */
 export interface BackendRegisterRequest {
   full_name: string;
   email: string;
@@ -115,9 +102,6 @@ export interface BackendRegisterRequest {
   account_type?: AccountType;
 }
 
-/**
- * Actual backend response for POST /users/register.
- */
 export interface BackendRegisterResponse {
   id: string;
   full_name: string;
@@ -126,18 +110,12 @@ export interface BackendRegisterResponse {
   message: string;
 }
 
-/**
- * Actual backend request for POST /users/login (backend/app/schemas/user.py).
- */
 export interface BackendLoginRequest {
   email: string;
   password: string;
   account_type: AccountType;
 }
 
-/**
- * Actual backend response for POST /users/login.
- */
 export interface BackendLoginResponse {
   message: string;
   access_token: string;
@@ -146,9 +124,6 @@ export interface BackendLoginResponse {
   full_name: string;
 }
 
-/**
- * Actual backend response for GET /users/me.
- */
 export interface UserProfile {
   id: string;
   full_name: string;
@@ -163,10 +138,6 @@ export interface UserProfileResponse {
   user: UserProfile;
 }
 
-/**
- * Request for POST /transactions/send.
- * Supports current backend receiver_email as well as agreed receiver_phone / receiver_upi_id.
- */
 export interface SendMoneyRequest {
   receiver_email?: string;
   receiver_phone?: string;
@@ -177,9 +148,6 @@ export interface SendMoneyRequest {
   idempotency_key: string;
 }
 
-/**
- * Response for POST /transactions/send.
- */
 export interface SendMoneyResponse {
   message: string;
   transaction_id: string;
@@ -190,9 +158,6 @@ export interface SendMoneyResponse {
   status: string;
 }
 
-/**
- * Item for GET /transactions/history and GET /transactions/{transaction_id}.
- */
 export interface TransactionItem {
   transaction_id: string;
   transaction_type: string;
@@ -233,10 +198,6 @@ export interface BusinessTransactionItem {
   created_at_ist?: string;
 }
 
-/**
- * Response for GET /business/summary/daily and GET /transactions/business/summary.
- * Supports both all-time Member 2 shape and daily IST-filtered Member 4 shape.
- */
 export interface BusinessSummaryResponse {
   account_id?: string;
   business_name: string;

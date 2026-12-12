@@ -123,7 +123,6 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
         initialAccount,
       });
 
-      // Never retain PIN in component state after submission.
       setPin('');
       setConfirmPin('');
 

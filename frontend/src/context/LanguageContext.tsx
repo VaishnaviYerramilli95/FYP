@@ -80,7 +80,6 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
           setLanguageState(stored);
         }
       } catch {
-        // Default to English if storage read fails.
       } finally {
         if (mounted) {
           setIsLanguageLoaded(true);
@@ -99,7 +98,6 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, nextLang);
     } catch {
-      // Non-fatal if persistence fails.
     }
   }, []);
 

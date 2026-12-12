@@ -10,10 +10,6 @@ import type { BusinessMetricFocus } from './types';
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 const SUCCESS_STATUSES = new Set(['completed', 'success']);
 
-/**
- * Returns the local Indian Standard Time (Asia/Kolkata, UTC+05:30) date string
- * in YYYY-MM-DD format consistently across web, iOS, Android, and Node tests.
- */
 export function getIndianLocalDateString(referenceDate: Date = new Date()): string {
   const istMillis = referenceDate.getTime() + IST_OFFSET_MS;
   const istDate = new Date(istMillis);
@@ -56,11 +52,6 @@ export interface CalculatedDailyTotals {
   transactionCount: number;
 }
 
-/**
- * Pure daily aggregator using integer paise arithmetic to avoid rounding drift.
- * Excludes non-successful transactions (failed/pending), deduplicates by transaction_id,
- * and filters strictly to the requested IST calendar date and optional accountId.
- */
 export function calculateDailyBusinessTotals(
   transactions: Array<BusinessTransactionItem & { account_id?: string }>,
   targetIstDate: string,
@@ -134,10 +125,6 @@ function formatNetAmountForSpeech(
   return formatAmountForSpeech(numeric, language);
 }
 
-/**
- * Generates localized Telugu or English speech narration for the daily or
- * all-time Business Summary using the shared TRANSLATIONS resource.
- */
 export function buildBusinessSummarySpeech(
   summary: BusinessSummaryResponse,
   language: AppLanguage,

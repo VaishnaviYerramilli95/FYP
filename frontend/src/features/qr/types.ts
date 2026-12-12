@@ -12,10 +12,6 @@ export type QrAccountVerificationSource =
   | 'merchant_metadata'
   | 'unverified';
 
-/**
- * Standardized recipient data extracted from UPI QR codes (PhonePe, Google Pay,
- * Paytm, and standard NPCI UPI URIs). Passed into QrDetails and SendMoney screens.
- */
 export interface ParsedQrRecipient {
   upiId?: string;
   phone?: string;
@@ -39,10 +35,6 @@ export interface QrAccountClassification {
   matchedOwnAccountName?: string;
 }
 
-/**
- * Result of validating a scanned QR payload. Unsupported or non-payment QR codes
- * must return valid: false rather than assuming every QR is a valid payment QR.
- */
 export type QrParseResult =
   | {
       valid: true;
@@ -53,9 +45,6 @@ export type QrParseResult =
       reason: string;
     };
 
-/**
- * Integration contract for Member 4's QR scanning implementation.
- */
 export interface QrScannerCallbacks {
   onRequestCameraPermission: () => Promise<QrPermissionStatus>;
   onParseQrPayload: (rawPayload: string) => QrParseResult;

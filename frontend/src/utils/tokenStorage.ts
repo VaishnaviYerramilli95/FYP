@@ -12,7 +12,6 @@ export async function saveAuthToken(token: string): Promise<void> {
         window.sessionStorage.setItem(TOKEN_KEY, token);
       }
     } catch {
-      // Fallback to in-memory token if storage is restricted.
     }
     return;
   }
@@ -51,7 +50,6 @@ export async function clearAuthToken(): Promise<void> {
         window.sessionStorage.removeItem(TOKEN_KEY);
       }
     } catch {
-      // Ignore storage cleanup errors on web.
     }
     return;
   }

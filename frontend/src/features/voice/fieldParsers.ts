@@ -132,7 +132,6 @@ function parseTeluguNumberWords(text: string): number | null {
   let total = 0;
   let matchedAny = false;
 
-  // Match thousands + hundreds + tens greedily without double-counting
   for (const entry of TELUGU_COMPOSITE_VALUES) {
     if (entry.pattern.test(remaining)) {
       total += entry.value;
@@ -161,7 +160,6 @@ export function parseSpokenAmount(transcript: string): string | null {
     return null;
   }
 
-  // Prefer explicit numeric amounts such as "500", "250.50", "₹1,200"
   const numericMatches = clean.replace(/,/g, '').match(/\d+(?:\.\d{1,2})?/g);
   if (numericMatches && numericMatches.length > 0) {
     for (const candidate of numericMatches) {
@@ -269,7 +267,6 @@ export function parseSpokenRecipientName(transcript: string): string | null {
     return null;
   }
 
-  // English pattern: "send 500 rupees to Ramya" or "pay Ramya 500"
   const toMatch = clean.match(/\bto\s+([a-zA-Z]{2,30})\b/i);
   if (toMatch?.[1] && !NON_NAME_WORDS.has(toMatch[1].toLowerCase())) {
     return toMatch[1];
@@ -284,7 +281,6 @@ export function parseSpokenRecipientName(transcript: string): string | null {
     return payDirectMatch[1];
   }
 
-  // Telugu dative suffix pattern: "రమ్యకు ఐదు వందల రూపాయలు పంపించాలి" -> "రమ్య"
   const tokens = clean.split(/\s+/);
   for (const tok of tokens) {
     const trimmedTok = tok.replace(/[.,!?]/g, '');

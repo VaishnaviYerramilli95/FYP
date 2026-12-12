@@ -1,13 +1,32 @@
-# Python virtual environment
+# Python virtual environments and cache
 venv/
+.venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # Environment variables and secrets
 .env
+.env.*
+!.env.example
+
+# Node and Expo build artifacts
+node_modules/
+.expo/
+dist/
+web-build/
+build/
+*.apk
+*.aab
+
+# Sensitive keys and certificates
+*.pem
+*.key
+*.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
 
 # IDE files
 .vscode/
-
-# Test/cache files
-.pytest_cache/

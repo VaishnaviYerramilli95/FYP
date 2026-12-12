@@ -1,12 +1,13 @@
 import os
 from typing import Optional
 
-from dotenv import load_dotenv
 from fastapi import HTTPException, status
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
-load_dotenv()
+from backend.app.env_loader import load_backend_env
+
+load_backend_env()
 
 MONGODB_URL = os.getenv("MONGODB_URL", "").strip()
 DATABASE_NAME = os.getenv("DATABASE_NAME", "swarpay_db").strip() or "swarpay_db"
@@ -20,9 +21,7 @@ users_collection = db["users"] if db is not None else None
 bank_accounts_collection = db["bank_accounts"] if db is not None else None
 transactions_collection = db["transactions"] if db is not None else None
 
-
 def get_db():
-    """FastAPI dependency returning the configured MongoDB database instance."""
     if db is None or client is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -30,17 +29,10 @@ def get_db():
         )
     return db
 
-
 def get_mongo_client() -> Optional[MongoClient]:
-    """FastAPI dependency returning the MongoClient for ACID transactions."""
     return client
 
-
 def ensure_indexes() -> None:
-    """
-    Create required MongoDB indexes without crashing app startup if Atlas
-    is temporarily unreachable.
-    """
     if db is None:
         return
 
@@ -64,9 +56,7 @@ def ensure_indexes() -> None:
             unique=True,
         )
     except PyMongoError:
-        # Non-fatal during startup so /health and /database-health stay reachable.
         pass
-
 
 def test_connection() -> bool:
     if client is None:

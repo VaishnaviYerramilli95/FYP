@@ -146,9 +146,6 @@ function createApiClient(): AxiosInstance {
 
 export const apiClient = createApiClient();
 
-/**
- * Health endpoints (backend/app/main.py)
- */
 export const healthService = {
   async checkBackend(): Promise<{ project: string; backend: string; status: string }> {
     const response = await apiClient.get('/health');
@@ -161,10 +158,6 @@ export const healthService = {
   },
 };
 
-/**
- * Auth endpoints (backend/app/routes/user_routes.py)
- * Supports both agreed Mobile + PIN payloads and legacy email + password payloads.
- */
 export const authService = {
   async register(payload: BackendRegisterRequest): Promise<BackendRegisterResponse> {
     const response = await apiClient.post<BackendRegisterResponse>(
@@ -221,9 +214,6 @@ export const authService = {
   },
 };
 
-/**
- * User profile endpoints (backend/app/routes/user_routes.py)
- */
 export const userService = {
   async getMyProfile(): Promise<UserProfileResponse> {
     const response = await apiClient.get<UserProfileResponse>('/users/me');
@@ -231,9 +221,6 @@ export const userService = {
   },
 };
 
-/**
- * Bank account endpoints (Pending - Member 2: /bank-accounts)
- */
 export const bankAccountService = {
   async listAccounts(): Promise<BankAccountsListResponse> {
     const response = await apiClient.get<BankAccountsListResponse>('/bank-accounts');
@@ -265,9 +252,6 @@ export const bankAccountService = {
   },
 };
 
-/**
- * Balance enquiry endpoint (Pending - Member 2: POST /accounts/balance)
- */
 export const accountService = {
   async getBalance(payload: BalanceEnquiryRequest): Promise<BalanceEnquiryResponse> {
     const response = await apiClient.post<BalanceEnquiryResponse>(
@@ -278,9 +262,6 @@ export const accountService = {
   },
 };
 
-/**
- * Transaction endpoints (backend/app/routes/transaction_routes.py)
- */
 export const transactionService = {
   async lookupRecipient(
     payload: RecipientLookupRequest
@@ -334,10 +315,6 @@ export const transactionService = {
   },
 };
 
-/**
- * Member 4 Business Dashboard & safe own-account QR match endpoints
- * (backend/app/routes/business_routes.py).
- */
 export const businessService = {
   async getDailySummary(params?: {
     accountId?: string;
@@ -359,8 +336,6 @@ export const businessService = {
       return response.data;
     } catch (err) {
       const apiErr = normalizeApiError(err);
-      // Graceful compatibility only when running against Member 2's older server
-      // that does not yet mount /business/summary/daily.
       if (apiErr.status === 404 && !apiErr.message.toLowerCase().includes('account')) {
         return transactionService.getBusinessSummary('today');
       }
@@ -399,10 +374,6 @@ export const businessService = {
   },
 };
 
-/**
- * Voice ASR proxy endpoints (backend/app/routes/voice_routes.py)
- * Keeps BHASHINI API keys strictly on the backend server.
- */
 export const voiceService = {
   async getStatus(): Promise<{
     configured: boolean;

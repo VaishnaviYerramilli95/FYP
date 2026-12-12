@@ -39,10 +39,6 @@ export function isValidUpiAddress(upiId: string): boolean {
   );
 }
 
-/**
- * Identifies the PSP hint from common UPI VPA handles for informational display only.
- * Never use PSP handle suffixes alone to claim whether an account is Personal or Business.
- */
 export function detectUpiProviderHint(upiId?: string): QrProviderHint {
   if (!upiId) {
     return 'UPI';
@@ -78,10 +74,6 @@ export interface ScanDedupState {
 
 export const DUPLICATE_SCAN_COOLDOWN_MS = 2500;
 
-/**
- * Prevents repeated processing of the same QR payload while decoding,
- * paused, or within the cooldown window.
- */
 export function shouldAcceptBarcodeScan(
   rawPayload: string,
   nowMs: number,
@@ -106,11 +98,6 @@ export function shouldAcceptBarcodeScan(
   return true;
 }
 
-/**
- * Validates and parses UPI (PhonePe, Google Pay, Paytm, NPCI standard) and SwarPay
- * payment QR payloads. Rejects arbitrary URLs, plain text, malformed URIs,
- * missing payee addresses, invalid amounts, or unsupported currencies.
- */
 export function parsePaymentQrPayload(
   rawPayload: string,
   invalidReason = 'Invalid QR code. Only valid UPI payment QR codes are supported.'
@@ -153,7 +140,6 @@ export function parsePaymentQrPayload(
   const hasValidUpi = isValidUpiAddress(upiId);
   const hasValidPhone = isSwarPayUri && /^[6-9]\d{9}$/.test(phoneDigits);
 
-  // Standard UPI QRs must contain a valid payee address (pa).
   if (isStandardUpi && !hasValidUpi) {
     return { valid: false, reason: invalidReason };
   }
@@ -177,7 +163,6 @@ export function parsePaymentQrPayload(
   let currency: string | undefined;
   if (rawCurrency !== undefined && rawCurrency !== '') {
     const normalizedCurrency = rawCurrency.trim().toUpperCase();
-    // NPCI UPI QRs support INR; reject malformed or unsupported currency codes.
     if (normalizedCurrency !== 'INR') {
       return { valid: false, reason: invalidReason };
     }

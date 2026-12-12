@@ -278,7 +278,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     }
 
     const enteredPin = pin;
-    // Clear PIN immediately in component state; never store, log, or speak PIN.
     setPin('');
 
     if (isDemoPreview || !isAuthenticated) {
@@ -294,7 +293,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
 
     setSubmitting(true);
     try {
-      // Step 7: Verify PIN with backend before submitting transfer.
       try {
         const pinResult = await authService.verifyPin({ pin: enteredPin });
         if (!pinResult.verified) {
@@ -315,7 +313,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         return;
       }
 
-      // Step 8: Build transfer payload for current recipient method.
       const payload: SendMoneyRequest = {
         amount: numericAmount.toFixed(2),
         description: description.trim() || t.sendMoney.defaultNote,

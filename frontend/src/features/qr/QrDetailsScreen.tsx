@@ -39,7 +39,6 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
       return;
     }
 
-    // Skip network lookup if already matched against logged-in user's own accounts.
     const locallyMatched = accounts.some(
       (acc) => acc.upiId && acc.upiId.trim().toLowerCase() === upiId.toLowerCase()
     );

@@ -107,7 +107,6 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
           await AsyncStorage.removeItem(`${ACTIVE_ACCOUNT_KEY_PREFIX}${scopeKey}`);
         }
       } catch {
-        // Non-fatal persistence error.
       }
     },
     []
@@ -256,7 +255,6 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
           accountId
         );
       } catch {
-        // Ignore persistence error.
       }
     },
     [ownerScopeKey, accounts, isAuthenticated, isDemoPreview]

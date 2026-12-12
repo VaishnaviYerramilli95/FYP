@@ -23,7 +23,6 @@ from backend.app.utils import format_money, get_active_or_first_account
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
-
 @router.post(
     "/register",
     response_model=UserResponse,
@@ -118,7 +117,6 @@ def register_user(user: UserRegister, db: Any = Depends(get_db)):
         "message": "User registered successfully",
     }
 
-
 @router.post("/login")
 def login_user(user: UserLogin, db: Any = Depends(get_db)):
     users_coll = db["users"]
@@ -156,22 +154,16 @@ def login_user(user: UserLogin, db: Any = Depends(get_db)):
         "id": str(existing_user["_id"]),
     }
 
-
 @router.post("/verify-pin", response_model=VerifyPinResponse)
 def verify_user_pin(
     payload: VerifyPinRequest,
     current_user: dict = Depends(get_current_user),
 ):
-    """
-    Verify PIN without mutating state and without returning HTTP 401
-    (which frontend intercepts as an expired JWT session).
-    """
     stored_hash = current_user.get("pin_hash") or current_user.get("password_hash")
     if not verify_pin(payload.pin, stored_hash or ""):
         return {"verified": False, "message": "Invalid PIN"}
 
     return {"verified": True, "message": "PIN verified"}
-
 
 @router.get("/me")
 def get_my_profile(

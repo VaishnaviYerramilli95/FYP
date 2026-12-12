@@ -1,8 +1,5 @@
 import { AccountType, AppLanguage, AppStackParamList } from '../../types';
 
-/**
- * Rule-based command intents implemented by Member 3 (Telugu Voice Assistant).
- */
 export type VoiceCommandIntent =
   | 'CHECK_BALANCE'
   | 'SEND_MONEY'
@@ -41,10 +38,6 @@ export interface VoiceCommandMatch {
   businessMetricFocus?: 'all' | 'income' | 'expenses' | 'net_balance' | 'count';
 }
 
-/**
- * Explicit navigation callbacks connecting Member 3's voice engine
- * to the single shared React Navigation stack.
- */
 export interface VoiceNavigationCallbacks {
   onOpenBalance: () => void;
   onOpenSendMoney: (params?: AppStackParamList['SendMoney']) => void;
@@ -71,11 +64,3 @@ export interface VoiceAssistantCallbacks extends VoiceNavigationCallbacks {
   onCommandMatched?: (match: VoiceCommandMatch) => void;
 }
 
-export interface VoiceButtonProps {
-  onPress: () => void;
-  isListening?: boolean;
-  isProcessing?: boolean;
-  label?: string;
-  teluguLabel?: string;
-  disabled?: boolean;
-}

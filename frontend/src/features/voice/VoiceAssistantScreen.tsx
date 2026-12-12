@@ -76,7 +76,6 @@ export const VoiceAssistantScreen: React.FC<
       await setLanguage(nextLang);
       const confirmation = TRANSLATIONS[nextLang].voice.languageChangedSpeech;
       setStatusFeedback(confirmation);
-      // Speak directly after updating language context using next dictionary.
       void speak(confirmation);
     },
     [language, setLanguage, speak]

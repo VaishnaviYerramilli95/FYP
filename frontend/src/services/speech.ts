@@ -74,7 +74,6 @@ export async function stopSpeech(): Promise<void> {
   try {
     await Speech.stop();
   } catch {
-    // Ignore errors when no speech engine is active.
   }
 
   if (
@@ -85,7 +84,6 @@ export async function stopSpeech(): Promise<void> {
     try {
       window.speechSynthesis.cancel();
     } catch {
-      // Ignore web speech synthesis cancel errors.
     }
   }
 }
@@ -108,7 +106,6 @@ export async function speakText(
     };
   }
 
-  // Stop any previous speech and capture generation token to prevent overlapping calls.
   await stopSpeech();
   const generation = activeSpeechGeneration;
 
@@ -120,8 +117,6 @@ export async function speakText(
     return availability;
   }
 
-  // Never silently substitute an unrelated language (e.g. English voice for Telugu text)
-  // when the platform has enumerated voices and none match the selected language.
   if (
     language === 'te' &&
     availability.voicesEnumerated &&
@@ -158,7 +153,6 @@ export async function speakText(
       window.speechSynthesis.speak(utterance);
       return availability;
     } catch {
-      // Fall through to expo-speech if web synthesis throws.
     }
   }
 

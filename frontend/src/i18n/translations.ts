@@ -491,7 +491,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       speaking: 'Speaking...',
       stopVoice: 'Stop Voice',
       voiceInputSoon:
-        'Live Telugu speech recognition will be connected by Member 3 (BHASHINI). You can type using your keyboard now.',
+        'Use the microphone button to speak, or type using your keyboard.',
       apiNotConfiguredError:
         'Backend API URL is not configured (set EXPO_PUBLIC_API_BASE_URL in frontend/.env).',
       serverUnreachableError:
@@ -567,7 +567,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loginFailedError: 'Login could not be completed. Please try again.',
       registerFailedError: 'Registration could not be completed. Please try again.',
       mobilePinMismatchError:
-        'Backend authentication mismatch: current backend /users/register and /users/login expect email and password instead of mobile number and PIN (Pending – Member 2).',
+        'Please check your mobile number and PIN and try again.',
     },
     validation: {
       fullNameRequired: 'Please enter your full name.',
@@ -693,7 +693,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       subtitle:
         'Add multiple simulated bank accounts and switch between Personal and Business accounts.',
       pendingBackendBanner:
-        'Backend Sync Pending – Member 2: Bank account APIs (/bank-accounts) are not yet available. Accounts are scoped to the current user profile locally.',
+        'Demo accounts are linked to your signed-in SwarPay profile.',
       activeBadge: 'ACTIVE',
       selectButton: 'Set Active',
       detailsButton: 'Details',
@@ -729,7 +729,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       speakBalanceButton: 'Speak Balance Aloud',
       balanceSpeechPrefix: 'Available simulated balance for',
       pendingMessage:
-        'Balance enquiry API (POST /accounts/balance and POST /users/verify-pin) is pending Member 2 backend integration.',
+        'Unable to verify your PIN and fetch the account balance right now.',
       demoOrAuthMessage:
         'Demo Preview Mode: Sign in with an authenticated backend account to fetch live balance.',
       checkingMessage: 'Verifying PIN & fetching balance from SwarPay server...',
@@ -783,9 +783,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       demoBlockedError:
         'Demo Preview Mode: Cannot confirm simulated payment without an authenticated backend session.',
       recipientEmailRequiredForBackend:
-        'Backend recipient lookup & mobile/UPI transfer endpoints (/transactions/lookup, phone/UPI in /transactions/send) are Pending – Member 2.',
+        'Unable to verify the recipient right now. Check the details and try again.',
       pinVerificationPendingError:
-        'Backend PIN verification endpoint (POST /users/verify-pin) is Pending – Member 2. Transfer cannot proceed without backend PIN verification.',
+        'PIN verification is required before submitting a simulated transfer.',
       transferFailedError: 'Transfer could not be completed. Please try again.',
       recipientVerifiedPrefix: 'Verified recipient',
       voiceFieldPrompt:
@@ -827,7 +827,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'Personal accounts cannot view Business Dashboard data. Switch to a Business account in Manage Accounts.',
       openManageAccountsBtn: 'Switch / Manage Accounts',
       scopeBadgeDaily: 'Scope: Today’s Daily Summary (IST)',
-      scopeBadge: 'Scope: All-Time Backend Totals (Daily filter Pending – Member 2)',
+      scopeBadge: 'Scope: Account Totals',
       dailyIncome: 'Today’s Income',
       dailyExpenses: 'Today’s Expenses',
       allTimeIncome: 'All-Time Income',
@@ -898,7 +898,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       phoneLabel: 'Mobile',
       presetAmountLabel: 'Preset Amount',
       confirmAndProceed: 'Confirm & Open Send Money',
-      contractTitle: 'Member 4 QR Flow',
+      contractTitle: 'QR Scan & Pay Flow',
       step1: '1. Camera & Image Scan: Safe permission check and duplicate-scan lock',
       step2: '2. Strict UPI Validation: Reject non-UPI URLs, bad amounts, and invalid currencies',
       step3: '3. QR Account Details: Show only verified or encoded fields without inventing bank info',
@@ -946,7 +946,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       sendQuestionButton: 'Ask',
       micInputButton: 'Voice Input',
       micPendingNotice:
-        'Live voice transcription connects to Member 3 (BHASHINI STT). Tap a quick topic or type a question below.',
+        'Ask using voice or tap a quick topic or type a question below.',
       quickPromptsTitle: 'Quick Help Topics',
       openTutorialButton: 'Open Step-by-Step Tutorial',
       speakLastAnswer: 'Speak Answer',
@@ -1127,7 +1127,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       speaking: 'మాట్లాడుతోంది...',
       stopVoice: 'మాట ఆపండి',
       voiceInputSoon:
-        'లైవ్ తెలుగు వాయిస్ గుర్తింపు త్వరలో మెంబర్ 3 (భాషిణి) ద్వారా జతచేయబడుతుంది. ప్రస్తుతం కీబోర్డ్ ద్వారా టైప్ చేయవచ్చు.',
+        'వాయిస్‌తో మాట్లాడటానికి మైక్రోఫోన్ బటన్ నొక్కండి, లేదా కీబోర్డ్ ద్వారా టైప్ చేయండి.',
       apiNotConfiguredError:
         'బ్యాకెండ్ API URL సెట్ చేయబడలేదు (frontend/.env లో EXPO_PUBLIC_API_BASE_URL ఇవ్వండి).',
       serverUnreachableError:
@@ -1203,7 +1203,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loginFailedError: 'లాగిన్ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
       registerFailedError: 'రిజిస్ట్రేషన్ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
       mobilePinMismatchError:
-        'బ్యాకెండ్ సరిపోలిక లేదు: ప్రస్తుత బ్యాకెండ్ /users/register మరియు /users/login మొబైల్ నంబర్ & పిన్‌కు బదులుగా ఈమెయిల్ & పాస్‌వర్డ్ అడుగుతున్నాయి (మెంబర్ 2 వద్ద పెండింగ్).',
+        'దయచేసి మీ మొబైల్ నంబర్ మరియు పిన్‌ను సరిచూసి మళ్ళీ ప్రయత్నించండి.',
     },
     validation: {
       fullNameRequired: 'దయచేసి మీ పూర్తి పేరు నమోదు చేయండి.',
@@ -1329,7 +1329,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       subtitle:
         'అనేక డెమో బ్యాంకు ఖాతాలను జతచేసి వ్యక్తిగతం లేదా వ్యాపారం ఎంచుకోండి.',
       pendingBackendBanner:
-        'బ్యాకెండ్ పెండింగ్ – మెంబర్ 2: బ్యాంకు ఖాతాల API (/bank-accounts) ఇంకా సిద్ధం కాలేదు. ఖాతాలు ప్రస్తుత వినియోగదారుడి ప్రొఫైల్‌కు మాత్రమే వేరుగా సేవ్ అవుతాయి.',
+        'డెమో ఖాతాలు మీ సైన్-ఇన్ చేసిన స్వర్‌పే ప్రొఫైల్‌కు అనుసంధానం చేయబడ్డాయి.',
       activeBadge: 'చురుకుగా ఉంది',
       selectButton: 'ఎంచుకోండి',
       detailsButton: 'వివరాలు',
@@ -1365,7 +1365,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       speakBalanceButton: 'బ్యాలెన్స్ వాయిస్‌లో వినండి',
       balanceSpeechPrefix: 'ఎంచుకున్న ఖాతా బ్యాలెన్స్',
       pendingMessage:
-        'బ్యాకెండ్ బ్యాలెన్స్ API (POST /accounts/balance మరియు POST /users/verify-pin) మెంబర్ 2 వద్ద పెండింగ్‌లో ఉంది.',
+        'ప్రస్తుతం మీ పిన్ నిర్ధారించి ఖాతా బ్యాలెన్స్ పొందలేకపోయాము.',
       demoOrAuthMessage:
         'డెమో మోడ్: అసలు బ్యాలెన్స్ చూడటానికి బ్యాకెండ్ ఖాతాతో లాగిన్ అవ్వండి.',
       checkingMessage: 'పిన్ నిర్ధారించి స్వర్‌పే సర్వర్ నుండి బ్యాలెన్స్ తెస్తోంది...',
@@ -1418,9 +1418,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       demoBlockedError:
         'డెమో మోడ్‌లో చెల్లింపు నిర్ధారించబడదు. నిజమైన బ్యాకెండ్ లాగిన్ అవసరం.',
       recipientEmailRequiredForBackend:
-        'మొబైల్/UPI స్వీకర్త లుకప్ మరియు చెల్లింపు API లు మెంబర్ 2 వద్ద పెండింగ్‌లో ఉన్నాయి.',
+        'ప్రస్తుతం స్వీకర్త వివరాలను ధృవీకరించలేకపోయాము. దయచేసి సరిచూసి మళ్ళీ ప్రయత్నించండి.',
       pinVerificationPendingError:
-        'బ్యాకెండ్ పిన్ నిర్ధారణ API (POST /users/verify-pin) మెంబర్ 2 వద్ద పెండింగ్‌లో ఉంది. పిన్ నిర్ధారణ లేకుండా చెల్లింపు జరగదు.',
+        'డెమో చెల్లింపు పంపే ముందు పిన్ నిర్ధారణ తప్పనిసరి.',
       transferFailedError: 'చెల్లింపు పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
       recipientVerifiedPrefix: 'ధృవీకరించిన స్వీకర్త',
       voiceFieldPrompt:
@@ -1461,7 +1461,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'వ్యక్తిగత ఖాతాలో వ్యాపార డ్యాష్‌బోర్డ్ కనిపించదు. ఖాతాల నిర్వహణలో వ్యాపార ఖాతాను ఎంచుకోండి.',
       openManageAccountsBtn: 'ఖాతాలు మార్చండి / నిర్వహించండి',
       scopeBadgeDaily: 'పరిధి: ఈరోజు రోజువారీ సారాంశం (IST)',
-      scopeBadge: 'పరిధి: మొత్తం కాలం (నేటి ఫిల్టర్ మెంబర్ 2 వద్ద పెండింగ్)',
+      scopeBadge: 'పరిధి: ఖాతా మొత్తం లెక్కలు',
       dailyIncome: 'ఈరోజు ఆదాయం',
       dailyExpenses: 'ఈరోజు ఖర్చులు',
       allTimeIncome: 'మొత్తం ఆదాయం',
@@ -1579,7 +1579,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       sendQuestionButton: 'అడగండి',
       micInputButton: 'వాయిస్ ఇన్‌పుట్',
       micPendingNotice:
-        'మైక్రోఫోన్ వాయిస్ గుర్తింపు మెంబర్ 3 (భాషిణి) ద్వారా జతచేయబడుతుంది. క్రింది అంశాన్ని నొక్కండి లేదా టైప్ చేయండి.',
+        'వాయిస్ ద్వారా అడగండి, లేదా క్రింది అంశాన్ని నొక్కండి లేక టైప్ చేయండి.',
       quickPromptsTitle: 'త్వరిత సహాయ అంశాలు',
       openTutorialButton: 'దశలవారీ మార్గదర్శి తెరవండి',
       speakLastAnswer: 'సమాధానం వినండి',

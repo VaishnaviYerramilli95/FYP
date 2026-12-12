@@ -126,7 +126,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           email: response.user.email,
         });
       } catch {
-        // Token may be expired or backend GET /users/me may fail (e.g. Decimal128 bug).
         await clearAuthToken();
       } finally {
         if (active) {
@@ -148,7 +147,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       await AsyncStorage.setItem(TUTORIAL_COMPLETED_KEY, 'true');
     } catch {
-      // Non-fatal persistence error.
     }
   }, []);
 
@@ -156,11 +154,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setLoginNotice(null);
   }, []);
 
-  /**
-   * Agreed Mobile + PIN login flow.
-   * Calls POST /users/login with { phone, pin } when backend is configured.
-   * Surfaces honest error when Member 2 backend still expects email + password.
-   */
   const signInWithMobilePin = useCallback(
     async (payload: MobilePinLoginPayload): Promise<AuthActionResult> => {
       if (!isApiConfigured()) {
@@ -196,7 +189,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
               : prev
           );
         } catch {
-          // Non-fatal if GET /users/me fails due to Decimal128 serialization bug.
         }
         return { success: true };
       } catch (err) {
@@ -218,11 +210,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [hasCompletedTutorial, t]
   );
 
-  /**
-   * Agreed Mobile + PIN registration flow.
-   * Calls POST /users/register with { full_name, phone, pin, initial_account }.
-   * Never announces success unless backend confirms registration.
-   */
   const registerWithMobilePin = useCallback(
     async (payload: MobilePinRegisterPayload): Promise<AuthActionResult> => {
       if (!isApiConfigured()) {
@@ -269,9 +256,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [t]
   );
 
-  /**
-   * Real backend login helper matching Member 2's legacy POST /users/login contract.
-   */
   const signInWithLegacyBackend = useCallback(
     async (payload: BackendLoginRequest): Promise<AuthActionResult> => {
       try {
@@ -308,10 +292,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setProfile(response.user);
   }, [session, isDemoPreview]);
 
-  /**
-   * Local UI preview mode for inspecting screens and navigation without pretending
-   * backend authentication succeeded.
-   */
   const enterDemoPreview = useCallback((openTutorial = false) => {
     setSession(null);
     setProfile(null);

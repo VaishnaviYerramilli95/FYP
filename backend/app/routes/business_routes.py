@@ -22,21 +22,13 @@ router = APIRouter(prefix="/business", tags=["Business"])
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
-
 def get_business_db(db: Any = Depends(get_db)):
-    """Database dependency alias compatible with both get_db and business route tests."""
     return db
-
 
 def require_business_auth(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(_bearer_scheme),
 ) -> dict:
-    """
-    Protect business endpoints using the shared JWT authentication helper.
-    Checks missing Bearer token before opening a database dependency so
-    unauthenticated requests always fail cleanly with 401.
-    """
     if credentials is None or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -51,7 +43,6 @@ def require_business_auth(
     resolved_db = db_override() if db_override is not None else get_db()
     return get_current_user(credentials, resolved_db)
 
-
 def _parse_target_ist_date(date_param: Optional[str]) -> date:
     if date_param is None or not date_param.strip():
         return datetime.now(IST).date()
@@ -63,17 +54,11 @@ def _parse_target_ist_date(date_param: Optional[str]) -> date:
             detail="Invalid date format. Expected YYYY-MM-DD.",
         )
 
-
 def _resolve_business_account(
     db: Any, current_user: dict, account_id: Optional[str]
 ) -> dict:
-    """
-    Resolve owned bank account and check account_type == 'business'.
-    Supports another-user check cleanly so cross-user access returns 403.
-    """
     if account_id is not None and account_id.strip():
         clean_id = account_id.strip()
-        # Check users collection only if account_id doesn't exist in bank_accounts
         if (
             not find_doc_by_id(db["bank_accounts"], clean_id)
             and clean_id == str(current_user["_id"])
@@ -108,7 +93,6 @@ def _resolve_business_account(
             detail="Only business accounts can access this summary",
         )
     return account_doc
-
 
 def _classify_account_direction(
     tx: dict,
@@ -147,7 +131,6 @@ def _classify_account_direction(
     if str(tx.get("sender_id", "")) == current_user_id:
         return "outgoing"
     return None
-
 
 def _collect_daily_business_data(
     db: Any,
@@ -227,7 +210,6 @@ def _collect_daily_business_data(
 
     return total_income, total_expenses, income_count, expense_count, recent
 
-
 @router.get("/summary/daily")
 def get_daily_business_summary(
     account_id: Optional[str] = Query(default=None),
@@ -264,7 +246,6 @@ def get_daily_business_summary(
         "recent_transactions": recent,
     }
 
-
 @router.get("/transactions")
 def get_daily_business_transactions(
     account_id: Optional[str] = Query(default=None),
@@ -287,17 +268,12 @@ def get_daily_business_transactions(
         "transactions": recent,
     }
 
-
 @router.get("/qr/own-account-match")
 def match_own_qr_account(
     upi_id: str = Query(..., min_length=3, max_length=100),
     current_user: dict = Depends(require_business_auth),
     db: Any = Depends(get_business_db),
 ):
-    """
-    Safely checks whether a scanned UPI ID belongs ONLY to the authenticated
-    user's own registered SwarPay accounts. Never leaks information about other users.
-    """
     normalized = upi_id.strip().lower()
     if not normalized or "@" not in normalized:
         raise HTTPException(

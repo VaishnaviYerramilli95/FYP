@@ -12,7 +12,7 @@ Template file: [backend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FY
 
 | Service / Purpose | Variable Name | Example / Format | Required to Run App? |
 |---|---|---|---|
-| MongoDB Atlas | `MONGODB_URL` | `mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true&w=majority` | Yes for live persistence & transfers (tests run with mocked DB) |
+| MongoDB Atlas | `MONGODB_URL` | `mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true&w=majority` | Yes for live persistence & transfers (tests run with mocked DB). Loaded reliably via [env_loader.py](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/app/env_loader.py) from `backend/.env` regardless of launch working directory. |
 | MongoDB Atlas | `DATABASE_NAME` | `swarpay_db` | Optional (defaults to `swarpay_db`) |
 | JWT Auth | `JWT_SECRET_KEY` | Random 32+ character hex secret | Yes for issuing/verifying JWTs |
 | JWT Auth | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | Optional (defaults to `60`) |

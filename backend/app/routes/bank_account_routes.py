@@ -25,7 +25,6 @@ from backend.app.utils import (
 bank_accounts_router = APIRouter(prefix="/bank-accounts", tags=["Bank Accounts"])
 accounts_router = APIRouter(prefix="/accounts", tags=["Accounts"])
 
-
 @bank_accounts_router.get("", response_model=BankAccountsListResponse)
 def list_bank_accounts(
     current_user: dict = Depends(get_current_user),
@@ -41,7 +40,6 @@ def list_bank_accounts(
         "accounts": serialized,
         "active_account_id": active,
     }
-
 
 @bank_accounts_router.post(
     "",
@@ -64,7 +62,6 @@ def create_bank_account(
                 detail="This UPI ID is already linked to an account.",
             )
 
-    # Mark existing user accounts inactive so the newly added account becomes active.
     bank_accounts_coll.update_many(
         {"$or": [{"user_id": current_user["_id"]}, {"user_id": str(current_user["_id"])}]},
         {"$set": {"is_active": False}},
@@ -98,7 +95,6 @@ def create_bank_account(
 
     return serialize_bank_account(doc)
 
-
 @bank_accounts_router.patch("/{account_id}/select", response_model=BankAccountOut)
 def select_active_bank_account(
     account_id: str,
@@ -125,7 +121,6 @@ def select_active_bank_account(
 
     target["is_active"] = True
     return serialize_bank_account(target)
-
 
 @bank_accounts_router.delete("/{account_id}")
 def delete_bank_account(
@@ -156,14 +151,12 @@ def delete_bank_account(
 
     return {"message": "Account removed"}
 
-
 @accounts_router.post("/balance", response_model=BalanceEnquiryResponse)
 def get_account_balance(
     payload: BalanceEnquiryRequest,
     current_user: dict = Depends(get_current_user),
     db: Any = Depends(get_db),
 ):
-    """PIN-protected balance enquiry for a specific owned simulated bank account."""
     stored_hash = current_user.get("pin_hash") or current_user.get("password_hash")
     if not verify_pin(payload.pin, stored_hash or ""):
         raise HTTPException(

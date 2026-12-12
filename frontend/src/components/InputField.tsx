@@ -59,8 +59,6 @@ export const InputField: React.FC<InputFieldProps> = ({
 
   const handleBlur = (e: NativeSyntheticEvent<TextInputFocusEventData>) => {
     onBlur?.(e);
-    // Never read secret values (PINs, passwords, full account numbers) aloud,
-    // and never speak on every keystroke—only on explicit field completion/blur.
     if (speakOnBlur && !isSecret && typeof value === 'string' && value.trim()) {
       const readbackText = formatReadback
         ? formatReadback(value.trim())
@@ -72,7 +70,6 @@ export const InputField: React.FC<InputFieldProps> = ({
   };
 
   const handleVoiceTranscript = (rawTranscript: string) => {
-    // Safety guard: never voice-fill secret fields.
     if (isSecret) {
       return;
     }

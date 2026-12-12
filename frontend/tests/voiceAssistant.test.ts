@@ -19,7 +19,6 @@ import {
   validateUpiId,
 } from '../src/utils/validation';
 
-// 1. All 11 Intents - Telugu Commands
 assert.equal(matchVoiceIntent('నా బ్యాలెన్స్ చూపించు').intent, 'CHECK_BALANCE');
 assert.equal(matchVoiceIntent('నా అకౌంట్ బ్యాలెన్స్ ఎంత?').intent, 'CHECK_BALANCE');
 assert.equal(matchVoiceIntent('డబ్బులు పంపించు').intent, 'SEND_MONEY');
@@ -53,7 +52,6 @@ const selBizTe = matchVoiceIntent('బిజినెస్ అకౌంట్ �
 assert.equal(selBizTe.intent, 'SELECT_ACCOUNT');
 assert.equal(selBizTe.targetAccountType, 'business');
 
-// 2. All 11 Intents - English Commands
 assert.equal(matchVoiceIntent('Check my balance.').intent, 'CHECK_BALANCE');
 
 const sendEn = matchVoiceIntent('Send 500 rupees to Ramya.');
@@ -81,11 +79,9 @@ const selBizEn = matchVoiceIntent('Select my business account.');
 assert.equal(selBizEn.intent, 'SELECT_ACCOUNT');
 assert.equal(selBizEn.targetAccountType, 'business');
 
-// 3. Unclear / Ambiguous Commands
 assert.equal(matchVoiceIntent('').intent, 'UNKNOWN');
 assert.equal(matchVoiceIntent('random unclear audio noise').intent, 'UNKNOWN');
 
-// 4. Telugu & English Amount Parsers
 assert.equal(parseSpokenAmount('ఐదు వందల రూపాయలు'), '500');
 assert.equal(parseSpokenAmount('రెండు వేల ఐదు వందలు'), '2500');
 assert.equal(parseSpokenAmount('వంద రూపాయలు'), '100');
@@ -96,7 +92,6 @@ assert.equal(parseSpokenAmount('no amount here'), null);
 assert.equal(formatAmountForSpeech('500', 'te'), '500 రూపాయలు');
 assert.equal(formatAmountForSpeech('500', 'en'), '500 rupees');
 
-// 5. Mobile Number, UPI ID & Recipient Name Parsers
 assert.equal(parseSpokenMobileNumber('98765 43210'), '9876543210');
 assert.equal(
   parseSpokenMobileNumber('తొమ్మిది ఎనిమిది ఏడు ఆరు ఐదు నాలుగు మూడు రెండు ఒకటి సున్నా'),
@@ -109,7 +104,6 @@ assert.equal(parseSpokenUpiId('invalid upi'), null);
 assert.equal(parseSpokenRecipientName('రమ్యకు ఐదు వందల రూపాయలు పంపించాలి'), 'రమ్య');
 assert.equal(parseSpokenRecipientName('Send 500 rupees to Ramya'), 'Ramya');
 
-// 6. Language Translations Completeness
 assert.ok(TRANSLATIONS.te.voice.unknownCommandPrompt.length > 0);
 assert.ok(TRANSLATIONS.en.voice.unknownCommandPrompt.length > 0);
 assert.equal(TRANSLATIONS.te.help.quickTopics.length, 7);
@@ -117,7 +111,6 @@ assert.equal(TRANSLATIONS.en.help.quickTopics.length, 7);
 assert.equal(TRANSLATIONS.te.tutorial.steps.length, 8);
 assert.equal(TRANSLATIONS.en.tutorial.steps.length, 8);
 
-// 7. QR & Form Validation
 assert.equal(parsePaymentQrPayload('upi://pay?pa=kirana@swarpay&pn=Kirana&am=150').valid, true);
 assert.equal(parsePaymentQrPayload('https://not-payment.example').valid, false);
 assert.equal(validateFullName('Ramya'), null);
@@ -126,7 +119,6 @@ assert.equal(validatePin('1234'), null);
 assert.equal(validateConfirmPin('1234', '1234'), null);
 assert.equal(validateUpiId('ramya@swarpay'), null);
 
-// 8. Navigation Callback & Safety Integration Tests (All 11 Intents + UNKNOWN)
 async function runDispatchTests() {
   const events: string[] = [];
   const spokenMessages: string[] = [];
@@ -195,7 +187,6 @@ async function runDispatchTests() {
     'Help',
   ]);
 
-  // Ambiguous / unclear phrase must request clarification without navigating
   const prevLen = events.length;
   const unclearOutcome = await dispatchVoiceCommand(
     matchVoiceIntent('garbled unclear phrase'),
