@@ -1,11 +1,88 @@
-from pydantic import BaseModel, Field, EmailStr
+import re
 from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+
+from backend.app.security import normalize_phone
+
+
+class RecipientLookupRequest(BaseModel):
+    phone: Optional[str] = None
+    upi_id: Optional[str] = None
+    email: Optional[EmailStr] = None
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_optional_phone(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        digits = normalize_phone(value)
+        if not re.match(r"^[6-9]\d{9}$", digits):
+            raise ValueError("Enter a valid 10-digit Indian mobile number.")
+        return digits
+
+    @field_validator("upi_id")
+    @classmethod
+    def normalize_optional_upi(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        return value.strip().lower()
+
+    @model_validator(mode="after")
+    def validate_at_least_one(self) -> "RecipientLookupRequest":
+        if not self.phone and not self.upi_id and not self.email:
+            raise ValueError("Provide phone, upi_id, or email to look up recipient.")
+        return self
+
+
+class RecipientLookupResponse(BaseModel):
+    found: bool
+    full_name: str
+    phone: Optional[str] = None
+    upi_id: Optional[str] = None
+    email: Optional[str] = None
+
 
 class TransactionCreate(BaseModel):
-    receiver_email: EmailStr
+    receiver_email: Optional[EmailStr] = None
+    receiver_phone: Optional[str] = None
+    receiver_upi_id: Optional[str] = None
+    account_id: Optional[str] = None
     amount: Decimal = Field(..., gt=0, max_digits=12, decimal_places=2)
     description: Optional[str] = "Payment"
     idempotency_key: UUID
+    pin: Optional[str] = None
+
+    @field_validator("receiver_phone")
+    @classmethod
+    def normalize_optional_phone(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        digits = normalize_phone(value)
+        if not re.match(r"^[6-9]\d{9}$", digits):
+            raise ValueError("Enter a valid 10-digit recipient mobile number.")
+        return digits
+
+    @field_validator("receiver_upi_id")
+    @classmethod
+    def normalize_optional_upi(cls, value: Optional[str]) -> Optional[str]:
+        if value is None or not value.strip():
+            return None
+        cleaned = value.strip().lower()
+        if not re.match(r"^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$", cleaned):
+            raise ValueError("Invalid recipient UPI ID format.")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_recipient_present(self) -> "TransactionCreate":
+        if (
+            not self.receiver_phone
+            and not self.receiver_upi_id
+            and not self.receiver_email
+        ):
+            raise ValueError(
+                "Provide receiver_phone, receiver_upi_id, or receiver_email."
+            )
+        return self
