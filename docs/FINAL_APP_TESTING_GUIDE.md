@@ -4,240 +4,266 @@
 **Application Name:** SwarPay  
 **Integration Branch:** `integration/swarpay-final`
 
-> **Academic Prototype Disclaimer:** SwarPay is an academic simulated UPI mobile application. All balances, accounts, UPI IDs, and transfers are stored in MongoDB Atlas. No real bank accounts, NPCI production APIs, or actual money transfers are connected.
+> **Academic Simulated UPI Prototype:** SwarPay simulates all bank accounts, UPI IDs, balances, and money transfers inside MongoDB Atlas. No real bank accounts, NPCI production rails, or real financial transactions are executed.
 
 ---
 
-## A. Prerequisites and Software Requirements
+## A. Initial Setup
 
-Before testing SwarPay end-to-end on your computer and Android smartphone, ensure you have:
+### 1. Required Software (Windows Laptop)
+1. **Python 3.10+** (verified in this project with Python 3.14) — https://www.python.org/downloads/ (check **Add Python to PATH** during install).
+2. **Node.js 18+ LTS or 20+ LTS** (includes `npm`) — https://nodejs.org/.
+3. **Git** — https://git-scm.com/downloads.
+4. **MongoDB Atlas account** — free M0 cluster at https://cloud.mongodb.com (M0 runs as a replica set, required for ACID transfers).
 
-1. **Python 3.10+** (verified in this repository with Python 3.14) — install from https://www.python.org/downloads/ (enable **Add Python to PATH** during installation).
-2. **Node.js 18+ LTS or 20+ LTS** (includes `npm`) — install from https://nodejs.org/.
-3. **Git** — for pulling `integration/swarpay-final`.
-4. **MongoDB Atlas account** (free M0 cluster supports replica-set sessions needed for simulated ACID transfers).
-5. **Android device** (for testing physical Camera QR scanning, Microphone recording, and Google Telugu TTS) or **Expo Web** in Chrome/Edge on Windows.
-6. **Optional — BHASHINI Abhilekh Credentials** (only required when testing live speech-to-text transcription via the FastAPI proxy; all app flows remain testable via keyboard, quick buttons, and voice command navigation once text is supplied).
+### 2. Android Phone Preparation
+1. Install **Expo Go** from the Google Play Store (for rapid LAN/tunnel development testing) OR prepare to sideload the built `.apk` (see Section I).
+2. Enable **Telugu (`te-IN`)** offline speech output: Open Android **Settings -> Accessibility (or System -> Languages) -> Text-to-speech output -> Preferred engine (Google Speech Services) -> Install voice data -> Telugu (India)**.
+3. Ensure your Windows laptop and Android phone are on the same Wi-Fi network (for local LAN testing).
 
----
-
-## B. Creating MongoDB Atlas and Configuring Environment Variables
-
-### 1. Create the MongoDB Atlas Cluster
-1. Sign in at https://cloud.mongodb.com and create a free **M0** cluster (M0 clusters run as replica sets, which FastAPI uses for `client.start_session()` transfers).
-2. Go to **Database Access** -> **Add New Database User** -> create a username and password with **Read and write to any database** permissions.
-3. Go to **Network Access** -> **Add IP Address** -> add your current IP address (or `0.0.0.0/0` temporarily for mobile/APK testing).
-4. Go to **Database** -> **Connect** -> **Drivers (Python)** and copy the SRV connection string (`mongodb+srv://...`). Replace `<password>` with your database user password (URL-encode special characters like `@`, `#`, `!` if present).
-
-### 2. Generate a JWT Secret Key
-Run this command in PowerShell to create a strong random secret:
+### 3. Project Installation
+Open PowerShell on your laptop:
 
 ```powershell
-python -c "import secrets; print(secrets.token_hex(32))"
+git clone https://github.com/VaishnaviYerramilli95/FYP.git
+cd FYP
+git checkout integration/swarpay-final
+
+# Python virtual environment & backend packages
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+# Frontend dependencies
+cd frontend
+npm install
+cd ..
 ```
 
-### 3. Create `backend/.env` (Never Commit `.env`)
-Copy the template from [backend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/.env.example):
+---
+
+## B. Backend Startup
+
+### 1. Create `backend/.env`
+Copy [backend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/.env.example) to `backend/.env` (never commit `backend/.env`):
 
 ```powershell
 copy backend\.env.example backend\.env
 ```
 
-Edit `backend/.env` with your actual values:
-
-```env
-MONGODB_URL=mongodb+srv://<username>:<password>@<cluster-url>/?retryWrites=true&w=majority
-DATABASE_NAME=swarpay_db
-JWT_SECRET_KEY=<paste-generated-hex-secret>
-ACCESS_TOKEN_EXPIRE_MINUTES=60
-CORS_ALLOW_ORIGINS=http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006,http://127.0.0.1:19006,http://localhost:3000,http://127.0.0.1:3000
-```
-
-> **Path Reliability Note:** [env_loader.py](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/app/env_loader.py) loads `backend/.env` using an absolute path derived from the `backend/app/` directory, so running Uvicorn from either the repository root (`FYP/`) or inside `backend/` loads `backend/.env` reliably.
-
----
-
-## C. Configuring BHASHINI Speech-to-Text Credentials
-
-When your **BHASHINI Abhilekh** onboarding request (Manager Approval & CEO Approval) is complete on https://bhashini.gov.in / https://anuvaad.bhashini.gov.in, add these variables inside `backend/.env`:
-
-```env
-BHASHINI_USER_ID=<your-bhashini-user-id>
-BHASHINI_ULCA_API_KEY=<your-ulca-api-key>
-BHASHINI_INFERENCE_API_KEY=<your-inference-api-key-if-required>
-BHASHINI_PIPELINE_ID=<your-asr-pipeline-id>
-BHASHINI_PIPELINE_CONFIG_URL=https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline
-BHASHINI_INFERENCE_URL=https://dhruva-api.bhashini.gov.in/services/inference/pipeline
-```
-
-- **Never put BHASHINI keys in `frontend/` or commit them to GitHub.** All speech recognition traffic passes through `POST /voice/asr` on the FastAPI backend.
-- **If BHASHINI approval is still pending:** Leave the BHASHINI variables empty/unconfigured. `GET /voice/status` will safely return `"configured": false`, and `POST /voice/asr` will return HTTP `503` with a clear configuration message rather than faking speech transcription.
-
----
-
-## D. Running the FastAPI Backend
-
-Open PowerShell in the `FYP` repository root:
+Generate a JWT secret key in PowerShell:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Edit `backend/.env` and fill:
+- `MONGODB_URL`: SRV string from Atlas -> **Database -> Connect -> Drivers (Python)**. URL-encode special characters in your password if needed, and allow your PC's IP in Atlas **Network Access**.
+- `DATABASE_NAME`: `swarpay_db`
+- `JWT_SECRET_KEY`: paste the 64-char hex string generated above.
+- `ACCESS_TOKEN_EXPIRE_MINUTES`: `60`
+- `CORS_ALLOW_ORIGINS`: keep the default Expo/Web localhost list or add your web URL.
+- **BHASHINI keys (optional initially):** leave empty until your BHASHINI Abhilekh approval is granted.
+
+> **Path Reliability:** [env_loader.py](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/app/env_loader.py) loads `backend/.env` using an absolute path, so starting Uvicorn from the repository root (`FYP/`) or inside `backend/` works reliably.
+
+### 2. Start FastAPI and Verify Health
+From the `FYP/` root directory with `.venv` active:
+
+```powershell
 uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Verify the backend in your browser or PowerShell:
-
-1. Root info: `http://127.0.0.1:8000/` -> checks official project title and `"status": "Running"`.
-2. App health: `http://127.0.0.1:8000/health` -> `"status": "Healthy"`.
-3. MongoDB health: `http://127.0.0.1:8000/database-health` -> verifies `"database": "Connected"` (`Connected` vs `Disconnected` cleanly).
-4. Voice proxy readiness: `http://127.0.0.1:8000/voice/status` -> shows `supported_languages: ["te", "en"]`, `max_audio_bytes: 5242880`, and `configured: true/false`.
-5. Interactive API docs: `http://127.0.0.1:8000/docs`.
+Verify in your browser on the laptop:
+1. Root endpoint: `http://127.0.0.1:8000/` -> confirms `"status": "Running"` and the official project title.
+2. Backend health: `http://127.0.0.1:8000/health` -> confirms `"status": "Healthy"`.
+3. MongoDB connectivity: `http://127.0.0.1:8000/database-health` -> confirms `"database": "Connected"`. (If `"Disconnected"`, fix `MONGODB_URL` or Atlas IP allowlist before continuing.)
+4. Swagger interactive API docs: `http://127.0.0.1:8000/docs`.
 
 ---
 
-## E. Running the Frontend and Backend Together
+## C. Frontend Startup
 
-In a second PowerShell window, navigate to `frontend/`:
+### 1. Configure `frontend/.env`
+Copy [frontend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/.env.example) to `frontend/.env`:
+
+```powershell
+copy frontend\.env.example frontend\.env
+```
+
+Find your laptop's Wi-Fi IPv4 address if testing on a physical Android phone:
+
+```powershell
+ipconfig
+```
+
+Set `EXPO_PUBLIC_API_BASE_URL` in `frontend/.env`:
+- **Expo Web on same laptop:** `EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000`
+- **Android Emulator:** `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8000`
+- **Physical Android phone via Expo Go on same Wi-Fi:** `EXPO_PUBLIC_API_BASE_URL=http://<YOUR_PC_LAN_IP>:8000` (example: `http://192.168.1.15:8000`)
+
+### 2. Start Expo
+In a second PowerShell window:
 
 ```powershell
 cd frontend
-npm install
-copy .env.example .env
-```
-
-Set `EXPO_PUBLIC_API_BASE_URL` in `frontend/.env` depending on how you are testing:
-
-| Client Environment | Value for `EXPO_PUBLIC_API_BASE_URL` | Notes |
-|---|---|---|
-| Browser / Expo Web on same PC | `http://127.0.0.1:8000` | Fastest way to verify UI + live FastAPI + MongoDB API calls |
-| Android Emulator | `http://10.0.2.2:8000` | `10.0.2.2` maps emulator localhost to your host PC |
-| Physical Android Phone (Expo Go on Wi-Fi) | `http://<YOUR_PC_LAN_IP>:8000` | Find IP with `ipconfig` (e.g., `http://192.168.1.15:8000`); ensure Windows Firewall allows port `8000` |
-| Standalone Android APK (`eas build`) | `https://<your-deployed-or-tunneled-backend>` | Must use reachable HTTPS URL; never `localhost` or `127.0.0.1` |
-
-Start Expo:
-
-```powershell
 npx expo start
 ```
 
-- Press `w` to open on Web, or scan the terminal QR code with **Expo Go** on Android.
+- Press **`w`** to test on Web in Chrome/Edge, OR scan the QR code in the **Expo Go** Android app.
+- **Physical Phone Network Troubleshooting:**
+  - Confirm `uvicorn` was launched with `--host 0.0.0.0` (not `127.0.0.1`).
+  - Open `http://<YOUR_PC_LAN_IP>:8000/health` in your phone's browser first; if it times out, allow port `8000` in Windows Defender Firewall or run an HTTPS tunnel (`cloudflared tunnel --url http://127.0.0.1:8000`) and put that `https://...` URL in `frontend/.env`.
 
 ---
 
-## F. Step-by-Step Feature Testing Checklist
+## D. Feature-by-Feature Manual Testing Checklist
 
-Test each module in order with the live backend running:
+Run this ordered end-to-end test using two demo accounts (**User A** and **User B**):
 
 1. **Welcome & Language Persistence**
-   - Launch app -> verify Welcome screen appears (not straight to Login).
-   - Toggle **తెలుగు** <-> **English** -> verify all headings/buttons update immediately.
-   - Reload the app -> verify selected language persists.
-   - Tap **Listen / వినండి** -> verify Welcome narration reads in the selected language.
-2. **User Registration & Authentication**
-   - Tap **New User – Register**.
-   - Test invalid inputs (short name, non-10-digit mobile, mismatched PIN) -> verify translated validation errors.
-   - Fill valid details, explicitly choose **Personal** or **Business**, enter 4/6-digit PIN -> submit.
-   - Verify 8-step **First-Time Tutorial** opens automatically.
-   - Log out from Profile/Settings and log in via **Existing User – Login** -> verify returning user skips tutorial and lands directly on **Home**.
-3. **8-Step Tutorial & Replay**
-   - Step through **Previous** / **Next** / **Replay Voice** / **Skip Tutorial** / **Finish Tutorial**; verify reopenable from **Guidance**.
-4. **Home Dashboard & Multiple Bank Accounts**
-   - Verify priority order: large **Scan QR & Pay**, **Send Money**, **Check Balance**, **Transaction History**, conditional **Business Summary**, **Help Assistant**, **Guidance / Tutorial**, **Manage Accounts**.
-   - Open **Manage Accounts** -> add a second account with type **Business** -> switch active account back and forth between **Personal** and **Business** -> confirm **Business Summary** tile appears ONLY when a **Business** account is active.
-5. **PIN-Protected Balance Enquiry**
-   - Open **Check Balance** -> confirm balance is hidden by default (`₹ ••••••`).
-   - Enter wrong PIN -> verify clear error and balance remains hidden.
-   - Enter correct PIN -> verify real backend balance reveals and **Speak Balance** reads it aloud only after explicit click.
-6. **Send Money (Simulated UPI)**
-   - Test Contacts lookup, manual 10-digit Mobile entry, and UPI ID lookup (`POST /transactions/lookup`).
-   - Enter amount and optional note -> verify readback & explicit confirmation screen -> verify PIN prompt -> submit (`POST /transactions/send`).
-   - Confirm balance updates immediately on sender & receiver accounts and duplicate submissions are rejected safely.
-7. **Transaction History**
-   - Open **Transaction History** -> verify newest-first sorting and incoming/outgoing badges.
-   - Tap a transaction -> inspect detail view + tap **Speak Summary** in Telugu and English.
-8. **QR Code Scanner & UPI Details**
-   - Tap **Scan QR & Pay** -> grant camera permission -> scan a PhonePe / Google Pay / Paytm QR code (or choose a saved QR image from Gallery).
-   - Verify **QrDetailsScreen** shows extracted Name, UPI ID, Amount (if present), Currency, Note, Status, and classifies **Personal / Business / Unknown** using verified metadata / own-account check without inventing missing bank numbers.
-   - Test scanning non-UPI QR code -> verify clear rejection error.
-   - Tap **Send Money to this UPI ID** -> confirm prefilled **SendMoneyScreen** still requires confirmation and PIN (never auto-pays).
-9. **Business Account Dashboard & End-of-Day Voice Summary**
-   - Switch active account to **Business** -> open **Business Summary**.
-   - Verify Today's Income, Today's Expenses, Today's Net Balance, Transaction Count, and recent transactions load from `GET /business/summary/daily` in IST (`UTC+05:30`).
-   - Tap **Read Summary Aloud** and test Business voice queries.
-   - Switch back to **Personal** -> confirm Business Summary is hidden from Home and shows access restriction if opened directly.
-10. **Telugu & English Voice Assistant & Help Chat**
-    - Open **Voice Assistant** and tap microphone -> grant audio permission.
-    - Without BHASHINI credentials, verify recording stops cleanly and displays the honest server `503` configuration message (never freezes mic lock).
-    - With BHASHINI credentials configured, test Telugu and English commands (`"నా బ్యాలెన్స్ ఎంత?"`, `"రమ్యకు 500 రూపాయలు పంపించు"`, `"ఈరోజు వ్యాపార ఆదాయం ఎంత?"`, etc.).
-    - Open **Help Assistant** -> tap quick topics, type a question, and confirm module shortcut buttons work.
+   - **What to tap:** Open SwarPay freshly -> tap **తెలుగు** -> close/reload app -> reopen.
+   - **Enter:** None.
+   - **Expected result:** App starts on Welcome screen (not straight to Login), all text switches to Telugu script, **తెలుగు** persists across reload, and **Listen / వినండి** speaks in Telugu.
+   - **Failure sign:** App opens on Login immediately, mixes languages, or resets to English after reload.
+
+2. **New User Registration & PIN Security**
+   - **What to tap:** Tap **New User – Register**, select **Personal** explicitly, submit.
+   - **Enter:** Full Name `Ramaiah`, Mobile `9000011111`, PIN `1234`, Confirm PIN `1234`, Account Name `Personal Savings`, Account Number `110022003344`, UPI `ramaiah@swarpay`.
+   - **Expected result:** Backend creates user + linked Personal account, speaks `"Registration successful"` in active language, opens the **8-Step Tutorial**. Atlas shows `pin_hash` (`$argon2id$...`), never plaintext `1234`.
+   - **Failure sign:** Tutorial skipped for first-time user, silent fake registration when backend is off, or plaintext PIN visible anywhere.
+
+3. **8-Step First-Time Tutorial & Replay**
+   - **What to tap:** Tap **Next**, **Previous**, **Replay Voice**, then **Finish Tutorial** (also verify **Skip Tutorial**).
+   - **Enter:** None.
+   - **Expected result:** Navigates across all 8 accessible slides with Telugu/English voice readback, lands on Home on Finish, and remains reopenable later from **Guidance**.
+   - **Failure sign:** Dead buttons, stuck audio playback between slides, or tutorial repeating again on login.
+
+4. **Login & Home Dashboard**
+   - **What to tap:** Open **Profile** -> **Logout** -> **Existing User – Login** -> Login.
+   - **Enter:** Mobile `9000011111`, PIN `1234`. (Also test Show/Hide PIN toggle.)
+   - **Expected result:** Logs in cleanly, skips first-time tutorial, lands on **Home** showing Profile icon & Language switcher top-right, **Scan QR & Pay** prominent tile, **Send Money**, **Check Balance**, **Transaction History**, **Help Assistant**, **Guidance**, **Manage Accounts** — and **NO Business Summary** tile (because active account is Personal).
+   - **Failure sign:** Business Summary shown while Personal account is active.
+
+5. **Multiple Bank Accounts (Explicit Business Selection)**
+   - **What to tap:** Tap **Manage Accounts** -> fill Add Account -> choose **Business** -> **Add Account** -> switch active account between **Personal** and **Business** -> test **Remove Account** confirmation.
+   - **Enter:** Account Name `Ramaiah Kirana`, Account Number `550066007788`, UPI `kirana@swarpay`, Type `Business`.
+   - **Expected result:** New Business account appears in list; switching to Business shows **Business Summary** on Home; switching to Personal hides it again.
+   - **Failure sign:** Business features shown for Personal or accounts failing to update per active selection.
+
+6. **Hidden PIN-Protected Balance Enquiry**
+   - **What to tap:** Tap **Check Balance** -> verify balance displays `₹ ••••••` -> tap **Verify PIN & Reveal Balance** -> tap **Speak Balance**.
+   - **Enter:** PIN `1234` (test wrong PIN `9999` first).
+   - **Expected result:** Wrong PIN keeps balance hidden with an error; correct PIN reveals server balance (`₹1000.00` or current balance), and Speak Balance reads it aloud only when tapped. (Tip: create/seed demo balances for User A/B or use MongoDB Atlas Compass/Dashboard to update test `balance` if needed for larger transfer tests.)
+   - **Failure sign:** Balance visible before PIN, wrong PIN revealing balance, or automatic PIN readback.
+
+7. **Send Money (Contacts, Mobile Number, UPI ID)**
+   - Register a second test account **User B** (Mobile `9000022222`, UPI `ramya@swarpay`) so real lookup & transfers can complete.
+   - **What to tap:** Sign in as User A -> tap **Send Money** -> test recipient via **Mobile Number** (`9000022222`) or **UPI ID** (`ramya@swarpay`) or **Contacts** -> verify recipient -> enter Amount `250` & optional note `Vegetables` -> **Review & Read Aloud** -> **Confirm** -> enter PIN `1234`.
+   - **Expected result:** Lookups show User B's name (`POST /transactions/lookup`); readback speaks recipient and amount; confirmation + PIN are mandatory; after confirmation, sender debit (`-250`) and receiver credit (`+250`) update in MongoDB, followed by spoken confirmation.
+   - **Failure sign:** Transfer executing without confirmation/PIN, wrong account debited, or double debit on double-tap.
+
+8. **Transaction History & Detail Readback**
+   - **What to tap:** Open **Transaction History** -> tap the `₹250` transaction -> tap **Speak Summary** -> close modal.
+   - **Expected result:** Shows newest-first transactions scoped to active account (`Sent` for User A, `Received` for User B), full ID/date/note details, and bilingual spoken summary.
+
+9. **Profile, Settings & Help Assistant**
+   - **What to tap:** Open **Profile** -> verify name/mobile/accounts -> open **Settings** -> toggle language -> open **Help Assistant** -> tap a quick topic & test module shortcut button -> **Logout**.
+   - **Expected result:** Clean navigation, rule-based Help clearly labeled, quick links open target modules, and Logout clears stored JWT session.
 
 ---
 
-## G. How to Verify Security and Safety Rules
+## E. Telugu Voice Testing
 
-- Inspect MongoDB `users` documents in Atlas -> verify `pin_hash` stores `$argon2id$...` and **never** plaintext `pin` or `confirm_pin`.
-- Inspect FastAPI Uvicorn terminal output during login, register, verify-pin, balance, and send money -> verify PINs are never printed in logs.
-- Try calling protected routes without `Authorization: Bearer <token>` -> verify HTTP `401`.
-- Try passing another user's `account_id` or `transaction_id` -> verify HTTP `403`.
-- Try negative/zero transfer amounts or insufficient funds -> verify HTTP `400`/`422` and unchanged account balances.
-- Verify scanning a QR or issuing a voice send-money command never transfers funds without explicit UI confirmation and PIN entry.
-
----
-
-## H. Running All Automated Tests
-
-Run all verification commands from the repository root (`FYP/`):
-
-```powershell
-# 1. Python syntax verification
-$env:PYTHONPATH="."; python -m py_compile backend/app/env_loader.py backend/app/main.py backend/app/database.py backend/app/auth.py backend/app/security.py backend/app/utils.py backend/app/routes/user_routes.py backend/app/routes/bank_account_routes.py backend/app/routes/transaction_routes.py backend/app/routes/business_routes.py backend/app/routes/voice_routes.py backend/app/schemas/user.py backend/app/schemas/bank_account.py backend/app/schemas/transaction.py backend/tests/test_backend_api.py backend/tests/test_business_routes.py backend/tests/test_voice_routes.py migrate_balances.py
-
-# 2. Integrated FastAPI + E2E test suite (uses mocked FakeDb / FakeMongoClient)
-$env:PYTHONPATH="."; python -m pytest backend/tests/test_backend_api.py -v
-
-# 3. Business daily summary & own-account QR HTTP route tests
-$env:PYTHONPATH="."; python backend/tests/test_business_routes.py
-
-# 4. BHASHINI voice proxy HTTP route tests (uses mocked httpx.Client)
-$env:PYTHONPATH="."; python backend/tests/test_voice_routes.py
-```
-
-Run frontend automated tests and build checks inside `frontend/`:
-
-```powershell
-cd frontend
-npm test
-npx tsc --noEmit
-npx expo config --type public
-npx expo export --platform web
-```
+1. **Permissions & Configuration Check:** Verify `GET http://127.0.0.1:8000/voice/status` returns `supported_languages: ["te", "en"]`. Without BHASHINI keys in `backend/.env`, `configured` is `false` and `POST /voice/asr` honestly returns `503` (see Section B to add keys once Abhilekh approves).
+2. **Microphone Test:** Tap the microphone button on **Voice Assistant** or **Home** -> accept Android Microphone permission (`RECORD_AUDIO`). Verify **Cancel** releases the mic immediately without leaking audio locks.
+3. **Example Telugu Commands (test via live mic once BHASHINI is configured, or test command bar / intent parser unit suite):**
+   - `"నా బ్యాలెన్స్ ఎంత?"` -> opens **Balance** screen (never speaks balance without PIN).
+   - `"రమ్యకు ఐదు వందల రూపాయలు పంపించాలి"` -> opens **Send Money** prefilled with amount `500` and asks confirmation (never auto-sends).
+   - `"నా ట్రాన్సాక్షన్స్ చూపించు"` -> opens **Transaction History**.
+   - `"క్యూఆర్ కోడ్ స్కాన్ చేయాలి"` -> opens **Scan QR**.
+   - `"ఈరోజు వ్యాపార ఆదాయం ఎంత?"` -> opens **Business Summary** (if Business account selected).
+   - `"నా ఖాతాలు చూపించు"` / `"సహాయం కావాలి"` / `"ట్యుటోరియల్ మళ్లీ చూపించు"`.
+4. **Native Telugu TTS Check:** Tap **Listen** or **Speak Summary** while language is **తెలుగు**. Confirm Android speaks Telugu using the Google `te-IN` voice pack and does **not** fall back silently to English text-reading.
 
 ---
 
-## I. Building and Testing the Android APK
+## F. QR Testing
 
-Before building an installable `.apk`, follow [ANDROID_BUILD_GUIDE.md](file:///C:/Users/vaish/OneDrive/Desktop/FYP/docs/ANDROID_BUILD_GUIDE.md):
+1. **Generate Safe Sample UPI Test QRs:** Create QR images on your PC (e.g., an offline QR generator or Python `qrcode`) with **only test payloads**:
+   - Standard/PhonePe/Paytm style URI: `upi://pay?pa=ramya@swarpay&pn=Ramya%20Store&cu=INR`
+   - Fixed amount URI: `upi://pay?pa=ramya@swarpay&pn=Ramya%20Store&am=150&cu=INR&tn=Groceries`
+   - Own account URI (matching your logged-in UPI ID): `upi://pay?pa=ramaiah@swarpay&pn=Ramaiah&cu=INR`
+   - Merchant code URI: `upi://pay?pa=shop@paytm&pn=Kirana%20Shop&mc=5411&cu=INR`
+   - Invalid QR: `https://example.com` or plain `"hello world"`
+2. **Camera Scan Test:** Open **Scan QR & Pay** -> allow `CAMERA` permission -> point at QR frame (test Flashlight toggle on/off).
+3. **Gallery Scan Test:** Tap **Choose QR from Gallery** -> allow photos permission -> pick saved test QR image.
+4. **Verify QrDetailsScreen:**
+   - Displays exact `Payee Name`, `UPI ID`, `Amount` (or `Not specified`), `Currency`, `Note`, and `Status: Valid UPI QR`.
+   - Never invents missing Bank Name / IFSC / Mobile / Account Number (displays `Not available`).
+   - Account Type shows **Personal/Business** ONLY when verified by own-account match (`GET /business/qr/own-account-match`) or non-`0000` merchant code (`mc`), otherwise **Unknown**.
+   - Invalid QR displays an error message without opening details.
+   - Verify scanning **never** pays automatically; tapping **Send Money to this UPI ID** pre-fills **SendMoneyScreen** and still requires confirmation + PIN.
 
-1. Ensure `frontend/.env` has a reachable HTTPS `EXPO_PUBLIC_API_BASE_URL` (not `localhost`).
-2. Run:
+---
+
+## G. Business Testing
+
+1. Add or select an active **Business** account (`account_type = "business"`).
+2. Perform 1+ incoming transfer (receive `₹500` into Business account from User B) and 1 outgoing transfer (`₹150` from Business account).
+3. Open **Business Summary** from Home:
+   - Verify **Today's Income** (`₹500.00`), **Today's Expenses** (`₹150.00`), **Net Balance** (`₹350.00`), and **Transactions Today** (`2`) use the current Indian Standard Time (`IST`, `UTC+05:30`) date.
+   - Tap **Read Summary Aloud** in both **English** and **తెలుగు** -> confirm exact spoken income/expenses/net match.
+4. Switch active account to **Personal** -> confirm **Business Summary** disappears from Home and shows access restriction if navigated to manually.
+
+---
+
+## H. Error Testing Scenarios
+
+| Scenario | Trigger | Expected SwarPay Behavior |
+|---|---|---|
+| Wrong PIN | Enter `9999` on Balance or Send Money | Rejects with clear error; Balance remains hidden; Send Money aborts without debit; JWT session stays active |
+| Invalid Mobile Number | Enter `12345` in Register / Login / Send Money | Inline translated validation error (`10 digits required`) before API call |
+| Invalid UPI ID | Enter `invalidupi` without `@` | Inline validation error; lookup/QR rejection prevents submission |
+| Insufficient Balance | Try sending more than active account balance | Backend returns `400`; balances remain unchanged; error spoken/displayed |
+| Network Disconnected | Enable Airplane Mode on phone & tap Balance/Send | Clean "Unable to reach the SwarPay server" error; no crash or freeze |
+| Backend Stopped | Stop `uvicorn` (`Ctrl+C`) & attempt login | Server unreachable error message with retry option |
+| Database Disconnected | Pause cluster / wrong `MONGODB_URL` -> check `/database-health` | Backend returns `"Disconnected"` (`503` on DB routes) cleanly without crashing Uvicorn |
+| Missing BHASHINI Credentials | Tap voice mic when `BHASHINI_*` vars are blank | Recording cleans up and screen shows clear `503` configuration message — never fakes transcription |
+| Invalid QR Code | Scan `https://example.com` | Shows Invalid QR rejection message; never treats URL as UPI payment |
+| Unauthorized API Request | Call `/bank-accounts` or `/business/summary/daily` without `Authorization` header | Returns HTTP `401 Unauthorized` |
+
+---
+
+## I. Android APK Build & Device Testing
+
+See [ANDROID_BUILD_GUIDE.md](file:///C:/Users/vaish/OneDrive/Desktop/FYP/docs/ANDROID_BUILD_GUIDE.md) for full details:
+
+1. Deploy FastAPI (`uvicorn backend.app.main:app --host 0.0.0.0 --port 8000`) behind an HTTPS URL (cloud host or Cloudflare/ngrok tunnel).
+2. Set `frontend/.env`:
+   ```env
+   EXPO_PUBLIC_API_BASE_URL=https://<your-https-backend-domain>
+   ```
+3. Build the installable preview APK via Expo EAS:
    ```powershell
    cd frontend
+   npm install -g eas-cli
    eas login
    eas build -p android --profile preview
    ```
-3. Install the downloaded `.apk` on Android, enable Google Speech Services **Telugu (`te-IN`)** voice output under Android TTS settings, and test physical Camera QR scanning, Microphone recording, and Contacts permissions.
+4. Download the generated `.apk`, install on Android, grant Camera / Microphone / Contacts permissions, enable Telugu (`te-IN`) Google TTS, and repeat Sections D–H on the standalone APK.
 
 ---
 
-## J. Common Troubleshooting
+## J. Troubleshooting
 
-| Symptom | Likely Cause | Fix |
+| Problem | Cause | Solution |
 |---|---|---|
-| `/database-health` says `"Disconnected"` | `backend/.env` missing or Atlas IP not allowlisted | Confirm `backend/.env` exists with `MONGODB_URL`, and add your PC's IP in Atlas Network Access |
-| Simulated transfer returns transaction error on MongoDB | Local standalone MongoDB used instead of replica set | Use MongoDB Atlas (M0+ is already a replica set) because `POST /transactions/send` uses ACID sessions |
-| Android phone gets "Server unreachable" | `EXPO_PUBLIC_API_BASE_URL` set to `localhost` or `127.0.0.1` | Set it to your HTTPS server URL or `http://<LAN_IP>:8000` (with firewall port 8000 open) |
-| Release APK fails HTTP requests | Android 9+ blocks cleartext `http://` in APK builds | Deploy backend with HTTPS (or use Cloudflare Quick Tunnel / ngrok `https://...`) |
-| Voice Assistant shows `503` on `/voice/asr` | BHASHINI credentials pending / not set in `backend/.env` | Add `BHASHINI_USER_ID`, `BHASHINI_ULCA_API_KEY`, `BHASHINI_PIPELINE_ID` once Abhilekh approves |
-| App speaks English or warns Telugu voice unavailable | Phone lacks offline Telugu TTS voice data | Open Android **Settings -> Accessibility -> Text-to-speech output -> Install voice data -> Telugu (India)** |
-| `pytest` blocked by Windows sandbox policy | Executing `pytest.exe` directly in restricted shell | Run `python -m pytest ...` instead of `pytest` |
+| `backend/.env` settings appear ignored | Wrong `.env` path or edits made without restarting Uvicorn | Verify file is `FYP\backend\.env` and restart `uvicorn` cleanly |
+| MongoDB `TransactionNumbers are only allowed on a replica set member` | Running local standalone `mongod` instead of Atlas replica set | Use a MongoDB Atlas cluster (`mongodb+srv://...`) |
+| `MongoDB` connection timeout at startup | PC's public IP missing from Atlas Network Access | Add current IP (or `0.0.0.0/0` during testing) in Atlas -> **Network Access** |
+| Phone fails to connect to PC backend | Used `localhost` in `frontend/.env` or Windows Firewall blocks port `8000` | Use `http://<PC_LAN_IP>:8000` or HTTPS tunnel, and allow TCP `8000` in Windows Firewall |
+| Release APK blocks `http://` requests | Android 9+ forbids cleartext HTTP in release/preview APKs | Deploy backend behind `https://` before running `eas build` |
+| Telugu TTS speaks with English accent or stays silent | Offline Telugu voice pack missing on phone | Download **Telugu (India)** voice data under Android Text-to-Speech settings |
+| `/voice/asr` returns HTTP `503` | BHASHINI credentials pending Abhilekh approval | Add approved `BHASHINI_*` variables to `backend/.env` and restart backend |
+| `pytest` command fails with Access Denied in PowerShell | Executing wrapper executable directly in restricted shell | Run `python -m pytest backend/tests/test_backend_api.py -v` instead |

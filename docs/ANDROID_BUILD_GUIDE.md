@@ -20,6 +20,8 @@ Inspected in [app.json](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/app
 - **EAS Build Profiles ([eas.json](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/eas.json)):**
   - `preview`: `"android": { "buildType": "apk" }` for direct sideloadable Android APK distribution.
   - `production`: `"android": { "buildType": "app-bundle" }`.
+- **Voice & Audio Native Config:** `expo-av` (`~14.0.7`) for `.m4a` audio capture with atomic lock protection in [speechRecognition.ts](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/src/features/voice/speechRecognition.ts), and `expo-speech` (`~12.0.2`) for `te-IN`/`en-IN` narration in [speech.ts](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/src/services/speech.ts).
+- **Current Build Status:** Configuration is verified via `npx expo config --type public`, **not** yet compiled into an `.apk` artifact (requires `eas login` + deployed HTTPS backend URL or local Android SDK/JDK 17).
 
 ---
 

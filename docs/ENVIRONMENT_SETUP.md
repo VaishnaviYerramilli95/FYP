@@ -8,40 +8,24 @@ No actual credentials are stored in Git. Copy the `.env.example` templates local
 
 ## 1. Backend Environment (`backend/.env`)
 
-Template file: [backend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/.env.example)
+Template file: [backend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/.env.example)  
+Loader module: [env_loader.py](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/app/env_loader.py) (resolves `backend/.env` by absolute path regardless of working directory)
 
-| Service / Purpose | Variable Name | Example / Format | Required to Run App? |
-|---|---|---|---|
-| MongoDB Atlas | `MONGODB_URL` | `mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true&w=majority` | Yes for live persistence & transfers (tests run with mocked DB). Loaded reliably via [env_loader.py](file:///C:/Users/vaish/OneDrive/Desktop/FYP/backend/app/env_loader.py) from `backend/.env` regardless of launch working directory. |
-| MongoDB Atlas | `DATABASE_NAME` | `swarpay_db` | Optional (defaults to `swarpay_db`) |
-| JWT Auth | `JWT_SECRET_KEY` | Random 32+ character hex secret | Yes for issuing/verifying JWTs |
-| JWT Auth | `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | Optional (defaults to `60`) |
-| CORS | `CORS_ALLOW_ORIGINS` | Comma-separated Expo/Web URLs | Optional (has localhost Expo defaults) |
-| BHASHINI ASR | `BHASHINI_USER_ID` | Obtained after BHASHINI Abhilekh / ULCA onboarding approval | Optional (app works with keyboard/UI fallback; `/voice/asr` returns `503` until configured) |
-| BHASHINI ASR | `BHASHINI_ULCA_API_KEY` | ULCA API key from BHASHINI developer dashboard | Same as above |
-| BHASHINI ASR | `BHASHINI_INFERENCE_API_KEY` | Optional if auto-fetched via Pipeline Config, or static Dhruva inference key | Same as above |
-| BHASHINI ASR | `BHASHINI_PIPELINE_ID` | Telugu/English ASR Pipeline ID from BHASHINI portal | Same as above |
-| BHASHINI ASR | `BHASHINI_PIPELINE_CONFIG_URL` | `https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline` | Optional (default provided) |
-| BHASHINI ASR | `BHASHINI_INFERENCE_URL` | `https://dhruva-api.bhashini.gov.in/services/inference/pipeline` | Optional (default provided) |
-
-### Where to Obtain Credentials
-
-1. **MongoDB Atlas:** Create an M0 free-tier replica-set cluster at https://cloud.mongodb.com -> configure **Database Access** user + **Network Access** IP allowlist -> copy the **Connect via Driver (Python)** SRV string. Replica-set mode is required for `client.start_session()` ACID transfers in `POST /transactions/send`.
-2. **JWT Secret:** Generate locally via `python -c "import secrets; print(secrets.token_hex(32))"`.
-3. **BHASHINI API (Member 3):** Once your BHASHINI Abhilekh onboarding request (Manager & CEO approvals) is approved on the BHASHINI / ULCA portal (https://bhashini.gov.in / https://anuvaad.bhashini.gov.in), obtain your **User ID**, **ULCA API Key**, and **ASR Pipeline ID** for `te` / `en`.
-
-### Verifying Backend After Adding Credentials
-
-```powershell
-# 1. Start server
-uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
-
-# 2. Check database health (should report Connected)
-curl http://127.0.0.1:8000/database-health
-
-# 3. Check BHASHINI status (configured becomes true)
-curl http://127.0.0.1:8000/voice/status
-```
+| Variable Name | Purpose | Where to Obtain It | Where to Configure It | Mandatory / Optional | Dependent Features |
+|---|---|---|---|---|---|
+| `MONGODB_URL` | MongoDB Atlas replica-set SRV connection string | MongoDB Atlas -> Cluster -> Connect -> Drivers (Python) | `backend/.env` | **Mandatory** for live server persistence (unit tests use mocked `FakeDb`) | All DB reads/writes, `/database-health`, registration, login, accounts, transfers, history, business summary |
+| `DATABASE_NAME` | Target MongoDB database name (default: `swarpay_db`) | Choose name (recommended: `swarpay_db`) | `backend/.env` | Optional | All MongoDB collections (`users`, `bank_accounts`, `transactions`) |
+| `JWT_SECRET_KEY` | HS256 signing secret for authentication tokens | Generate locally via `python -c "import secrets; print(secrets.token_hex(32))"` | `backend/.env` | **Mandatory** for live auth tokens | Login JWT issuance & protected route verification |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT expiration window in minutes (default: `60`) | Chosen policy value | `backend/.env` | Optional | Authenticated session lifetime |
+| `CORS_ALLOW_ORIGINS` | Comma-separated web/Expo origin URLs allowed by CORS | Your local or hosted frontend origin(s) | `backend/.env` | Optional (has localhost `8081`/`19006`/`3000` defaults) | Expo Web & browser API calls |
+| `BHASHINI_USER_ID` | BHASHINI account identifier for ULCA/Dhruva requests | BHASHINI / ULCA portal after Abhilekh approval (https://bhashini.gov.in) | `backend/.env` | Optional (returns `503` until set) | Live Telugu/English Speech-to-Text (`POST /voice/asr`) |
+| `BHASHINI_ULCA_API_KEY` | ULCA authentication key for pipeline config & inference | BHASHINI / ULCA developer dashboard | `backend/.env` | Optional (returns `503` until set) | Live Speech-to-Text (`POST /voice/asr`) |
+| `BHASHINI_INFERENCE_API_KEY` | Optional static Dhruva inference authorization value | BHASHINI / ULCA portal (if not auto-fetched via pipeline config) | `backend/.env` | Optional | Live Speech-to-Text (`POST /voice/asr`) |
+| `BHASHINI_PIPELINE_ID` | Target ASR pipeline identifier for `te` / `en` | BHASHINI / ULCA pipeline catalog | `backend/.env` | Optional (returns `503` until set) | Live Speech-to-Text (`POST /voice/asr`) |
+| `BHASHINI_PIPELINE_CONFIG_URL` | ULCA pipeline config endpoint URL | Default prefilled: `https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline` | `backend/.env` | Optional | Live Speech-to-Text (`POST /voice/asr`) |
+| `BHASHINI_INFERENCE_URL` | Fallback Dhruva inference endpoint URL | Default prefilled: `https://dhruva-api.bhashini.gov.in/services/inference/pipeline` | `backend/.env` | Optional | Live Speech-to-Text (`POST /voice/asr`) |
+| `VOICE_RATE_LIMIT_MAX_REQUESTS` | Max `/voice/asr` requests per user/IP window (default: `20`) | Chosen threshold for single-process deployment | `backend/.env` | Optional | `/voice/asr` sliding-window rate limiter |
+| `VOICE_RATE_LIMIT_WINDOW_SECONDS` | Sliding-window duration in seconds (default: `60`) | Chosen threshold for single-process deployment | `backend/.env` | Optional | `/voice/asr` sliding-window rate limiter |
 
 ---
 
@@ -49,10 +33,8 @@ curl http://127.0.0.1:8000/voice/status
 
 Template file: [frontend/.env.example](file:///C:/Users/vaish/OneDrive/Desktop/FYP/frontend/.env.example)
 
-| Variable Name | Target Environment | Value |
-|---|---|---|
-| `EXPO_PUBLIC_API_BASE_URL` | Expo Web (same machine) | `http://127.0.0.1:8000` |
-| `EXPO_PUBLIC_API_BASE_URL` | Android Emulator | `http://10.0.2.2:8000` |
-| `EXPO_PUBLIC_API_BASE_URL` | Physical Android Device / EAS APK | Deployed `https://<your-api-domain>` (recommended) or `http://<LAN_IP>:8000` (over local dev tunnel/dev-client) |
+| Variable Name | Purpose | Where to Obtain / Choose Value | Where to Configure It | Mandatory / Optional | Dependent Features |
+|---|---|---|---|---|---|
+| `EXPO_PUBLIC_API_BASE_URL` | Base URL of the running FastAPI backend (no trailing slash) | **Web:** `http://127.0.0.1:8000` <br> **Android Emulator:** `http://10.0.2.2:8000` <br> **Wi-Fi Phone:** `http://<PC_LAN_IP>:8000` <br> **Release/Preview APK:** Deployed `https://<your-api-domain>` | `frontend/.env` (or EAS Build environment variables) | **Mandatory** for live backend API calls | All API requests (`api.ts`): auth, accounts, balance, transfers, history, business, QR match, voice ASR |
 
-> **Important:** Standalone Android release/preview APKs built for physical devices must NEVER point to `localhost` or `127.0.0.1`. Always configure a reachable HTTPS backend URL (or ngrok/Cloudflare Tunnel HTTPS URL during demos) before running `eas build`!
+> **Important for Android APKs:** Never use `localhost` or `127.0.0.1` in `EXPO_PUBLIC_API_BASE_URL` when building an Android APK. Android `targetSdkVersion 34` (Expo SDK 51) also blocks cleartext `http://` traffic in release/preview APKs, so configure a live `https://` backend URL before running `eas build`.

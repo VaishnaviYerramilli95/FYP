@@ -20,7 +20,7 @@
                                   | HTTPS / REST JSON + Bearer JWT
                                   v
 +-------------------------------------------------------------------+
-| FastAPI Application (backend/app/main.py)                         |
+| FastAPI Application (backend/app/main.py + env_loader.py)          |
 |  - user_routes.py         (/users/register, /login, /verify-pin,  |
 |                            /me)                                   |
 |  - bank_account_routes.py (/bank-accounts/*, /accounts/balance)   |
