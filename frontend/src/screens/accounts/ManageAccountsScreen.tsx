@@ -27,7 +27,6 @@ export const ManageAccountsScreen: React.FC<
   const {
     accounts,
     activeAccount,
-    backendSyncPending,
     ownerScopeKey,
     addAccount,
     selectActiveAccount,
@@ -130,10 +129,6 @@ export const ManageAccountsScreen: React.FC<
           <Ionicons name="shield-checkmark-outline" size={16} color={COLORS.primaryDark} />
           <Text style={styles.scopePillText}>{t.accounts.ownerIsolatedNotice}</Text>
         </View>
-      ) : null}
-
-      {backendSyncPending ? (
-        <ErrorMessage variant="warning" message={t.accounts.pendingBackendBanner} />
       ) : null}
 
       <VoiceActionButton
@@ -378,7 +373,6 @@ export const ManageAccountsScreen: React.FC<
                       : t.accounts.ownerIsolatedNotice}
                   </Text>
                 </View>
-                <Text style={styles.simulatedNote}>{t.accounts.detailsSimulatedNotice}</Text>
               </View>
             ) : null}
             <PrimaryButton
@@ -634,11 +628,6 @@ const styles = StyleSheet.create({
   detailValue: {
     ...TYPOGRAPHY.subheading,
     fontSize: 16,
-  },
-  simulatedNote: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.warning,
-    marginTop: SPACING.sm,
   },
   closeModalBtn: {
     width: '100%',

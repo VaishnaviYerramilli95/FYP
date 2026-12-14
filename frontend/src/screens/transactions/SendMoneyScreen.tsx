@@ -39,7 +39,7 @@ import {
   validateUpiId,
 } from '../../utils/validation';
 
-type RecipientMethod = 'contacts' | 'mobile' | 'upi' | 'email';
+type RecipientMethod = 'contacts' | 'mobile' | 'upi';
 
 interface ContactChoice {
   id: string;
@@ -66,11 +66,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
 
   const initialMethod: RecipientMethod = params?.recipientUpiId
     ? 'upi'
-    : params?.recipientPhone
-      ? 'mobile'
-      : params?.recipientEmail
-        ? 'email'
-        : 'mobile';
+    : 'mobile';
 
   const [method, setMethod] = useState<RecipientMethod>(initialMethod);
   const [selectedContactName, setSelectedContactName] = useState(
@@ -81,9 +77,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   );
   const [recipientUpi, setRecipientUpi] = useState(
     params?.recipientUpiId || ''
-  );
-  const [recipientEmail, setRecipientEmail] = useState(
-    params?.recipientEmail || ''
   );
   const [verifiedRecipientName, setVerifiedRecipientName] = useState<string | null>(
     params?.recipientName || null
@@ -108,17 +101,12 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     }
     const nextMethod: RecipientMethod = params.recipientUpiId
       ? 'upi'
-      : params.recipientPhone
-        ? 'mobile'
-        : params.recipientEmail
-          ? 'email'
-          : 'mobile';
+      : 'mobile';
     setMethod(nextMethod);
     setSelectedContactName(params.recipientName || '');
     setVerifiedRecipientName(params.recipientName || null);
     setRecipientUpi(params.recipientUpiId || '');
     setRecipientMobile(params.recipientPhone || '');
-    setRecipientEmail(params.recipientEmail || '');
     setAmount(params.presetAmount || '');
     setDescription(params.note || '');
     setPin('');
@@ -138,11 +126,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       return labelName
         ? `${labelName} (${recipientUpi.trim()})`
         : recipientUpi.trim();
-    }
-    if (method === 'email') {
-      return labelName
-        ? `${labelName} (${recipientEmail.trim()})`
-        : recipientEmail.trim();
     }
     if (labelName) {
       return `${labelName} (${recipientMobile})`;
@@ -218,15 +201,12 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         setError(mobileErr);
         return;
       }
-    } else if (method === 'upi') {
+    } else {
       const upiErr = validateUpiId(recipientUpi, t.validation);
       if (upiErr) {
         setError(upiErr);
         return;
       }
-    } else if (!recipientEmail.trim() || !recipientEmail.includes('@')) {
-      setError(t.validation.invalidEmail);
-      return;
     }
 
     const numericAmount = Number.parseFloat(amount);
@@ -240,15 +220,10 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         const lookup = await transactionService.lookupRecipient(
           method === 'upi'
             ? { upi_id: recipientUpi.trim() }
-            : method === 'email'
-              ? { email: recipientEmail.trim().toLowerCase() }
-              : { phone: recipientMobile.trim() }
+            : { phone: recipientMobile.trim() }
         );
         if (lookup.found) {
           setVerifiedRecipientName(lookup.full_name);
-          if (lookup.email && !recipientEmail) {
-            setRecipientEmail(lookup.email);
-          }
         }
       } catch (err) {
         const apiErr = err as ApiError;
@@ -323,16 +298,8 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
 
       if (method === 'upi') {
         payload.receiver_upi_id = recipientUpi.trim();
-        if (recipientEmail.trim().includes('@')) {
-          payload.receiver_email = recipientEmail.trim().toLowerCase();
-        }
-      } else if (method === 'mobile' || method === 'contacts') {
-        payload.receiver_phone = recipientMobile.trim();
-        if (recipientEmail.trim().includes('@')) {
-          payload.receiver_email = recipientEmail.trim().toLowerCase();
-        }
       } else {
-        payload.receiver_email = recipientEmail.trim().toLowerCase();
+        payload.receiver_phone = recipientMobile.trim();
       }
 
       const response = await transactionService.sendMoney(payload);
@@ -346,11 +313,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       resetIdempotencyKey();
     } catch (err) {
       const apiErr = err as ApiError;
-      if (apiErr.status === 422 && method !== 'email') {
-        setError(t.sendMoney.recipientEmailRequiredForBackend);
-      } else {
-        setError(apiErr.message || t.sendMoney.transferFailedError);
-      }
+      setError(apiErr.message || t.sendMoney.transferFailedError);
     } finally {
       setSubmitting(false);
     }
@@ -359,8 +322,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   const missingRecipientHint =
     params?.recipientName &&
     !recipientMobile.trim() &&
-    !recipientUpi.trim() &&
-    !recipientEmail.trim()
+    !recipientUpi.trim()
       ? `${t.sendMoney.selectedRecipientLabel}: ${params.recipientName}. ${t.voice.sendMoneyMissingRecipient}`
       : null;
 
@@ -400,7 +362,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                   { key: 'contacts', label: t.sendMoney.methodContacts },
                   { key: 'mobile', label: t.sendMoney.methodMobile },
                   { key: 'upi', label: t.sendMoney.methodUpi },
-                  { key: 'email', label: t.sendMoney.methodEmail },
                 ] as const
               ).map((tab) => (
                 <TouchableOpacity
@@ -448,7 +409,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     setRecipientMobile(normalizeDigits(text).slice(0, 10));
                     setSelectedContactName('');
                     setVerifiedRecipientName(null);
-                    setRecipientEmail('');
                     resetIdempotencyKey();
                   }}
                   keyboardType="phone-pad"
@@ -470,7 +430,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     setRecipientMobile(val);
                     setSelectedContactName('');
                     setVerifiedRecipientName(null);
-                    setRecipientEmail('');
                     resetIdempotencyKey();
                   }}
                   formatReadback={(val) =>
@@ -488,7 +447,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onChangeText={(text) => {
                   setRecipientMobile(normalizeDigits(text).slice(0, 10));
                   setVerifiedRecipientName(null);
-                  setRecipientEmail('');
                   resetIdempotencyKey();
                 }}
                 keyboardType="phone-pad"
@@ -509,7 +467,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onVoiceValue={(val) => {
                   setRecipientMobile(val);
                   setVerifiedRecipientName(null);
-                  setRecipientEmail('');
                   resetIdempotencyKey();
                 }}
                 formatReadback={(val) =>
@@ -526,7 +483,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onChangeText={(text) => {
                   setRecipientUpi(text);
                   setVerifiedRecipientName(null);
-                  setRecipientEmail('');
                   resetIdempotencyKey();
                 }}
                 autoCapitalize="none"
@@ -541,30 +497,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 }}
                 onVoiceValue={(val) => {
                   setRecipientUpi(val);
-                  setVerifiedRecipientName(null);
-                  setRecipientEmail('');
-                  resetIdempotencyKey();
-                }}
-              />
-            ) : null}
-
-            {method === 'email' ? (
-              <InputField
-                label={t.sendMoney.emailInputLabel}
-                placeholder={t.sendMoney.emailInputPlaceholder}
-                value={recipientEmail}
-                onChangeText={(text) => {
-                  setRecipientEmail(text);
-                  setVerifiedRecipientName(null);
-                  resetIdempotencyKey();
-                }}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                leftIcon="mail-outline"
-                speakOnBlur
-                enableVoiceInput
-                onVoiceValue={(val) => {
-                  setRecipientEmail(val.replace(/\s+/g, '').toLowerCase());
                   setVerifiedRecipientName(null);
                   resetIdempotencyKey();
                 }}
@@ -757,7 +689,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     setSelectedContactName(item.name);
                     setVerifiedRecipientName(item.name);
                     setRecipientMobile(item.phone);
-                    setRecipientEmail('');
                     setContactsModalOpen(false);
                     resetIdempotencyKey();
                   }}

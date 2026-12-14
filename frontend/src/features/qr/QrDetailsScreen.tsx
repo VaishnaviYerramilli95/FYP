@@ -127,7 +127,6 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
     navigation.navigate('SendMoney', {
       recipientUpiId: recipient.upiId,
       recipientPhone: recipient.phone,
-      recipientEmail: recipient.email,
       recipientName: recipient.merchantName,
       presetAmount: recipient.presetAmount,
       note: recipient.note,

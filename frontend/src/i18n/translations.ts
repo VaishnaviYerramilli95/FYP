@@ -26,7 +26,6 @@ export interface TranslationDictionary {
     telugu: string;
     logout: string;
     demoModeBanner: string;
-    simulatedMvpNotice: string;
     listenInstructions: string;
     speaking: string;
     stopVoice: string;
@@ -110,7 +109,6 @@ export interface TranslationDictionary {
     accountNameRequired: string;
     simulatedAccRequired: string;
     invalidAmount: string;
-    invalidEmail: string;
     invalidUpi: string;
   };
   tutorial: {
@@ -151,7 +149,6 @@ export interface TranslationDictionary {
   accounts: {
     screenTitle: string;
     subtitle: string;
-    pendingBackendBanner: string;
     activeBadge: string;
     selectButton: string;
     detailsButton: string;
@@ -166,7 +163,6 @@ export interface TranslationDictionary {
     detailsNumberLabel: string;
     detailsUpiLabel: string;
     detailsStatusLabel: string;
-    detailsSimulatedNotice: string;
     emptyList: string;
     voiceSummaryPrefix: string;
     readAccountsAloud: string;
@@ -198,7 +194,6 @@ export interface TranslationDictionary {
     methodContacts: string;
     methodMobile: string;
     methodUpi: string;
-    methodEmail: string;
     pickFromContactsBtn: string;
     contactsDeniedError: string;
     contactsUnavailableWeb: string;
@@ -209,8 +204,6 @@ export interface TranslationDictionary {
     mobileInputPlaceholder: string;
     upiInputLabel: string;
     upiInputPlaceholder: string;
-    emailInputLabel: string;
-    emailInputPlaceholder: string;
     amountLabel: string;
     amountPlaceholder: string;
     noteLabel: string;
@@ -229,7 +222,6 @@ export interface TranslationDictionary {
     viewHistoryButton: string;
     processingMessage: string;
     demoBlockedError: string;
-    recipientEmailRequiredForBackend: string;
     pinVerificationPendingError: string;
     transferFailedError: string;
     recipientVerifiedPrefix: string;
@@ -484,9 +476,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       telugu: 'తెలుగు',
       logout: 'Logout',
       demoModeBanner:
-        'Demo UI Preview Mode (Not authenticated with backend). Placeholder flows are active without fake data.',
-      simulatedMvpNotice:
-        'Simulated Academic MVP – No real bank credentials or real money transfers.',
+        'Preview Mode: Sign in with your account to use live features.',
       listenInstructions: 'Listen to Instructions',
       speaking: 'Speaking...',
       stopVoice: 'Stop Voice',
@@ -530,29 +520,29 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       newUserLinkAction: 'Register Here',
       registerTitle: 'Create SwarPay Account',
       registerSubtitle:
-        'Enter your details, set a secret PIN, and add your first simulated bank account.',
+        'Enter your details, set a secret PIN, and add your first account.',
       fullNameLabel: 'Full Name',
       fullNamePlaceholder: 'Enter your full name',
       createPinLabel: 'Create App PIN',
       createPinPlaceholder: '4 or 6 numeric digits',
       confirmPinLabel: 'Confirm App PIN',
       confirmPinPlaceholder: 'Re-enter your PIN',
-      initialAccountSectionTitle: 'Initial Simulated Bank Account',
+      initialAccountSectionTitle: 'Initial Bank Account',
       initialAccountSectionHint:
         'Bank accounts are separate from your profile. Account type belongs to each account. Do not enter real bank numbers.',
       accountNameLabel: 'Account Display Name',
       accountNamePlaceholder: 'e.g. My Savings or Kirana Shop',
       accountTypeLabel: 'Account Type',
-      simulatedAccNumberLabel: 'Simulated Account Identifier',
-      simulatedAccNumberPlaceholder: 'Enter 8–12 digit demo number',
-      generateDemoAccountBtn: 'Generate Demo Account ID',
-      mockUpiLabel: 'Mock UPI ID (Optional)',
+      simulatedAccNumberLabel: 'Account Identifier',
+      simulatedAccNumberPlaceholder: 'Enter 8–12 digit identifier',
+      generateDemoAccountBtn: 'Generate Account ID',
+      mockUpiLabel: 'UPI ID (Optional)',
       mockUpiPlaceholder: 'e.g. 9876543210@swarpay',
       registerButton: 'Create Account',
       creatingAccount: 'Creating your account...',
       registerSuccessTitle: 'Registration Successful',
       registerSuccessMessage:
-        'Your SwarPay profile and initial simulated account are ready. Next, let us walk through a quick guided tutorial.',
+        'Your SwarPay profile and initial account are ready. Next, let us walk through a quick guided tutorial.',
       registerSuccessSpeech:
         'Registration successful. Welcome to SwarPay. Opening your guided tutorial.',
       continueToTutorial: 'Start Guided Tutorial',
@@ -561,7 +551,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loginVoicePrompt:
         'Enter your ten digit mobile number and your secret four or six digit PIN, then tap Login.',
       registerVoicePrompt:
-        'Enter your full name, mobile number, and create a secret PIN. Then enter a simulated account name and choose Personal or Business.',
+        'Enter your full name, mobile number, and create a secret PIN. Then enter an account name and choose Personal or Business.',
       showLabel: 'Show',
       hideLabel: 'Hide',
       loginFailedError: 'Login could not be completed. Please try again.',
@@ -584,7 +574,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       simulatedAccRequired:
         'Please enter or generate a simulated account identifier (at least 4 digits).',
       invalidAmount: 'Enter a valid amount greater than zero.',
-      invalidEmail: 'Enter a valid email address.',
       invalidUpi: 'Enter a valid UPI ID (example: name@swarpay).',
     },
     tutorial: {
@@ -691,27 +680,23 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     accounts: {
       screenTitle: 'Manage Accounts',
       subtitle:
-        'Add multiple simulated bank accounts and switch between Personal and Business accounts.',
-      pendingBackendBanner:
-        'Demo accounts are linked to your signed-in SwarPay profile.',
+        'Add multiple bank accounts and switch between Personal and Business accounts.',
       activeBadge: 'ACTIVE',
       selectButton: 'Set Active',
       detailsButton: 'Details',
       removeButton: 'Remove',
-      addAccountTitle: 'Add Simulated Bank Account',
+      addAccountTitle: 'Add Bank Account',
       addAccountButton: 'Add Account',
       confirmRemoveTitle: 'Remove Account?',
       confirmRemoveMessage:
-        'Are you sure you want to remove this simulated account?',
+        'Are you sure you want to remove this account?',
       detailsModalTitle: 'Account Details',
       detailsNameLabel: 'Account Name',
       detailsTypeLabel: 'Account Type',
       detailsNumberLabel: 'Masked Account Number',
-      detailsUpiLabel: 'Simulated UPI ID',
+      detailsUpiLabel: 'UPI ID',
       detailsStatusLabel: 'Ownership & Status',
-      detailsSimulatedNotice:
-        'Simulated academic account. No real bank funds or credentials are stored.',
-      emptyList: 'No simulated accounts added yet. Add one below.',
+      emptyList: 'No accounts added yet. Add one below.',
       voiceSummaryPrefix: 'Active account is',
       readAccountsAloud: 'Read Active Account Aloud',
       ownerIsolatedNotice: 'Scoped to signed-in profile',
@@ -727,11 +712,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       revealButton: 'Verify PIN & Reveal Balance',
       hideButton: 'Hide Balance',
       speakBalanceButton: 'Speak Balance Aloud',
-      balanceSpeechPrefix: 'Available simulated balance for',
+      balanceSpeechPrefix: 'Available balance for',
       pendingMessage:
         'Unable to verify your PIN and fetch the account balance right now.',
       demoOrAuthMessage:
-        'Demo Preview Mode: Sign in with an authenticated backend account to fetch live balance.',
+        'Sign in with your account to view live balance.',
       checkingMessage: 'Verifying PIN & fetching balance from SwarPay server...',
       voicePending:
         'Balance enquiry requires backend authentication and balance API integration.',
@@ -740,14 +725,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     sendMoney: {
       screenTitle: 'Send Money',
       simulatedUpiBanner:
-        'Simulated UPI Academic Project — No real bank transfer or real money movement is performed.',
+        'Simulated Academic Application — No real money is transferred.',
       backendLimitNote:
-        'Send money using Contacts, Mobile Number, UPI ID, or compatibility Email. Review details and verify your PIN before confirming.',
+        'Send money using Contacts, Mobile Number, or UPI ID. Review details and verify your PIN before confirming.',
       recipientMethodLabel: 'Choose Recipient Method',
       methodContacts: 'Contacts',
       methodMobile: 'Mobile',
       methodUpi: 'UPI ID',
-      methodEmail: 'Email (Compatibility)',
       pickFromContactsBtn: 'Choose from Phone Contacts',
       contactsDeniedError:
         'Contacts permission was denied. Please grant permission or enter the mobile number / UPI ID manually.',
@@ -760,8 +744,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       mobileInputPlaceholder: 'Enter 10-digit mobile number',
       upiInputLabel: 'Recipient UPI ID',
       upiInputPlaceholder: 'e.g. shop@swarpay',
-      emailInputLabel: 'Recipient Email (Legacy Compatibility)',
-      emailInputPlaceholder: 'receiver@example.com',
       amountLabel: 'Amount (₹)',
       amountPlaceholder: 'Enter amount (e.g. 250)',
       noteLabel: 'Note (Optional)',
@@ -779,13 +761,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       confirmAndPayButton: 'Confirm & Pay',
       editDetailsButton: 'Edit Details',
       viewHistoryButton: 'View Transaction History',
-      processingMessage: 'Verifying PIN and processing simulated transfer...',
+      processingMessage: 'Verifying PIN and processing transfer...',
       demoBlockedError:
-        'Demo Preview Mode: Cannot confirm simulated payment without an authenticated backend session.',
-      recipientEmailRequiredForBackend:
-        'Unable to verify the recipient right now. Check the details and try again.',
+        'Please sign in with an authenticated account to complete payments.',
       pinVerificationPendingError:
-        'PIN verification is required before submitting a simulated transfer.',
+        'PIN verification is required before submitting a transfer.',
       transferFailedError: 'Transfer could not be completed. Please try again.',
       recipientVerifiedPrefix: 'Verified recipient',
       voiceFieldPrompt:
@@ -794,7 +774,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     history: {
       screenTitle: 'Transaction History',
       demoNotice:
-        'Demo Preview Mode: No fake transactions are shown. Sign in with a verified backend session to fetch GET /transactions/history.',
+        'Sign in with your account to view transaction history.',
       emptyState: 'No transactions found yet.',
       sentBadge: 'SENT',
       receivedBadge: 'RECEIVED',
@@ -819,7 +799,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       subtitle:
         'Daily Income, Expenses & Net Balance for Active Business Account',
       demoNotice:
-        'Demo Preview Mode: Sign in with a verified Business account to query GET /business/summary/daily.',
+        'Sign in with a Business account to view business summary details.',
       notBusinessNotice:
         'Business Summary is available only when the currently selected account is a Business account.',
       accessRestrictedTitle: 'Business Account Required',
@@ -1057,15 +1037,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     profile: {
       screenTitle: 'My Profile',
-      demoProfileLabel: 'Demo Preview Profile',
+      demoProfileLabel: 'Preview Profile',
       authProfileLabel: 'Authenticated Profile',
       demoNotice:
-        'Demo Preview Mode: Sign in with a verified backend session to load profile data from GET /users/me.',
+        'Sign in with your account to load profile details.',
       mobileLabel: 'Mobile Number',
       emailLabel: 'Email',
-      activeAccountLabel: 'Active Simulated Account',
+      activeAccountLabel: 'Active Account',
       availableTypesLabel: 'Available Account Types',
-      allAccountsLabel: 'Linked Simulated Accounts',
+      allAccountsLabel: 'Linked Accounts',
       manageAccountsButton: 'Manage Bank Accounts',
       replayTutorialButton: 'Replay Guided Tutorial',
       refreshButton: 'Refresh Profile',
@@ -1120,9 +1100,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       telugu: 'తెలుగు',
       logout: 'లాగౌట్',
       demoModeBanner:
-        'డెమో UI ప్రివ్యూ మోడ్ (బ్యాకెండ్ లాగిన్ కాలేదు). నకిలీ డేటా లేకుండా స్క్రీన్‌లను చూడవచ్చు.',
-      simulatedMvpNotice:
-        'విద్యాపరమైన డెమో యాప్ – నిజమైన బ్యాంకు వివరాలు లేదా నిజమైన డబ్బు పంపబడదు.',
+        'ప్రివ్యూ మోడ్: పూర్తి సేవల కోసం మీ ఖాతాతో లాగిన్ అవ్వండి.',
       listenInstructions: 'సూచనలు వినండి',
       speaking: 'మాట్లాడుతోంది...',
       stopVoice: 'మాట ఆపండి',
@@ -1166,23 +1144,23 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       newUserLinkAction: 'ఇక్కడ రిజిస్టర్ అవ్వండి',
       registerTitle: 'స్వర్‌పే ఖాతా సృష్టించండి',
       registerSubtitle:
-        'మీ వివరాలు, రహస్య పిన్ మరియు మొదటి డెమో బ్యాంకు ఖాతా వివరాలు నమోదు చేయండి.',
+        'మీ వివరాలు, రహస్య పిన్ మరియు మొదటి బ్యాంకు ఖాతా వివరాలు నమోదు చేయండి.',
       fullNameLabel: 'పూర్తి పేరు',
       fullNamePlaceholder: 'మీ పూర్తి పేరు నమోదు చేయండి',
       createPinLabel: 'కొత్త పిన్ సృష్టించండి',
       createPinPlaceholder: '4 లేదా 6 అంకెల పిన్',
       confirmPinLabel: 'పిన్ నిర్ధారించండి',
       confirmPinPlaceholder: 'పిన్ మళ్ళీ నమోదు చేయండి',
-      initialAccountSectionTitle: 'మొదటి డెమో బ్యాంకు ఖాతా వివరాలు',
+      initialAccountSectionTitle: 'మొదటి బ్యాంకు ఖాతా వివరాలు',
       initialAccountSectionHint:
         'బ్యాంకు ఖాతాలు మీ ప్రొఫైల్ నుండి వేరుగా ఉంటాయి. ఖాతా రకం ప్రతి బ్యాంకు ఖాతాకు ఉంటుంది. నిజమైన బ్యాంకు నంబర్లు ఇవ్వకండి.',
       accountNameLabel: 'ఖాతా పేరు',
       accountNamePlaceholder: 'ఉదా: నా పొదుపు ఖాతా లేదా కిరాణా షాప్',
       accountTypeLabel: 'ఖాతా రకం',
-      simulatedAccNumberLabel: 'డెమో ఖాతా నంబర్',
-      simulatedAccNumberPlaceholder: '8–12 అంకెల డెమో నంబర్',
-      generateDemoAccountBtn: 'డెమో ఖాతా ID తయారు చేయండి',
-      mockUpiLabel: 'డెమో UPI ID (ఐచ్ఛికం)',
+      simulatedAccNumberLabel: 'ఖాతా గుర్తింపు నంబర్',
+      simulatedAccNumberPlaceholder: '8–12 అంకెల నంబర్ నమోదు చేయండి',
+      generateDemoAccountBtn: 'ఖాతా ID తయారు చేయండి',
+      mockUpiLabel: 'UPI ID (ఐచ్ఛికం)',
       mockUpiPlaceholder: 'ఉదా: 9876543210@swarpay',
       registerButton: 'ఖాతా సృష్టించండి',
       creatingAccount: 'మీ ఖాతా తయారవుతోంది...',
@@ -1197,7 +1175,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loginVoicePrompt:
         'మీ పది అంకెల మొబైల్ నంబర్ మరియు నాలుగు లేదా ఆరు అంకెల పిన్ నమోదు చేసి లాగిన్ నొక్కండి.',
       registerVoicePrompt:
-        'మీ పూర్తి పేరు, మొబైల్ నంబర్, పిన్ మరియు మొదటి డెమో బ్యాంకు ఖాతా వివరాలు నమోదు చేయండి.',
+        'మీ పూర్తి పేరు, మొబైల్ నంబర్, పిన్ మరియు మొదటి బ్యాంకు ఖాతా వివరాలు నమోదు చేయండి.',
       showLabel: 'చూపించు',
       hideLabel: 'దాచు',
       loginFailedError: 'లాగిన్ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
@@ -1220,7 +1198,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       simulatedAccRequired:
         'కనీసం 4 అంకెల డెమో ఖాతా నంబర్ నమోదు చేయండి లేదా తయారు చేయండి.',
       invalidAmount: 'సున్నా కంటే ఎక్కువ సరైన మొత్తం నమోదు చేయండి.',
-      invalidEmail: 'సరైన ఈమెయిల్ చిరునామా నమోదు చేయండి.',
       invalidUpi: 'సరైన UPI ID నమోదు చేయండి (ఉదా: name@swarpay).',
     },
     tutorial: {
@@ -1327,27 +1304,23 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     accounts: {
       screenTitle: 'ఖాతాల నిర్వహణ',
       subtitle:
-        'అనేక డెమో బ్యాంకు ఖాతాలను జతచేసి వ్యక్తిగతం లేదా వ్యాపారం ఎంచుకోండి.',
-      pendingBackendBanner:
-        'డెమో ఖాతాలు మీ సైన్-ఇన్ చేసిన స్వర్‌పే ప్రొఫైల్‌కు అనుసంధానం చేయబడ్డాయి.',
+        'అనేక బ్యాంకు ఖాతాలను జతచేసి వ్యక్తిగతం లేదా వ్యాపారం ఎంచుకోండి.',
       activeBadge: 'చురుకుగా ఉంది',
       selectButton: 'ఎంచుకోండి',
       detailsButton: 'వివరాలు',
       removeButton: 'తొలగించండి',
-      addAccountTitle: 'కొత్త డెమో బ్యాంకు ఖాతా జతచేయండి',
+      addAccountTitle: 'కొత్త బ్యాంకు ఖాతా జతచేయండి',
       addAccountButton: 'ఖాతా జతచేయండి',
       confirmRemoveTitle: 'ఖాతా తొలగించాలా?',
       confirmRemoveMessage:
-        'మీరు ఈ డెమో ఖాతాను ఖచ్చితంగా తొలగించాలనుకుంటున్నారా?',
+        'మీరు ఈ ఖాతాను ఖచ్చితంగా తొలగించాలనుకుంటున్నారా?',
       detailsModalTitle: 'ఖాతా వివరాలు',
       detailsNameLabel: 'ఖాతా పేరు',
       detailsTypeLabel: 'ఖాతా రకం',
       detailsNumberLabel: 'దాచిన ఖాతా నంబర్',
-      detailsUpiLabel: 'డెమో UPI ID',
+      detailsUpiLabel: 'UPI ID',
       detailsStatusLabel: 'యాజమాన్యం & స్థితి',
-      detailsSimulatedNotice:
-        'ఇది విద్యాపరమైన డెమో ఖాతా మాత్రమే. నిజమైన బ్యాంకు డబ్బు లేదా వివరాలు నిల్వ చేయబడవు.',
-      emptyList: 'ఇంకా ఏ డెమో ఖాతా జతచేయబడలేదు. క్రింద జతచేయండి.',
+      emptyList: 'ఇంకా ఏ ఖాతా జతచేయబడలేదు. క్రింద జతచేయండి.',
       voiceSummaryPrefix: 'ప్రస్తుతం ఎంచుకున్న ఖాతా',
       readAccountsAloud: 'ప్రస్తుత ఖాతా వివరాలు వినండి',
       ownerIsolatedNotice: 'సైన్-ఇన్ చేసిన ప్రొఫైల్‌కు మాత్రమే చెందినది',
@@ -1367,7 +1340,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       pendingMessage:
         'ప్రస్తుతం మీ పిన్ నిర్ధారించి ఖాతా బ్యాలెన్స్ పొందలేకపోయాము.',
       demoOrAuthMessage:
-        'డెమో మోడ్: అసలు బ్యాలెన్స్ చూడటానికి బ్యాకెండ్ ఖాతాతో లాగిన్ అవ్వండి.',
+        'బ్యాలెన్స్ చూడటానికి మీ ఖాతాతో లాగిన్ అవ్వండి.',
       checkingMessage: 'పిన్ నిర్ధారించి స్వర్‌పే సర్వర్ నుండి బ్యాలెన్స్ తెస్తోంది...',
       voicePending: 'బ్యాలెన్స్ విచారణకు బ్యాకెండ్ లాగిన్ మరియు బ్యాలెన్స్ API అవసరం.',
       noAccountSelectedError: 'దయచేసి ముందుగా ఖాతాల నిర్వహణలో ఒక ఖాతాను ఎంచుకోండి.',
@@ -1375,14 +1348,13 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     sendMoney: {
       screenTitle: 'డబ్బు పంపండి',
       simulatedUpiBanner:
-        'డెమో UPI విద్యాపరమైన ప్రాజెక్ట్ — నిజమైన బ్యాంకు బదిలీ లేదా నిజమైన డబ్బు పంపబడదు.',
+        'విద్యాపరమైన అప్లికేషన్ — నిజమైన డబ్బు బదిలీ చేయబడదు.',
       backendLimitNote:
-        'కాంటాక్ట్స్, మొబైల్ నంబర్, UPI ID లేదా ఈమెయిల్ ద్వారా డబ్బు పంపండి. చెల్లింపు ముందు వివరాలు సరిచూసి పిన్‌తో నిర్ధారించండి.',
+        'కాంటాక్ట్స్, మొబైల్ నంబర్ లేదా UPI ID ద్వారా డబ్బు పంపండి. చెల్లింపు ముందు వివరాలు సరిచూసి పిన్‌తో నిర్ధారించండి.',
       recipientMethodLabel: 'స్వీకర్త విధానాన్ని ఎంచుకోండి',
       methodContacts: 'కాంటాక్ట్స్',
       methodMobile: 'మొబైల్',
       methodUpi: 'UPI ID',
-      methodEmail: 'ఈమెయిల్ (పాత విధానం)',
       pickFromContactsBtn: 'ఫోన్ కాంటాక్ట్స్ నుండి ఎంచుకోండి',
       contactsDeniedError:
         'కాంటాక్ట్స్ అనుమతి నిరాకరించబడింది. దయచేసి అనుమతి ఇవ్వండి లేదా నంబర్ టైప్ చేయండి.',
@@ -1395,8 +1367,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       mobileInputPlaceholder: '10 అంకెల మొబైల్ నంబర్',
       upiInputLabel: 'స్వీకర్త UPI ID',
       upiInputPlaceholder: 'ఉదా: shop@swarpay',
-      emailInputLabel: 'స్వీకర్త ఈమెయిల్ (ప్రస్తుత బ్యాకెండ్)',
-      emailInputPlaceholder: 'receiver@example.com',
       amountLabel: 'మొత్తం (₹)',
       amountPlaceholder: 'మొత్తం నమోదు చేయండి (ఉదా: 250)',
       noteLabel: 'గమనిక (ఐచ్ఛికం)',
@@ -1414,13 +1384,11 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       confirmAndPayButton: 'నిర్ధారించి చెల్లించండి',
       editDetailsButton: 'వివరాలు మార్చండి',
       viewHistoryButton: 'లావాదేవీల చరిత్ర చూడండి',
-      processingMessage: 'పిన్ నిర్ధారించి డెమో చెల్లింపు జరుగుతోంది...',
+      processingMessage: 'పిన్ నిర్ధారించి చెల్లింపు పంపుతోంది...',
       demoBlockedError:
-        'డెమో మోడ్‌లో చెల్లింపు నిర్ధారించబడదు. నిజమైన బ్యాకెండ్ లాగిన్ అవసరం.',
-      recipientEmailRequiredForBackend:
-        'ప్రస్తుతం స్వీకర్త వివరాలను ధృవీకరించలేకపోయాము. దయచేసి సరిచూసి మళ్ళీ ప్రయత్నించండి.',
+        'చెల్లింపులు పూర్తి చేయడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.',
       pinVerificationPendingError:
-        'డెమో చెల్లింపు పంపే ముందు పిన్ నిర్ధారణ తప్పనిసరి.',
+        'చెల్లింపు పంపే ముందు పిన్ నిర్ధారణ తప్పనిసరి.',
       transferFailedError: 'చెల్లింపు పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
       recipientVerifiedPrefix: 'ధృవీకరించిన స్వీకర్త',
       voiceFieldPrompt:
@@ -1429,7 +1397,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     history: {
       screenTitle: 'లావాదేవీల చరిత్ర',
       demoNotice:
-        'డెమో మోడ్: నకిలీ లావాదేవీలు చూపబడవు. అసలు చరిత్ర కోసం బ్యాకెండ్ లాగిన్ అవసరం.',
+        'లావాదేవీల చరిత్ర చూడటానికి మీ ఖాతాతో లాగిన్ అవ్వండి.',
       emptyState: 'ఇంకా ఏ లావాదేవీలు లేవు.',
       sentBadge: 'పంపినది',
       receivedBadge: 'వచ్చినది',
@@ -1453,7 +1421,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       screenTitle: 'వ్యాపార సారాంశం',
       subtitle: 'ప్రస్తుత వ్యాపార ఖాతా యొక్క రోజువారీ ఆదాయం & ఖర్చులు',
       demoNotice:
-        'డెమో మోడ్: వ్యాపార ఖాతాతో బ్యాకెండ్ లాగిన్ అయినప్పుడే వివరాలు వస్తాయి.',
+        'వ్యాపార సారాంశం చూడటానికి వ్యాపార ఖాతాతో లాగిన్ అవ్వండి.',
       notBusinessNotice:
         'ప్రస్తుతం ఎంచుకున్న ఖాతా వ్యాపార ఖాతా అయినప్పుడు మాత్రమే వ్యాపార సారాంశం కనిపిస్తుంది.',
       accessRestrictedTitle: 'వ్యాపార ఖాతా అవసరం',
@@ -1689,15 +1657,15 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     profile: {
       screenTitle: 'నా ప్రొఫైల్',
-      demoProfileLabel: 'డెమో ప్రివ్యూ ప్రొఫైల్',
+      demoProfileLabel: 'ప్రివ్యూ ప్రొఫైల్',
       authProfileLabel: 'ధృవీకరించిన ప్రొఫైల్',
       demoNotice:
-        'డెమో మోడ్: GET /users/me నుండి వివరాలు లోడ్ చేయడానికి బ్యాకెండ్ లాగిన్ అవసరం.',
+        'ప్రొఫైల్ వివరాలు చూడటానికి మీ ఖాతాతో లాగిన్ అవ్వండి.',
       mobileLabel: 'మొబైల్ నంబర్',
       emailLabel: 'ఈమెయిల్',
-      activeAccountLabel: 'ప్రస్తుత డెమో ఖాతా',
+      activeAccountLabel: 'ప్రస్తుత ఖాతా',
       availableTypesLabel: 'అందుబాటులో ఉన్న ఖాతా రకాలు',
-      allAccountsLabel: 'జతచేసిన డెమో ఖాతాలు',
+      allAccountsLabel: 'జతచేసిన ఖాతాలు',
       manageAccountsButton: 'బ్యాంకు ఖాతాల నిర్వహణ',
       replayTutorialButton: 'మార్గదర్శి మళ్ళీ చూడండి',
       refreshButton: 'మళ్ళీ లోడ్ చేయండి',

@@ -11,6 +11,10 @@ import { matchVoiceIntent } from '../src/features/voice/intentMatcher';
 import { VoiceNavigationCallbacks } from '../src/features/voice/types';
 import { TRANSLATIONS } from '../src/i18n/translations';
 import {
+  prepareSpeechText,
+  transliterateLatinWordToTelugu,
+} from '../src/utils/speechText';
+import {
   formatAmountForSpeech,
   validateConfirmPin,
   validateFullName,
@@ -203,6 +207,32 @@ async function runDispatchTests() {
   assert.equal(unclearOutcome.requestedClarification, true);
   assert.equal(events.length, prevLen);
   assert.equal(errors.length, 1);
+
+  assert.equal(
+    transliterateLatinWordToTelugu('Vaishnavi'),
+    'వైష్ణవి'
+  );
+  assert.equal(
+    transliterateLatinWordToTelugu('Yerramilli'),
+    'యెర్రమిల్లి'
+  );
+  assert.equal(
+    prepareSpeechText('Vaishnavi Yerramilli', 'te'),
+    'వైష్ణవి యెర్రమిల్లి'
+  );
+  assert.equal(
+    prepareSpeechText('Vaishnavi Yerramilli', 'en'),
+    'Vaishnavi Yerramilli'
+  );
+  assert.equal(
+    prepareSpeechText('స్వీకర్త: Vaishnavi Yerramilli (vaishnavi@axl)', 'te'),
+    'స్వీకర్త: వైష్ణవి యెర్రమిల్లి (వైష్ణవి ఎట్ యాక్సిల్)'
+  );
+  assert.equal(transliterateLatinWordToTelugu('Ramya'), 'రమ్య');
+  assert.equal(transliterateLatinWordToTelugu('Ramaiah'), 'రమయ్య');
+  assert.equal(transliterateLatinWordToTelugu('Srikanth'), 'శ్రీకంత్');
+  assert.equal(transliterateLatinWordToTelugu('Lakshmi'), 'లక్ష్మి');
+  assert.equal(transliterateLatinWordToTelugu('SwarPay'), 'స్వర్‌పే');
 
   console.log('ALL_SWARPAY_UNIT_TESTS_PASSED');
 }

@@ -83,7 +83,6 @@ export interface BalanceEnquiryResponse {
 export interface RecipientLookupRequest {
   phone?: string;
   upi_id?: string;
-  email?: string;
 }
 
 export interface RecipientLookupResponse {
@@ -139,7 +138,6 @@ export interface UserProfileResponse {
 }
 
 export interface SendMoneyRequest {
-  receiver_email?: string;
   receiver_phone?: string;
   receiver_upi_id?: string;
   account_id?: string;

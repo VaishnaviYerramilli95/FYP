@@ -1,7 +1,9 @@
 import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 import { AppLanguage } from '../types';
+import { prepareSpeechText } from '../utils/speechText';
 export { formatAmountForSpeech } from '../utils/validation';
+export { prepareSpeechText, transliterateLatinWordToTelugu } from '../utils/speechText';
 
 export interface TtsAvailability {
   available: boolean;
@@ -97,7 +99,7 @@ export async function speakText(
     onError?: () => void;
   }
 ): Promise<TtsAvailability> {
-  const cleanText = text.trim();
+  const cleanText = prepareSpeechText(text, language);
   if (!cleanText) {
     return {
       available: true,

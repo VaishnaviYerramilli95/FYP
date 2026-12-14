@@ -13,7 +13,6 @@ export type AppStackParamList = {
   Balance: undefined;
   SendMoney:
     | {
-        recipientEmail?: string;
         recipientPhone?: string;
         recipientUpiId?: string;
         recipientName?: string;
