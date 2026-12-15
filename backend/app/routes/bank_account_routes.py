@@ -1,3 +1,6 @@
+import os
+from decimal import Decimal, InvalidOperation
+from bson.decimal128 import Decimal128
 from datetime import datetime, timezone
 from typing import Any
 
@@ -13,6 +16,7 @@ from backend.app.schemas.bank_account import (
     BankAccountCreate,
     BankAccountOut,
     BankAccountsListResponse,
+    TestDepositRequest,
 )
 from backend.app.security import mask_account_number, verify_pin
 from backend.app.utils import (
@@ -178,4 +182,64 @@ def get_account_balance(
         "account_id": str(target.get("_id") or target.get("id")),
         "account_type": target.get("account_type", "personal"),
         "currency": "INR",
+    }
+
+@accounts_router.post("/test-deposit")
+def test_deposit(
+    payload: TestDepositRequest,
+    current_user: dict = Depends(get_current_user),
+    db: Any = Depends(get_db),
+):
+    """Development-only simulated deposit for testing SwarPay."""
+
+    if os.getenv("SWARPAY_ENABLE_TEST_DEPOSITS", "").lower() != "true":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Test deposits are disabled.",
+        )
+
+    stored_hash = current_user.get("pin_hash") or current_user.get("password_hash")
+    if not verify_pin(payload.pin, stored_hash or ""):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid PIN",
+        )
+
+    account = resolve_owned_bank_account(
+        db, current_user["_id"], payload.account_id
+    )
+
+    amount = payload.amount
+    if not amount.is_finite() or amount <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid deposit amount.",
+        )
+
+    if amount.as_tuple().exponent < -2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Maximum two decimal places allowed.",
+        )
+
+    result = db["bank_accounts"].update_one(
+        {"_id": account["_id"], "user_id": current_user["_id"]},
+        {"$inc": {"balance": Decimal128(str(amount))}},
+    )
+
+    if result.modified_count != 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Account balance was not updated.",
+        )
+
+    updated = db["bank_accounts"].find_one({"_id": account["_id"]})
+
+    return {
+        "message": "Simulated deposit successful.",
+        "account_id": str(account["_id"]),
+        "deposited_amount": format_money(Decimal128(str(amount))),
+        "balance": format_money(updated.get("balance")),
+        "currency": "INR",
+        "test_mode": True,
     }

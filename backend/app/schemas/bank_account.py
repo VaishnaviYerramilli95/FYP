@@ -1,5 +1,6 @@
 import re
 from typing import List, Literal, Optional
+from decimal import Decimal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -71,3 +72,16 @@ class BalanceEnquiryResponse(BaseModel):
     account_id: str
     account_type: Literal["personal", "business"]
     currency: str = "INR"
+
+class TestDepositRequest(BaseModel):
+    account_id: str
+    amount: Decimal = Field(..., gt=0, le=100000, decimal_places=2)
+    pin: str = Field(..., min_length=4, max_length=6)
+
+    @field_validator("pin")
+    @classmethod
+    def validate_pin_digits(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not re.match(r"^(\d{4}|\d{6})$", cleaned):
+            raise ValueError("PIN must be 4 or 6 numeric digits.")
+        return cleaned
