@@ -52,6 +52,7 @@ class TransactionCreate(BaseModel):
     receiver_email: Optional[EmailStr] = None
     receiver_phone: Optional[str] = None
     receiver_upi_id: Optional[str] = None
+    receiver_name: Optional[str] = Field(default=None, max_length=80)
     account_id: Optional[str] = None
     amount: Decimal = Field(..., gt=0, max_digits=12, decimal_places=2)
     description: Optional[str] = "Payment"

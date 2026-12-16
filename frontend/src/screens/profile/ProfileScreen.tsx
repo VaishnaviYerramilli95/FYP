@@ -167,14 +167,6 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
         style={styles.buttonGap}
       />
 
-      <PrimaryButton
-        title={t.profile.replayTutorialButton}
-        iconName="school-outline"
-        onPress={() => navigation.navigate('Tutorial')}
-        variant="secondary"
-        style={styles.buttonGap}
-      />
-
       {isAuthenticated && !loading ? (
         <PrimaryButton
           title={t.profile.refreshButton}

@@ -7,7 +7,7 @@ from bson.decimal128 import Decimal128
 from fastapi import HTTPException, status
 
 IST = timezone(timedelta(hours=5, minutes=30))
-SUCCESS_STATUSES = {"completed", "success"}
+SUCCESS_STATUSES = {"completed", "success", "recorded"}
 SAVINGS_OPENING_BALANCE = Decimal128("25000.00")
 CURRENT_OPENING_BALANCE = Decimal128("50000.00")
 
@@ -208,6 +208,7 @@ def serialize_transaction(
         "receiver_bank_id": record.get("receiver_bank_id"),
         "receiver_bank_name": record.get("receiver_bank_name"),
         "direction": direction,
+        "is_external_upi": bool(record.get("is_external_upi", False)),
         "description": record.get("description"),
         "status": record.get("status", "completed"),
         "created_at": created_iso,

@@ -220,11 +220,12 @@ const sampleBusinessTxs: Array<BusinessTransactionItem & { account_id?: string }
   {
     transaction_id: 'tx_3',
     account_id: 'biz_1',
-    transaction_type: 'transfer',
+    transaction_type: 'demo_external_upi',
     direction: 'outgoing',
     amount: '1500.00',
+    receiver_upi_id: 'supplier@ybl',
     description: 'Supplier stock',
-    status: 'completed',
+    status: 'recorded',
     created_at: '2026-12-12T09:00:00Z',
   },
   {

@@ -88,9 +88,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   );
   const [biometricPayAvailable, setBiometricPayAvailable] = useState(false);
   const [authMethod, setAuthMethod] = useState<'pin' | 'biometric'>('pin');
-  const [recipientKind, setRecipientKind] = useState<
-    'swarpay_registered' | 'external_upi' | null
-  >(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -149,7 +146,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     setDescription(params.note || '');
     setPin('');
     setReviewStep(false);
-    setRecipientKind(null);
     setError(null);
     setSuccessMessage(null);
     idempotencyKeyRef.current = generateUuidV4();
@@ -263,9 +259,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         );
         if (lookup.found && lookup.recipient_type === 'swarpay_registered') {
           setVerifiedRecipientName(lookup.full_name || null);
-          setRecipientKind('swarpay_registered');
-        } else if (!lookup.found && lookup.recipient_type === 'external_upi') {
-          setRecipientKind('external_upi');
         }
       } catch (err) {
         const apiErr = err as ApiError;
@@ -283,6 +276,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   const handlePaymentSuccessResponse = (response: {
     transaction_id: string;
     amount: string;
+    status: string;
     already_processed?: boolean;
     receiver_name?: string | null;
   }) => {
@@ -299,7 +293,8 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       const spokenConfirmation = buildTransferSuccessSpeech(
         recipientLabel,
         response.amount,
-        language
+        language,
+        response.status
       );
       setSuccessMessage(
         `${spokenConfirmation} (${t.history.referenceLabel}: ${response.transaction_id})`
@@ -308,7 +303,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     }
     setAmount('');
     setDescription('');
-    setRecipientKind(null);
     setReviewStep(false);
     resetIdempotencyKey();
   };
@@ -320,11 +314,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
 
     setError(null);
     setSuccessMessage(null);
-
-    if (recipientKind === 'external_upi') {
-      setError(t.sendMoney.externalUpiBlockedSubmit);
-      return;
-    }
 
     if (isDemoPreview || !isAuthenticated) {
       setError(t.sendMoney.demoBlockedError);
@@ -365,6 +354,11 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         biometric_token: stored.biometricToken,
       };
 
+      const enteredName = (verifiedRecipientName || selectedContactName).trim();
+      if (enteredName) {
+        payload.receiver_name = enteredName;
+      }
+
       if (method === 'upi') {
         payload.receiver_upi_id = recipientUpi.trim();
       } else {
@@ -388,11 +382,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
 
     setError(null);
     setSuccessMessage(null);
-
-    if (recipientKind === 'external_upi') {
-      setError(t.sendMoney.externalUpiBlockedSubmit);
-      return;
-    }
 
     const pinError = validatePin(pin, t.validation);
     if (pinError) {
@@ -436,6 +425,11 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         auth_method: 'pin',
         pin: enteredPin.trim(),
       };
+
+      const enteredName = (verifiedRecipientName || selectedContactName).trim();
+      if (enteredName) {
+        payload.receiver_name = enteredName;
+      }
 
       if (method === 'upi') {
         payload.receiver_upi_id = recipientUpi.trim();
@@ -602,7 +596,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onChangeText={(text) => {
                   setRecipientMobile(normalizeDigits(text).slice(0, 10));
                   setVerifiedRecipientName(null);
-                  setRecipientKind(null);
                   resetIdempotencyKey();
                 }}
                 keyboardType="phone-pad"
@@ -639,7 +632,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onChangeText={(text) => {
                   setRecipientUpi(text);
                   setVerifiedRecipientName(null);
-                  setRecipientKind(null);
                   resetIdempotencyKey();
                 }}
                 autoCapitalize="none"
@@ -779,17 +771,6 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 {t.sendMoney.simulatedUpiBanner}
               </Text>
             </View>
-
-            {recipientKind === 'external_upi' ? (
-              <View style={styles.externalNoticeBox}>
-                <Text style={styles.externalNoticeTitle}>
-                  {t.sendMoney.externalUpiBadge}
-                </Text>
-                <Text style={styles.externalNoticeBody}>
-                  {t.sendMoney.externalUpiNotice}
-                </Text>
-              </View>
-            ) : null}
 
             <Text style={styles.methodLabel}>{t.biometrics.authMethodLabel}</Text>
             <View style={styles.authToggleRow}>
@@ -1129,24 +1110,6 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.caption,
     color: COLORS.textSecondary,
     marginTop: SPACING.sm,
-  },
-  externalNoticeBox: {
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-  },
-  externalNoticeTitle: {
-    ...TYPOGRAPHY.subheading,
-    fontSize: 15,
-    color: COLORS.primaryDark,
-    marginBottom: 4,
-  },
-  externalNoticeBody: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.primaryDark,
   },
   buttonGap: {
     marginBottom: SPACING.sm,

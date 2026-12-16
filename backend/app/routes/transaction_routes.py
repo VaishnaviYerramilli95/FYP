@@ -48,6 +48,7 @@ def _transaction_response(
         "receiver_name": record.get("receiver_name"),
         "receiver_phone": record.get("receiver_phone"),
         "receiver_upi_id": record.get("receiver_upi_id"),
+        "is_external_upi": bool(record.get("is_external_upi", False)),
         "status": record["status"],
     }
 
@@ -102,8 +103,16 @@ def _check_existing_transaction(
     transaction: TransactionCreate,
     receiver_account_id: Any,
 ) -> dict:
+    same_receiver_account = (
+        str(existing.get("receiver_account_id") or "") == str(receiver_account_id or "")
+    )
+    same_receiver_upi = (
+        (existing.get("receiver_upi_id") or "").strip().lower()
+        == (transaction.receiver_upi_id or "").strip().lower()
+    )
     same_request = (
-        str(existing.get("receiver_account_id", "")) == str(receiver_account_id)
+        same_receiver_account
+        and (same_receiver_upi if receiver_account_id is None else True)
         and to_decimal(existing.get("amount")) == transaction.amount
         and existing.get("description") == transaction.description
     )
@@ -207,14 +216,33 @@ def send_money(
     sender_id = current_user["_id"]
     sender_account = resolve_owned_bank_account(db, sender_id, transaction.account_id)
 
-    receiver_user, receiver_account = _resolve_recipient(
-        db,
-        receiver_upi_id=transaction.receiver_upi_id,
-        receiver_phone=transaction.receiver_phone,
-        receiver_email=str(transaction.receiver_email)
-        if transaction.receiver_email
-        else None,
-    )
+    is_external_upi = False
+    receiver_user = None
+    receiver_account = None
+
+    if transaction.receiver_upi_id:
+        normalized_upi = transaction.receiver_upi_id.strip().lower()
+        acc = bank_accounts_coll.find_one({"upi_id": normalized_upi})
+        if acc:
+            user = find_doc_by_id(users_coll, acc.get("user_id"))
+            if not user:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="We could not verify this recipient. Please check the UPI ID.",
+                )
+            receiver_user = user
+            receiver_account = acc
+        else:
+            is_external_upi = True
+    else:
+        receiver_user, receiver_account = _resolve_recipient(
+            db,
+            receiver_upi_id=None,
+            receiver_phone=transaction.receiver_phone,
+            receiver_email=str(transaction.receiver_email)
+            if transaction.receiver_email
+            else None,
+        )
 
     idempotency_key = str(transaction.idempotency_key)
 
@@ -223,16 +251,32 @@ def send_money(
     )
     if existing:
         return _check_existing_transaction(
-            existing, transaction, receiver_account["_id"]
+            existing,
+            transaction,
+            receiver_account["_id"] if receiver_account else None,
         )
 
-    if str(sender_account["_id"]) == str(receiver_account["_id"]):
+    if receiver_account and str(sender_account["_id"]) == str(receiver_account["_id"]):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot transfer money to the same account",
         )
 
-    if str(sender_id) == str(receiver_user["_id"]) and not transaction.receiver_upi_id:
+    if (
+        is_external_upi
+        and (sender_account.get("upi_id") or "").strip().lower()
+        == (transaction.receiver_upi_id or "").strip().lower()
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot transfer money to the same account",
+        )
+
+    if (
+        receiver_user is not None
+        and str(sender_id) == str(receiver_user["_id"])
+        and not transaction.receiver_upi_id
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot transfer money to yourself",
@@ -243,31 +287,65 @@ def send_money(
     debit_dec128 = Decimal128(str(-amount_decimal))
 
     now_utc = datetime.now(timezone.utc)
-    transaction_document = {
-        "sender_id": sender_id,
-        "sender_account_id": sender_account["_id"],
-        "sender_account_name": sender_account.get("display_name"),
-        "sender_bank_id": sender_account.get("bank_id"),
-        "sender_bank_name": sender_account.get("bank_name") or sender_account.get("display_name"),
-        "sender_name": current_user.get("full_name"),
-        "sender_phone": current_user.get("phone"),
-        "sender_email": current_user.get("email") or "",
-        "receiver_id": receiver_user["_id"],
-        "receiver_account_id": receiver_account["_id"],
-        "receiver_account_name": receiver_account.get("display_name"),
-        "receiver_bank_id": receiver_account.get("bank_id"),
-        "receiver_bank_name": receiver_account.get("bank_name") or receiver_account.get("display_name"),
-        "receiver_name": receiver_user.get("full_name"),
-        "receiver_phone": receiver_user.get("phone"),
-        "receiver_upi_id": receiver_account.get("upi_id"),
-        "receiver_email": receiver_user.get("email") or "",
-        "amount": amount_dec128,
-        "transaction_type": "transfer",
-        "status": "completed",
-        "description": transaction.description,
-        "idempotency_key": idempotency_key,
-        "created_at": now_utc,
-    }
+    if is_external_upi:
+        clean_ext_name = (transaction.receiver_name or "").strip() or None
+        transaction_document = {
+            "sender_id": sender_id,
+            "sender_account_id": sender_account["_id"],
+            "sender_account_name": sender_account.get("display_name"),
+            "sender_bank_id": sender_account.get("bank_id"),
+            "sender_bank_name": sender_account.get("bank_name")
+            or sender_account.get("display_name"),
+            "sender_name": current_user.get("full_name"),
+            "sender_phone": current_user.get("phone"),
+            "sender_email": current_user.get("email") or "",
+            "receiver_id": None,
+            "receiver_account_id": None,
+            "receiver_account_name": None,
+            "receiver_bank_id": None,
+            "receiver_bank_name": None,
+            "receiver_name": clean_ext_name,
+            "receiver_phone": None,
+            "receiver_upi_id": (transaction.receiver_upi_id or "").strip().lower(),
+            "receiver_email": "",
+            "amount": amount_dec128,
+            "transaction_type": "demo_external_upi",
+            "is_external_upi": True,
+            "status": "recorded",
+            "description": transaction.description,
+            "idempotency_key": idempotency_key,
+            "created_at": now_utc,
+        }
+    else:
+        assert receiver_user is not None and receiver_account is not None
+        transaction_document = {
+            "sender_id": sender_id,
+            "sender_account_id": sender_account["_id"],
+            "sender_account_name": sender_account.get("display_name"),
+            "sender_bank_id": sender_account.get("bank_id"),
+            "sender_bank_name": sender_account.get("bank_name")
+            or sender_account.get("display_name"),
+            "sender_name": current_user.get("full_name"),
+            "sender_phone": current_user.get("phone"),
+            "sender_email": current_user.get("email") or "",
+            "receiver_id": receiver_user["_id"],
+            "receiver_account_id": receiver_account["_id"],
+            "receiver_account_name": receiver_account.get("display_name"),
+            "receiver_bank_id": receiver_account.get("bank_id"),
+            "receiver_bank_name": receiver_account.get("bank_name")
+            or receiver_account.get("display_name"),
+            "receiver_name": receiver_user.get("full_name"),
+            "receiver_phone": receiver_user.get("phone"),
+            "receiver_upi_id": receiver_account.get("upi_id"),
+            "receiver_email": receiver_user.get("email") or "",
+            "amount": amount_dec128,
+            "transaction_type": "transfer",
+            "is_external_upi": False,
+            "status": "completed",
+            "description": transaction.description,
+            "idempotency_key": idempotency_key,
+            "created_at": now_utc,
+        }
 
     session_ctx = client.start_session() if client is not None else nullcontext(None)
 
@@ -296,26 +374,28 @@ def send_money(
                         detail="Insufficient balance",
                     )
 
-                receiver_update = bank_accounts_coll.update_one(
-                    {"_id": receiver_account["_id"]},
-                    {"$inc": {"balance": amount_dec128}},
-                    **session_kwargs,
-                )
+                if receiver_account is not None and receiver_user is not None:
+                    receiver_update = bank_accounts_coll.update_one(
+                        {"_id": receiver_account["_id"]},
+                        {"$inc": {"balance": amount_dec128}},
+                        **session_kwargs,
+                    )
 
-                if receiver_update.modified_count != 1:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail="Receiver balance update failed",
+                    if receiver_update.modified_count != 1:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="Receiver balance update failed",
+                        )
+
+                    users_coll.update_one(
+                        {"_id": receiver_user["_id"]},
+                        {"$inc": {"balance": amount_dec128}},
+                        **session_kwargs,
                     )
 
                 users_coll.update_one(
                     {"_id": sender_id},
                     {"$inc": {"balance": debit_dec128}},
-                    **session_kwargs,
-                )
-                users_coll.update_one(
-                    {"_id": receiver_user["_id"]},
-                    {"$inc": {"balance": amount_dec128}},
                     **session_kwargs,
                 )
 
@@ -333,7 +413,9 @@ def send_money(
         )
         if existing:
             return _check_existing_transaction(
-                existing, transaction, receiver_account["_id"]
+                existing,
+                transaction,
+                receiver_account["_id"] if receiver_account else None,
             )
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -346,6 +428,11 @@ def send_money(
             detail="Unable to complete your transfer right now. Please check Transaction History before trying again.",
         )
 
+    if is_external_upi:
+        return _transaction_response(
+            transaction_document,
+            message="Demo transaction recorded in SwarPay ledger",
+        )
     return _transaction_response(transaction_document)
 
 @router.get("/history")

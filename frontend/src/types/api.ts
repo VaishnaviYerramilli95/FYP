@@ -208,6 +208,7 @@ export interface UserProfileResponse {
 export interface SendMoneyRequest {
   receiver_phone?: string;
   receiver_upi_id?: string;
+  receiver_name?: string;
   account_id?: string;
   amount: string;
   description?: string;
@@ -226,6 +227,7 @@ export interface SendMoneyResponse {
   receiver_name?: string | null;
   receiver_phone?: string;
   receiver_upi_id?: string;
+  is_external_upi?: boolean;
   status: string;
 }
 
@@ -247,6 +249,7 @@ export interface TransactionItem {
   receiver_bank_id?: string | null;
   receiver_bank_name?: string | null;
   direction?: 'incoming' | 'outgoing';
+  is_external_upi?: boolean;
   description: string | null;
   status: string;
   created_at: string;

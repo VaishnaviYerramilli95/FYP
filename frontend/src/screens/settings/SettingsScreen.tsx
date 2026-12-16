@@ -234,29 +234,6 @@ export const SettingsScreen: React.FC<AppScreenProps<'Settings'>> = ({
       />
 
       <PrimaryButton
-        title={t.settings.openTutorialButton}
-        iconName="school-outline"
-        onPress={() => navigation.navigate('Tutorial')}
-        variant="secondary"
-        style={styles.buttonGap}
-      />
-
-      <PrimaryButton
-        title={t.settings.openHelpButton}
-        iconName="chatbubbles-outline"
-        onPress={() => navigation.navigate('Help')}
-        variant="secondary"
-        style={styles.buttonGap}
-      />
-
-      <View style={styles.aboutCard}>
-        <Text style={styles.aboutTitle}>{t.settings.aboutTitle}</Text>
-        <Text style={styles.aboutLabel}>{t.settings.aboutProjectLabel}</Text>
-        <Text style={styles.aboutValue}>{t.settings.aboutProjectValue}</Text>
-        <Text style={styles.aboutDisclosure}>{t.settings.aboutDisclosure}</Text>
-      </View>
-
-      <PrimaryButton
         title={t.common.logout}
         iconName="log-out-outline"
         onPress={() => void signOut()}
@@ -379,32 +356,6 @@ const styles = StyleSheet.create({
   },
   langBtnTextActive: {
     color: COLORS.textOnPrimary,
-  },
-  aboutCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADII.md,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    marginBottom: SPACING.md,
-  },
-  aboutTitle: {
-    ...TYPOGRAPHY.subheading,
-    color: COLORS.primaryDark,
-    marginBottom: SPACING.xs,
-  },
-  aboutLabel: {
-    ...TYPOGRAPHY.caption,
-  },
-  aboutValue: {
-    ...TYPOGRAPHY.body,
-    fontWeight: '700',
-    color: COLORS.textPrimary,
-    marginBottom: SPACING.xs,
-  },
-  aboutDisclosure: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.textSecondary,
   },
   buttonGap: {
     marginBottom: SPACING.sm,

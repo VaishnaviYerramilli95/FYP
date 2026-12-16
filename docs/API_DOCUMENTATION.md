@@ -40,7 +40,7 @@
 | Endpoint | Method | Auth | Request / Query | Response (`2xx`) |
 |---|---|---|---|---|
 | `/transactions/lookup` | `POST` | Bearer JWT | `{ phone?, upi_id? }` | `200`: `{ found, recipient_type ("swarpay_registered"\|"external_upi"), full_name?, phone?, upi_id?, message? }` or friendly `404` on unknown mobile |
-| `/transactions/send` | `POST` | Bearer JWT | `{ receiver_phone?, receiver_upi_id?, account_id?, amount, description?, idempotency_key, auth_method ("pin"\|"biometric"), pin?, biometric_token? }` | `200`: `{ message, already_processed, transaction_id, amount, sender_name, receiver_name, receiver_phone, receiver_upi_id, status }` (`403` on invalid PIN or biometric token) |
+| `/transactions/send` | `POST` | Bearer JWT | `{ receiver_phone?, receiver_upi_id?, receiver_name?, account_id?, amount, description?, idempotency_key, auth_method ("pin"\|"biometric"), pin?, biometric_token? }` | `200`: `{ message, already_processed, transaction_id, amount, sender_name, receiver_name, receiver_phone, receiver_upi_id, is_external_upi, status ("completed"\|"recorded") }` (`403` on invalid PIN or biometric token) |
 | `/transactions/history` | `GET` | Bearer JWT | Query: `skip=0`, `limit=20`, `account_id?` | `200`: `{ total, skip, limit, transactions: TransactionItem[] }` |
 | `/transactions/business/summary` | `GET` | Bearer JWT | Query: `period=today\|all_time`, `account_id?` | `200`: Business summary metrics (`403` if active/selected account is Savings) |
 | `/transactions/{transaction_id}` | `GET` | Bearer JWT | Path: `transaction_id` | `200`: Single `TransactionItem` (participant-only access) |

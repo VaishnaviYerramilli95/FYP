@@ -476,7 +476,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
         client.post(
             "/transactions/send",
             json={
-                "receiver_upi_id": "missing@swarpay",
+                "receiver_phone": "9999988888",
                 "account_id": sender_acc_id,
                 "amount": "100.00",
                 "idempotency_key": str(uuid.uuid4()),
@@ -485,6 +485,57 @@ def test_transfers_lookup_idempotency_and_history(api_env):
             headers=headers_sender,
         ).status_code
         == 404
+    )
+    ext_idem = str(uuid.uuid4())
+    ext_tx = client.post(
+        "/transactions/send",
+        json={
+            "receiver_upi_id": "friend@ybl",
+            "receiver_name": "Friend PhonePe",
+            "account_id": sender_acc_id,
+            "amount": "100.00",
+            "description": "External QR Demo",
+            "idempotency_key": ext_idem,
+            "pin": "1234",
+        },
+        headers=headers_sender,
+    )
+    assert ext_tx.status_code == 200
+    ext_body = ext_tx.json()
+    assert ext_body["status"] == "recorded"
+    assert ext_body["is_external_upi"] is True
+    assert ext_body["receiver_name"] == "Friend PhonePe"
+    assert ext_body["receiver_upi_id"] == "friend@ybl"
+    assert ext_body["sender_name"] == "Sender"
+
+    ext_replay = client.post(
+        "/transactions/send",
+        json={
+            "receiver_upi_id": "friend@ybl",
+            "receiver_name": "Friend PhonePe",
+            "account_id": sender_acc_id,
+            "amount": "100.00",
+            "description": "External QR Demo",
+            "idempotency_key": ext_idem,
+            "pin": "1234",
+        },
+        headers=headers_sender,
+    )
+    assert ext_replay.status_code == 200
+    assert ext_replay.json()["already_processed"] is True
+    assert ext_replay.json()["transaction_id"] == ext_body["transaction_id"]
+
+    assert (
+        client.post(
+            "/accounts/balance",
+            json={"account_id": sender_acc_id, "pin": "1234"},
+            headers=headers_sender,
+        ).json()["balance"]
+        == "4900.00"
+    )
+    fake_db["bank_accounts"].update_one(
+        {"_id": ObjectId(sender_acc_id)},
+        {"$set": {"balance": Decimal128("5000.00")}},
     )
     assert (
         client.post(
@@ -596,12 +647,16 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     )
 
     hist = client.get("/transactions/history", headers=headers_sender).json()
-    assert hist["total"] == 2
+    assert hist["total"] == 3
     assert hist["transactions"][0]["amount"] == "500.00"
     assert hist["transactions"][0]["sender_name"] == "Sender"
     assert hist["transactions"][0]["receiver_name"] == "Receiver"
     assert hist["transactions"][0]["direction"] == "outgoing"
     assert hist["transactions"][1]["amount"] == "1000.00"
+    assert hist["transactions"][2]["amount"] == "100.00"
+    assert hist["transactions"][2]["status"] == "recorded"
+    assert hist["transactions"][2]["receiver_name"] == "Friend PhonePe"
+    assert hist["transactions"][2]["receiver_upi_id"] == "friend@ybl"
     assert "sender_email" not in hist["transactions"][0]
     assert "receiver_email" not in hist["transactions"][0]
 

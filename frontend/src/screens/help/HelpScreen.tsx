@@ -115,18 +115,6 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
         actionLabel: `${t.help.openModulePrefix} ${t.navigation.history}`,
       };
     }
-    if (
-      lower.includes('tutorial') ||
-      lower.includes('guide') ||
-      lower.includes('మార్గదర్శి') ||
-      lower.includes('ట్యుటోరియల్')
-    ) {
-      return {
-        answer: t.help.openTutorialButton,
-        route: 'Tutorial',
-        actionLabel: t.help.openTutorialButton,
-      };
-    }
 
     return {
       answer: `${t.help.welcomeMessage} ${topics[0].answer}`,
@@ -306,14 +294,6 @@ export const HelpScreen: React.FC<AppScreenProps<'Help'>> = ({
         iconName="send-outline"
         onPress={() => void askQuestion(question)}
         variant="secondary"
-        style={styles.buttonGap}
-      />
-
-      <PrimaryButton
-        title={t.help.openTutorialButton}
-        iconName="school-outline"
-        onPress={() => navigation.navigate('Tutorial')}
-        variant="primary"
         style={styles.buttonGap}
       />
 

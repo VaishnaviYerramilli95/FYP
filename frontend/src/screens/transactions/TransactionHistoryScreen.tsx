@@ -62,9 +62,19 @@ export const TransactionHistoryScreen: React.FC<
   const getLocalizedStatus = (status: string): string => {
     const normalized = status.toLowerCase();
     if (normalized === 'completed') return t.history.statusCompleted;
+    if (normalized === 'recorded') return t.history.statusRecorded;
     if (normalized === 'pending') return t.history.statusPending;
     if (normalized === 'failed') return t.history.statusFailed;
     return status;
+  };
+
+  const formatRecipientDisplay = (tx: TransactionItem): string => {
+    const name = (tx.receiver_name || '').trim();
+    const handle = (tx.receiver_upi_id || tx.receiver_phone || '').trim();
+    if (name && handle && name.toLowerCase() !== handle.toLowerCase()) {
+      return `${name} (${handle})`;
+    }
+    return name || handle || t.qr.notAvailableValue;
   };
 
   const getAssociatedAccount = (tx: TransactionItem, isOutgoing: boolean) => {
@@ -90,7 +100,7 @@ export const TransactionHistoryScreen: React.FC<
       tx.direction === 'outgoing' ||
       (Boolean(currentUserPhone) && tx.sender_phone === currentUserPhone);
     const counterparty = isOutgoing
-      ? `${t.history.toLabel} ${tx.receiver_name || tx.receiver_phone || tx.receiver_upi_id || t.qr.notAvailableValue}`
+      ? `${t.history.toLabel} ${formatRecipientDisplay(tx)}`
       : `${t.history.fromLabel} ${tx.sender_name || tx.sender_phone || t.qr.notAvailableValue}`;
     const amountSpeech = formatAmountForSpeech(tx.amount, language);
     const dateSpeech = formatDateTime(tx.created_at);
@@ -202,11 +212,7 @@ export const TransactionHistoryScreen: React.FC<
               {tx.sender_name || tx.sender_phone || t.qr.notAvailableValue}
             </Text>
             <Text style={styles.txMeta}>
-              {t.history.toLabel}:{' '}
-              {tx.receiver_name ||
-                tx.receiver_phone ||
-                tx.receiver_upi_id ||
-                t.qr.notAvailableValue}
+              {t.history.toLabel}: {formatRecipientDisplay(tx)}
             </Text>
             <View style={styles.txBankRow}>
               <BankLogo
@@ -273,10 +279,7 @@ export const TransactionHistoryScreen: React.FC<
                   <View style={styles.detailRow}>
                     <Text style={styles.detailLabel}>{t.history.toLabel}</Text>
                     <Text style={styles.detailValue}>
-                      {selectedTx.receiver_name ||
-                        selectedTx.receiver_phone ||
-                        selectedTx.receiver_upi_id ||
-                        t.qr.notAvailableValue}
+                      {formatRecipientDisplay(selectedTx)}
                     </Text>
                   </View>
                   <View style={styles.detailRow}>

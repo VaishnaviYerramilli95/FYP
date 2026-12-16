@@ -266,6 +266,7 @@ export interface TranslationDictionary {
     dateLabel: string;
     statusLabel: string;
     statusCompleted: string;
+    statusRecorded: string;
     statusPending: string;
     statusFailed: string;
     referenceLabel: string;
@@ -862,6 +863,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       dateLabel: 'Date',
       statusLabel: 'Status',
       statusCompleted: 'Completed',
+      statusRecorded: 'Recorded',
       statusPending: 'Pending',
       statusFailed: 'Failed',
       referenceLabel: 'Reference ID',
@@ -1541,6 +1543,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       dateLabel: 'తేదీ',
       statusLabel: 'స్థితి',
       statusCompleted: 'పూర్తయింది',
+      statusRecorded: 'నమోదు చేయబడింది',
       statusPending: 'పెండింగ్',
       statusFailed: 'విఫలమైంది',
       referenceLabel: 'రిఫరెన్స్ ID',

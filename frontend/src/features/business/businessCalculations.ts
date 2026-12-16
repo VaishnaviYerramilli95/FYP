@@ -8,7 +8,7 @@ import { formatAmountForSpeech } from '../../utils/validation';
 import type { BusinessMetricFocus } from './types';
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
-const SUCCESS_STATUSES = new Set(['completed', 'success']);
+const SUCCESS_STATUSES = new Set(['completed', 'success', 'recorded']);
 
 export function getIndianLocalDateString(referenceDate: Date = new Date()): string {
   const istMillis = referenceDate.getTime() + IST_OFFSET_MS;

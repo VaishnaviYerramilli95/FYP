@@ -246,6 +246,7 @@ export const BusinessSummaryScreen: React.FC<
     if (normalized === 'completed' || normalized === 'success') {
       return t.history.statusCompleted;
     }
+    if (normalized === 'recorded') return t.history.statusRecorded;
     if (normalized === 'pending') return t.history.statusPending;
     if (normalized === 'failed') return t.history.statusFailed;
     return txStatus;

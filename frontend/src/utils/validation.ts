@@ -147,14 +147,26 @@ export function buildAccountNumberVoiceConfirmation(
 export function buildTransferSuccessSpeech(
   recipientName: string,
   amount: string | number,
-  language: AppLanguage
+  language: AppLanguage,
+  txStatus?: string
 ): string {
   const cleanName = recipientName.trim();
   const spokenAmount = formatAmountForSpeech(amount, language);
+  const isRecordedDemo = (txStatus || '').trim().toLowerCase() === 'recorded';
   if (language === 'te') {
+    if (isRecordedDemo) {
+      return cleanName
+        ? `${cleanName}కి ${spokenAmount} డెమో చెల్లింపు నమోదు చేయబడింది.`
+        : `${spokenAmount} డెమో చెల్లింపు నమోదు చేయబడింది.`;
+    }
     return cleanName
       ? `${cleanName}కి ${spokenAmount} పంపడం విజయవంతమైంది.`
       : `${spokenAmount} పంపడం విజయవంతమైంది.`;
+  }
+  if (isRecordedDemo) {
+    return cleanName
+      ? `Demo payment of ${spokenAmount} to ${cleanName} has been recorded.`
+      : `Demo payment of ${spokenAmount} has been recorded.`;
   }
   return cleanName
     ? `Your payment of ${spokenAmount} to ${cleanName} was successful.`
