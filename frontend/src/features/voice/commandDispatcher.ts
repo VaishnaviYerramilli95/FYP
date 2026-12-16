@@ -1,4 +1,8 @@
 import { TRANSLATIONS } from '../../i18n/translations';
+import {
+  formatPhoneNumberForSpeech,
+  formatUpiHandleForSpeech,
+} from '../../utils/speechText';
 import { formatAmountForSpeech } from '../../utils/validation';
 import { AppLanguage } from '../../types';
 import { VoiceCommandMatch, VoiceNavigationCallbacks } from './types';
@@ -50,18 +54,31 @@ export async function dispatchVoiceCommand(
 
     case 'SEND_MONEY': {
       const hasRecipientId = Boolean(match.extractedPhone || match.extractedUpiId);
-      if (match.extractedRecipientName && match.extractedAmount) {
+      const recipientParts: string[] = [];
+      if (match.extractedRecipientName) {
+        recipientParts.push(match.extractedRecipientName);
+      }
+      if (match.extractedPhone) {
+        recipientParts.push(
+          formatPhoneNumberForSpeech(match.extractedPhone, language).replace(/\.$/, '')
+        );
+      } else if (match.extractedUpiId) {
+        recipientParts.push(formatUpiHandleForSpeech(match.extractedUpiId, language));
+      }
+      const recipientSpeech = recipientParts.join(', ');
+
+      if (recipientSpeech && match.extractedAmount) {
         const amtSpeech = formatAmountForSpeech(match.extractedAmount, language);
         void speak(
-          `${match.extractedRecipientName}, ${amtSpeech}. ${
+          `${recipientSpeech}, ${amtSpeech}. ${
             hasRecipientId
               ? t.voice.sendMoneyVoiceConfirmAsk
               : t.voice.sendMoneyMissingRecipient
           }`
         );
-      } else if (match.extractedRecipientName && !match.extractedAmount) {
+      } else if (recipientSpeech && !match.extractedAmount) {
         void speak(
-          `${match.extractedRecipientName}. ${t.voice.sendMoneyMissingAmount}`
+          `${recipientSpeech}. ${t.voice.sendMoneyMissingAmount}`
         );
       } else if (!hasRecipientId) {
         void speak(`${t.voice.openingPrefix} ${t.navigation.sendMoney}`);

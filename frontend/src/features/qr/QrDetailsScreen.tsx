@@ -7,6 +7,10 @@ import {
   VoiceActionButton,
 } from '../../components';
 import { useLanguage } from '../../context/LanguageContext';
+import {
+  formatPhoneNumberForSpeech,
+  formatUpiHandleForSpeech,
+} from '../../services/speech';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
@@ -15,17 +19,22 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
   route,
 }) => {
   const { recipient } = route.params;
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
 
   const payeeName = (recipient.merchantName || '').trim();
   const upiDisplay = (recipient.upiId || recipient.phone || '').trim();
 
   const speechSummary = useMemo(() => {
+    const spokenHandle = recipient.upiId
+      ? formatUpiHandleForSpeech(recipient.upiId, language)
+      : recipient.phone
+        ? formatPhoneNumberForSpeech(recipient.phone, language).replace(/\.$/, '')
+        : upiDisplay;
     if (payeeName) {
-      return `${t.qr.payeeNameLabel}: ${payeeName}. ${t.qr.upiLabel}: ${upiDisplay}.`;
+      return `${t.qr.payeeNameLabel}: ${payeeName}. ${t.qr.upiLabel}: ${spokenHandle}.`;
     }
-    return `${t.qr.upiLabel}: ${upiDisplay}.`;
-  }, [payeeName, t.qr.payeeNameLabel, t.qr.upiLabel, upiDisplay]);
+    return `${t.qr.upiLabel}: ${spokenHandle}.`;
+  }, [language, payeeName, recipient.phone, recipient.upiId, t.qr.payeeNameLabel, t.qr.upiLabel, upiDisplay]);
 
   const handleSendMoney = () => {
     navigation.navigate('SendMoney', {

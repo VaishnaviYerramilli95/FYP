@@ -18,6 +18,7 @@ import {
   getBiometricCredential,
 } from '../../services/biometrics';
 import { AuthScreenProps } from '../../types';
+import { formatPhoneNumberForSpeech } from '../../services/speech';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
   normalizeDigits,
@@ -29,7 +30,7 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
   navigation,
 }) => {
   const { signInWithMobilePin, signInWithBiometric, enterDemoPreview } = useAuth();
-  const { t, speak } = useLanguage();
+  const { language, t, speak } = useLanguage();
 
   const [mobile, setMobile] = useState('');
   const [pin, setPin] = useState('');
@@ -182,11 +183,13 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
             }
             return {
               value: parsed,
-              readback: `${t.auth.mobileLabel}: ${parsed.split('').join(' ')}`,
+              readback: `${t.auth.mobileLabel}: ${formatPhoneNumberForSpeech(parsed, language)}`,
             };
           }}
           onVoiceValue={handleMobileChange}
-          formatReadback={(val) => `${t.auth.mobileLabel}: ${val.split('').join(' ')}`}
+          formatReadback={(val) =>
+            `${t.auth.mobileLabel}: ${formatPhoneNumberForSpeech(val, language)}`
+          }
         />
 
         <InputField

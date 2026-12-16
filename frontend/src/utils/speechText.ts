@@ -273,6 +273,78 @@ export function transliterateLatinWordToTelugu(rawWord: string): string {
   return result;
 }
 
+const DIGIT_WORDS_EN: Record<string, string> = {
+  '0': 'zero',
+  '1': 'one',
+  '2': 'two',
+  '3': 'three',
+  '4': 'four',
+  '5': 'five',
+  '6': 'six',
+  '7': 'seven',
+  '8': 'eight',
+  '9': 'nine',
+};
+
+const DIGIT_WORDS_TE: Record<string, string> = {
+  '0': 'సున్నా',
+  '1': 'ఒకటి',
+  '2': 'రెండు',
+  '3': 'మూడు',
+  '4': 'నాలుగు',
+  '5': 'ఐదు',
+  '6': 'ఆరు',
+  '7': 'ఏడు',
+  '8': 'ఎనిమిది',
+  '9': 'తొమ్మిది',
+};
+
+export function formatPhoneNumberForSpeech(
+  phoneNumber: string,
+  language: AppLanguage
+): string {
+  const digits = String(phoneNumber || '').replace(/\D/g, '');
+  if (!digits) {
+    return '';
+  }
+
+  const wordMap = language === 'te' ? DIGIT_WORDS_TE : DIGIT_WORDS_EN;
+  const words = digits
+    .split('')
+    .map((digit) => wordMap[digit])
+    .filter(Boolean);
+
+  if (words.length === 0) {
+    return '';
+  }
+
+  if (language === 'en') {
+    const first = words[0];
+    words[0] = `${first.charAt(0).toUpperCase()}${first.slice(1)}`;
+  }
+
+  return `${words.join(', ')}.`;
+}
+
+export function formatUpiHandleForSpeech(
+  upiId: string,
+  language: AppLanguage
+): string {
+  const trimmed = upiId.trim();
+  const match = /^([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+)$/.exec(trimmed);
+  if (!match) {
+    return trimmed;
+  }
+  const [, left, right] = match;
+  const spokenLeft = /^0?\d{10}$/.test(left)
+    ? formatPhoneNumberForSpeech(left, language).replace(/\.$/, '')
+    : left;
+  if (language === 'te') {
+    return `${spokenLeft} ఎట్ ${right}`;
+  }
+  return `${spokenLeft} at ${right}`;
+}
+
 export function prepareSpeechText(text: string, language: AppLanguage): string {
   const trimmed = text.trim();
   if (!trimmed || language !== 'te') {
@@ -281,7 +353,12 @@ export function prepareSpeechText(text: string, language: AppLanguage): string {
 
   const withUpiSeparator = trimmed.replace(
     /([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+)/g,
-    (_, left: string, right: string) => `${left} ఎట్ ${right}`
+    (_, left: string, right: string) => {
+      const spokenLeft = /^0?\d{10}$/.test(left)
+        ? formatPhoneNumberForSpeech(left, 'te').replace(/\.$/, '')
+        : left;
+      return `${spokenLeft} ఎట్ ${right}`;
+    }
   );
 
   return withUpiSeparator.replace(/[A-Za-z]+/g, (word) =>

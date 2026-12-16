@@ -3,7 +3,12 @@ import * as Speech from 'expo-speech';
 import { AppLanguage } from '../types';
 import { prepareSpeechText } from '../utils/speechText';
 export { formatAmountForSpeech } from '../utils/validation';
-export { prepareSpeechText, transliterateLatinWordToTelugu } from '../utils/speechText';
+export {
+  formatPhoneNumberForSpeech,
+  formatUpiHandleForSpeech,
+  prepareSpeechText,
+  transliterateLatinWordToTelugu,
+} from '../utils/speechText';
 
 export interface TtsAvailability {
   available: boolean;

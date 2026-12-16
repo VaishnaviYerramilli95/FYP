@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { userService } from '../../services/api';
+import { formatPhoneNumberForSpeech } from '../../services/speech';
 import { ApiError, AppScreenProps, UserProfile } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
@@ -21,7 +22,7 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
 }) => {
   const { isAuthenticated, isDemoPreview, profile, session } = useAuth();
   const { accounts, activeAccount } = useBankAccounts();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [loadedProfile, setLoadedProfile] = useState<UserProfile | null>(
     profile
   );
@@ -79,7 +80,11 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
       <VoiceActionButton
         mode="speak"
         label={t.profile.readProfileAloud}
-        textToSpeak={`${displayName}. ${t.profile.activeAccountLabel}: ${activeAccountSummary}`}
+        textToSpeak={`${displayName}. ${
+          mobileNumber
+            ? `${t.profile.mobileLabel}: ${formatPhoneNumberForSpeech(mobileNumber, language)} `
+            : ''
+        }${t.profile.activeAccountLabel}: ${activeAccountSummary}`}
         style={styles.buttonGap}
       />
 

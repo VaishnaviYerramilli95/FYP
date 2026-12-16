@@ -11,6 +11,8 @@ import { matchVoiceIntent } from '../src/features/voice/intentMatcher';
 import { VoiceNavigationCallbacks } from '../src/features/voice/types';
 import { TRANSLATIONS } from '../src/i18n/translations';
 import {
+  formatPhoneNumberForSpeech,
+  formatUpiHandleForSpeech,
   prepareSpeechText,
   transliterateLatinWordToTelugu,
 } from '../src/utils/speechText';
@@ -280,6 +282,67 @@ async function runDispatchTests() {
   assert.equal(
     'currentBalance' in TRANSLATIONS.en.business,
     false
+  );
+
+  assert.equal(
+    formatPhoneNumberForSpeech('8688883409', 'en'),
+    'Eight, six, eight, eight, eight, eight, three, four, zero, nine.'
+  );
+  assert.equal(
+    formatPhoneNumberForSpeech('8688883409', 'te'),
+    'ఎనిమిది, ఆరు, ఎనిమిది, ఎనిమిది, ఎనిమిది, ఎనిమిది, మూడు, నాలుగు, సున్నా, తొమ్మిది.'
+  );
+  assert.equal(
+    formatPhoneNumberForSpeech('08012-34567', 'en'),
+    'Zero, eight, zero, one, two, three, four, five, six, seven.'
+  );
+  assert.equal(
+    formatPhoneNumberForSpeech('0801234567', 'te'),
+    'సున్నా, ఎనిమిది, సున్నా, ఒకటి, రెండు, మూడు, నాలుగు, ఐదు, ఆరు, ఏడు.'
+  );
+  assert.equal(formatPhoneNumberForSpeech('', 'en'), '');
+  assert.equal(
+    formatUpiHandleForSpeech('8688883409@ybl', 'en'),
+    'Eight, six, eight, eight, eight, eight, three, four, zero, nine at ybl'
+  );
+  assert.equal(
+    prepareSpeechText(formatUpiHandleForSpeech('8688883409@ybl', 'te'), 'te'),
+    'ఎనిమిది, ఆరు, ఎనిమిది, ఎనిమిది, ఎనిమిది, ఎనిమిది, మూడు, నాలుగు, సున్నా, తొమ్మిది ఎట్ వై బి ఎల్'
+  );
+
+  const phoneDispatchSpoken: string[] = [];
+  const phoneSendEn = matchVoiceIntent('Send 500 rupees to 8688883409.');
+  const phoneDispatchEn = await dispatchVoiceCommand(phoneSendEn, {
+    language: 'en',
+    callbacks,
+    speak: (msg) => {
+      phoneDispatchSpoken.push(msg);
+    },
+  });
+  assert.equal(phoneDispatchEn.handled, true);
+  assert.equal(phoneDispatchEn.autoSubmittedTransfer, false);
+  assert.equal(
+    phoneDispatchSpoken[0].includes(
+      'Eight, six, eight, eight, eight, eight, three, four, zero, nine'
+    ),
+    true
+  );
+  assert.equal(phoneDispatchSpoken[0].includes('500 rupees'), true);
+
+  const phoneSendTe = matchVoiceIntent('8688883409కు 500 రూపాయలు పంపించు');
+  const phoneDispatchTe = await dispatchVoiceCommand(phoneSendTe, {
+    language: 'te',
+    callbacks,
+    speak: (msg) => {
+      phoneDispatchSpoken.push(msg);
+    },
+  });
+  assert.equal(phoneDispatchTe.handled, true);
+  assert.equal(
+    phoneDispatchSpoken[1].includes(
+      'ఎనిమిది, ఆరు, ఎనిమిది, ఎనిమిది, ఎనిమిది, ఎనిమిది, మూడు, నాలుగు, సున్నా, తొమ్మిది'
+    ),
+    true
   );
 
   console.log('ALL_SWARPAY_UNIT_TESTS_PASSED');

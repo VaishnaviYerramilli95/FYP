@@ -14,7 +14,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { transactionService } from '../../services/api';
-import { formatAmountForSpeech } from '../../services/speech';
+import {
+  formatAmountForSpeech,
+  formatPhoneNumberForSpeech,
+  formatUpiHandleForSpeech,
+} from '../../services/speech';
 import { ApiError, AppScreenProps, TransactionItem } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { formatCurrencyINR, formatDateTime } from '../../utils/validation';
@@ -95,13 +99,54 @@ export const TransactionHistoryScreen: React.FC<
     return { bankName, bankId };
   };
 
+  const formatSpokenPhoneOrName = (rawText: string): string => {
+    const trimmed = rawText.trim();
+    if (!trimmed) {
+      return '';
+    }
+    if (/^0?\d{10}$/.test(trimmed)) {
+      return formatPhoneNumberForSpeech(trimmed, language);
+    }
+    return trimmed;
+  };
+
   const buildSummarySpeech = (tx: TransactionItem): string => {
     const isOutgoing =
       tx.direction === 'outgoing' ||
       (Boolean(currentUserPhone) && tx.sender_phone === currentUserPhone);
-    const counterparty = isOutgoing
-      ? `${t.history.toLabel} ${formatRecipientDisplay(tx)}`
-      : `${t.history.fromLabel} ${tx.sender_name || tx.sender_phone || t.qr.notAvailableValue}`;
+    let counterparty = '';
+    if (isOutgoing) {
+      const name = (tx.receiver_name || '').trim();
+      const upi = (tx.receiver_upi_id || '').trim();
+      const phone = (tx.receiver_phone || '').trim();
+      if (upi) {
+        const spokenUpi = formatUpiHandleForSpeech(upi, language);
+        counterparty =
+          name && name.toLowerCase() !== upi.toLowerCase()
+            ? `${t.history.toLabel} ${formatSpokenPhoneOrName(name)} (${spokenUpi})`
+            : `${t.history.toLabel} ${spokenUpi}`;
+      } else if (phone) {
+        const spokenPhone = formatPhoneNumberForSpeech(phone, language);
+        counterparty =
+          name && name.replace(/\D/g, '') !== phone.replace(/\D/g, '')
+            ? `${t.history.toLabel} ${formatSpokenPhoneOrName(name)}, ${spokenPhone}`
+            : `${t.history.toLabel} ${spokenPhone}`;
+      } else {
+        counterparty = `${t.history.toLabel} ${formatSpokenPhoneOrName(name) || t.qr.notAvailableValue}`;
+      }
+    } else {
+      const senderName = (tx.sender_name || '').trim();
+      const senderPhone = (tx.sender_phone || '').trim();
+      if (senderName && senderName.replace(/\D/g, '') !== senderPhone.replace(/\D/g, '')) {
+        counterparty = senderPhone
+          ? `${t.history.fromLabel} ${formatSpokenPhoneOrName(senderName)}, ${formatPhoneNumberForSpeech(senderPhone, language)}`
+          : `${t.history.fromLabel} ${formatSpokenPhoneOrName(senderName)}`;
+      } else if (senderPhone) {
+        counterparty = `${t.history.fromLabel} ${formatPhoneNumberForSpeech(senderPhone, language)}`;
+      } else {
+        counterparty = `${t.history.fromLabel} ${formatSpokenPhoneOrName(senderName) || t.qr.notAvailableValue}`;
+      }
+    }
     const amountSpeech = formatAmountForSpeech(tx.amount, language);
     const dateSpeech = formatDateTime(tx.created_at);
     const statusText = getLocalizedStatus(tx.status);

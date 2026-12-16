@@ -35,7 +35,11 @@ import {
   getBiometricCapability,
   getBiometricCredential,
 } from '../../services/biometrics';
-import { formatAmountForSpeech } from '../../services/speech';
+import {
+  formatAmountForSpeech,
+  formatPhoneNumberForSpeech,
+  formatUpiHandleForSpeech,
+} from '../../services/speech';
 import { ApiError, AppScreenProps, SendMoneyRequest } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
@@ -216,8 +220,21 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     }
   };
 
+  const getSpokenRecipient = (): string => {
+    const labelName = (verifiedRecipientName || selectedContactName).trim();
+    if (method === 'upi') {
+      const spokenUpi = formatUpiHandleForSpeech(recipientUpi.trim(), language);
+      return labelName ? `${labelName} (${spokenUpi})` : spokenUpi;
+    }
+    const spokenPhone = formatPhoneNumberForSpeech(recipientMobile, language);
+    if (labelName && normalizeDigits(labelName) !== normalizeDigits(recipientMobile)) {
+      return `${labelName}, ${spokenPhone}`;
+    }
+    return spokenPhone;
+  };
+
   const buildReviewSpeech = (): string => {
-    const recipientText = getDisplayRecipient();
+    const recipientText = getSpokenRecipient();
     const amountSpeech = formatAmountForSpeech(amount, language);
     const noteText = description.trim() || t.sendMoney.defaultNote;
     return `${t.sendMoney.recipientSummaryLabel}: ${recipientText}. ${t.sendMoney.amountSummaryLabel}: ${amountSpeech}. ${t.sendMoney.noteSummaryLabel}: ${noteText}.`;
@@ -290,14 +307,32 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         verifiedRecipientName ||
         selectedContactName ||
         (method === 'upi' ? recipientUpi.trim() : recipientMobile.trim());
-      const spokenConfirmation = buildTransferSuccessSpeech(
+      const displayMessage = buildTransferSuccessSpeech(
         recipientLabel,
         response.amount,
         language,
         response.status
       );
+      const trimmedRecipient = recipientLabel.trim();
+      const recipientDigits = normalizeDigits(trimmedRecipient);
+      let spokenRecipient = trimmedRecipient;
+      if (/^0?\d{10}$/.test(trimmedRecipient) || (recipientDigits.length >= 10 && recipientDigits === trimmedRecipient)) {
+        const digitSpeech = formatPhoneNumberForSpeech(trimmedRecipient, language).replace(/\.$/, '');
+        spokenRecipient =
+          language === 'en' && digitSpeech
+            ? `${digitSpeech.charAt(0).toLowerCase()}${digitSpeech.slice(1)}`
+            : digitSpeech;
+      } else if (trimmedRecipient.includes('@')) {
+        spokenRecipient = formatUpiHandleForSpeech(trimmedRecipient, language);
+      }
+      const spokenConfirmation = buildTransferSuccessSpeech(
+        spokenRecipient,
+        response.amount,
+        language,
+        response.status
+      );
       setSuccessMessage(
-        `${spokenConfirmation} (${t.history.referenceLabel}: ${response.transaction_id})`
+        `${displayMessage} (${t.history.referenceLabel}: ${response.transaction_id})`
       );
       void speak(spokenConfirmation);
     }
@@ -572,7 +607,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     }
                     return {
                       value: parsed,
-                      readback: `${t.sendMoney.recipientSummaryLabel}: ${parsed.split('').join(' ')}`,
+                      readback: `${t.sendMoney.recipientSummaryLabel}: ${formatPhoneNumberForSpeech(parsed, language)}`,
                     };
                   }}
                   onVoiceValue={(val) => {
@@ -582,7 +617,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     resetIdempotencyKey();
                   }}
                   formatReadback={(val) =>
-                    `${t.sendMoney.recipientSummaryLabel}: ${val.split('').join(' ')}`
+                    `${t.sendMoney.recipientSummaryLabel}: ${formatPhoneNumberForSpeech(val, language)}`
                   }
                 />
               </View>
@@ -610,7 +645,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                   }
                   return {
                     value: parsed,
-                    readback: `${t.sendMoney.recipientSummaryLabel}: ${parsed.split('').join(' ')}`,
+                    readback: `${t.sendMoney.recipientSummaryLabel}: ${formatPhoneNumberForSpeech(parsed, language)}`,
                   };
                 }}
                 onVoiceValue={(val) => {
@@ -619,7 +654,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                   resetIdempotencyKey();
                 }}
                 formatReadback={(val) =>
-                  `${t.sendMoney.recipientSummaryLabel}: ${val.split('').join(' ')}`
+                  `${t.sendMoney.recipientSummaryLabel}: ${formatPhoneNumberForSpeech(val, language)}`
                 }
               />
             ) : null}
@@ -930,6 +965,14 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                     setRecipientMobile(item.phone);
                     setContactsModalOpen(false);
                     resetIdempotencyKey();
+                    const phoneSpeech = formatPhoneNumberForSpeech(item.phone, language);
+                    const hasDistinctName =
+                      Boolean(item.name) && normalizeDigits(item.name) !== item.phone;
+                    void speak(
+                      hasDistinctName
+                        ? `${item.name}. ${t.auth.mobileLabel}: ${phoneSpeech}`
+                        : `${t.auth.mobileLabel}: ${phoneSpeech}`
+                    );
                   }}
                   style={styles.contactRow}
                 >

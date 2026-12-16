@@ -195,6 +195,16 @@ export function parseSpokenMobileNumber(transcript: string): string | null {
   const tokens = clean.toLowerCase().split(/[\s,-]+/);
   const mappedTokens = tokens.map((tok) => DIGIT_WORDS[tok] ?? tok).join('');
 
+  const exactCleanMatch = clean.match(/(?:^|\D)([6-9]\d{9})(?=$|\D)/);
+  if (exactCleanMatch?.[1] && validateMobileNumber(exactCleanMatch[1]) === null) {
+    return exactCleanMatch[1];
+  }
+
+  const exactMappedMatch = mappedTokens.match(/(?:^|\D)([6-9]\d{9})(?=$|\D)/);
+  if (exactMappedMatch?.[1] && validateMobileNumber(exactMappedMatch[1]) === null) {
+    return exactMappedMatch[1];
+  }
+
   const digitsOnly = normalizeDigits(mappedTokens);
   const tail10 = digitsOnly.length >= 10 ? digitsOnly.slice(-10) : digitsOnly;
   if (validateMobileNumber(tail10) === null) {
@@ -286,7 +296,7 @@ export function parseSpokenRecipientName(transcript: string): string | null {
     const trimmedTok = tok.replace(/[.,!?]/g, '');
     if (trimmedTok.length >= 3 && /(?:కు|కి)$/.test(trimmedTok)) {
       const stem = trimmedTok.replace(/(?:కు|కి)$/, '');
-      if (stem.length >= 2 && !NON_NAME_WORDS.has(stem)) {
+      if (stem.length >= 2 && !NON_NAME_WORDS.has(stem) && !/^\d+$/.test(stem)) {
         return stem;
       }
     }

@@ -21,6 +21,7 @@ import {
   parseSpokenUpiId,
 } from '../../features/voice/fieldParsers';
 import { AccountType, AuthScreenProps } from '../../types';
+import { formatPhoneNumberForSpeech } from '../../services/speech';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
   buildAccountNumberVoiceConfirmation,
@@ -257,7 +258,7 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
             }
             return {
               value: parsed,
-              readback: `${t.auth.mobileLabel}: ${parsed.split('').join(' ')}`,
+              readback: `${t.auth.mobileLabel}: ${formatPhoneNumberForSpeech(parsed, language)}`,
             };
           }}
           onVoiceValue={(val) => {
@@ -265,7 +266,9 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
             if (mobileError) setMobileError(null);
             if (formError) setFormError(null);
           }}
-          formatReadback={(val) => `${t.auth.mobileLabel}: ${val.split('').join(' ')}`}
+          formatReadback={(val) =>
+            `${t.auth.mobileLabel}: ${formatPhoneNumberForSpeech(val, language)}`
+          }
         />
 
         <InputField
