@@ -12,6 +12,7 @@ from backend.app.utils import (
     SUCCESS_STATUSES,
     find_doc_by_id,
     format_money,
+    normalize_account_type,
     resolve_owned_bank_account,
     serialize_transaction,
     to_decimal,
@@ -63,15 +64,15 @@ def _resolve_business_account(
             not find_doc_by_id(db["bank_accounts"], clean_id)
             and clean_id == str(current_user["_id"])
         ):
-            if str(current_user.get("account_type", "personal")).lower() != "business":
+            if normalize_account_type(current_user.get("account_type")) != "current":
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Only business accounts can access this summary",
+                    detail="Only Current accounts can access this summary",
                 )
             return {
                 "_id": current_user["_id"],
-                "display_name": current_user.get("full_name", "Business"),
-                "account_type": "business",
+                "display_name": current_user.get("full_name", "Current Account"),
+                "account_type": "current",
                 "balance": current_user.get("balance", "0.00"),
                 "_is_user_level": True,
             }
@@ -87,10 +88,10 @@ def _resolve_business_account(
             )
 
     account_doc = resolve_owned_bank_account(db, current_user["_id"], account_id)
-    if str(account_doc.get("account_type", "")).lower() != "business":
+    if normalize_account_type(account_doc.get("account_type")) != "current":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only business accounts can access this summary",
+            detail="Only Current accounts can access this summary",
         )
     return account_doc
 
@@ -299,7 +300,7 @@ def match_own_qr_account(
     if matched:
         return {
             "matched": True,
-            "account_type": matched.get("account_type", "personal"),
+            "account_type": normalize_account_type(matched.get("account_type")),
             "account_id": str(matched.get("_id") or matched.get("id")),
             "display_name": matched.get("display_name"),
         }
@@ -308,7 +309,7 @@ def match_own_qr_account(
     if own_user_upi and own_user_upi == normalized:
         return {
             "matched": True,
-            "account_type": current_user.get("account_type", "personal"),
+            "account_type": normalize_account_type(current_user.get("account_type")),
             "account_id": str(current_user["_id"]),
             "display_name": current_user.get("full_name"),
         }

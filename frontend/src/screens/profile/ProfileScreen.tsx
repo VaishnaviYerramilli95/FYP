@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BankLogo,
   ErrorMessage,
   LoadingIndicator,
   PrimaryButton,
@@ -14,6 +15,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { userService } from '../../services/api';
 import { ApiError, AppScreenProps, UserProfile } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
+import { formatCurrencyINR } from '../../utils/validation';
 
 export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
   navigation,
@@ -21,7 +23,9 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
   const { isAuthenticated, isDemoPreview, profile, session } = useAuth();
   const { accounts, activeAccount } = useBankAccounts();
   const { t } = useLanguage();
-  const [loadedProfile, setLoadedProfile] = useState<UserProfile | null>(profile);
+  const [loadedProfile, setLoadedProfile] = useState<UserProfile | null>(
+    profile
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,11 +52,10 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
   const displayName =
     loadedProfile?.full_name || session?.fullName || t.home.guestName;
   const mobileNumber = loadedProfile?.phone || session?.phone || '';
-  const emailAddress = loadedProfile?.email || session?.email || '';
 
   const activeAccountSummary = activeAccount
-    ? `${activeAccount.displayName} (${
-        activeAccount.accountType === 'business'
+    ? `${activeAccount.bankName || activeAccount.displayName} (${
+        activeAccount.accountType === 'current'
           ? t.common.business
           : t.common.personal
       } • ${activeAccount.maskedAccountNumber})`
@@ -95,12 +98,6 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
             <Text style={styles.value}>{mobileNumber}</Text>
           </View>
         ) : null}
-        {emailAddress ? (
-          <View style={styles.row}>
-            <Text style={styles.label}>{t.profile.emailLabel}</Text>
-            <Text style={styles.value}>{emailAddress}</Text>
-          </View>
-        ) : null}
         <View style={styles.row}>
           <Text style={styles.label}>{t.profile.availableTypesLabel}</Text>
           <Text style={styles.value}>{availableTypesSummary}</Text>
@@ -109,7 +106,25 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
 
       <View style={styles.bankCard}>
         <Text style={styles.bankTitle}>{t.profile.activeAccountLabel}</Text>
-        <Text style={styles.bankNote}>{activeAccountSummary}</Text>
+        {activeAccount ? (
+          <View style={styles.activeRow}>
+            <BankLogo
+              bankId={activeAccount.bankId}
+              bankName={activeAccount.bankName || activeAccount.displayName}
+              size={44}
+            />
+            <View style={styles.activeInfo}>
+              <Text style={styles.bankNote}>{activeAccountSummary}</Text>
+              {activeAccount.balance !== undefined ? (
+                <Text style={styles.activeBalText}>
+                  {formatCurrencyINR(activeAccount.balance)}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : (
+          <Text style={styles.bankNote}>{t.home.noAccountSelected}</Text>
+        )}
       </View>
 
       <View style={styles.detailsCard}>
@@ -121,14 +136,23 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
             const isActive = activeAccount?.id === acc.id;
             return (
               <View key={acc.id} style={styles.accountRow}>
+                <BankLogo
+                  bankId={acc.bankId}
+                  bankName={acc.bankName || acc.displayName}
+                  size={40}
+                />
                 <View style={styles.accountRowInfo}>
-                  <Text style={styles.value}>{acc.displayName}</Text>
+                  <Text style={styles.value}>
+                    {acc.bankName || acc.displayName}
+                  </Text>
                   <Text style={styles.label}>
-                    {acc.accountType === 'business'
+                    {acc.accountType === 'current'
                       ? t.common.business
                       : t.common.personal}{' '}
                     • {acc.maskedAccountNumber}
-                    {acc.upiId ? ` • ${acc.upiId}` : ''}
+                    {acc.balance !== undefined
+                      ? ` • ${formatCurrencyINR(acc.balance)}`
+                      : ''}
                   </Text>
                 </View>
                 {isActive ? (
@@ -249,19 +273,20 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
+    gap: SPACING.sm,
   },
   accountRowInfo: {
     flex: 1,
-    paddingRight: SPACING.sm,
+    paddingRight: SPACING.xs,
   },
   activePill: {
     backgroundColor: COLORS.secondary,
     borderRadius: RADII.sm,
     paddingHorizontal: SPACING.sm,
-    paddingVertical: 2,
+    paddingVertical: 4,
   },
   activePillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textOnPrimary,
   },
@@ -269,18 +294,31 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
     borderRadius: RADII.md,
     padding: SPACING.md,
+    marginBottom: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.primary,
-    marginBottom: SPACING.md,
+  },
+  activeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  activeInfo: {
+    flex: 1,
   },
   bankTitle: {
     ...TYPOGRAPHY.subheading,
     color: COLORS.primaryDark,
-    marginBottom: 4,
   },
   bankNote: {
     ...TYPOGRAPHY.body,
     color: COLORS.primaryDark,
+  },
+  activeBalText: {
+    ...TYPOGRAPHY.subheading,
+    color: COLORS.secondaryDark,
+    marginTop: 2,
   },
   buttonGap: {
     marginBottom: SPACING.sm,

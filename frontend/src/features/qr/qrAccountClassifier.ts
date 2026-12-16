@@ -50,7 +50,7 @@ export function classifyScannedQrAccount(
 
   if (hasTrustworthyMerchantMetadata(recipient)) {
     return {
-      accountTypeStatus: 'business',
+      accountTypeStatus: 'current',
       verificationSource: 'merchant_metadata',
     };
   }

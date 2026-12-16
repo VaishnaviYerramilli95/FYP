@@ -3,6 +3,7 @@ import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BankLogo,
   ErrorMessage,
   LoadingIndicator,
   PrimaryButton,
@@ -29,11 +30,7 @@ export const TransactionHistoryScreen: React.FC<
   const [error, setError] = useState<string | null>(null);
   const [selectedTx, setSelectedTx] = useState<TransactionItem | null>(null);
 
-  const currentUserEmail = (
-    profile?.email ||
-    session?.email ||
-    ''
-  ).toLowerCase();
+  const currentUserPhone = profile?.phone || session?.phone || '';
 
   const fetchHistory = useCallback(async () => {
     setLoading(true);
@@ -70,14 +67,31 @@ export const TransactionHistoryScreen: React.FC<
     return status;
   };
 
+  const getAssociatedAccount = (tx: TransactionItem, isOutgoing: boolean) => {
+    const bankName = isOutgoing
+      ? tx.sender_bank_name ||
+        tx.sender_account_name ||
+        activeAccount?.bankName ||
+        activeAccount?.displayName ||
+        t.common.appName
+      : tx.receiver_bank_name ||
+        tx.receiver_account_name ||
+        activeAccount?.bankName ||
+        activeAccount?.displayName ||
+        t.common.appName;
+    const bankId = isOutgoing
+      ? tx.sender_bank_id || activeAccount?.bankId
+      : tx.receiver_bank_id || activeAccount?.bankId;
+    return { bankName, bankId };
+  };
+
   const buildSummarySpeech = (tx: TransactionItem): string => {
     const isOutgoing =
       tx.direction === 'outgoing' ||
-      (Boolean(currentUserEmail) &&
-        tx.sender_email.toLowerCase() === currentUserEmail);
+      (Boolean(currentUserPhone) && tx.sender_phone === currentUserPhone);
     const counterparty = isOutgoing
-      ? `${t.history.toLabel} ${tx.receiver_name || tx.receiver_phone || tx.receiver_upi_id || tx.receiver_email}`
-      : `${t.history.fromLabel} ${tx.sender_name || tx.sender_phone || tx.sender_email}`;
+      ? `${t.history.toLabel} ${tx.receiver_name || tx.receiver_phone || tx.receiver_upi_id || t.qr.notAvailableValue}`
+      : `${t.history.fromLabel} ${tx.sender_name || tx.sender_phone || t.qr.notAvailableValue}`;
     const amountSpeech = formatAmountForSpeech(tx.amount, language);
     const dateSpeech = formatDateTime(tx.created_at);
     const statusText = getLocalizedStatus(tx.status);
@@ -119,13 +133,14 @@ export const TransactionHistoryScreen: React.FC<
         const isOutgoing =
           tx.direction === 'outgoing' ||
           (tx.direction !== 'incoming' &&
-            Boolean(currentUserEmail) &&
-            tx.sender_email.toLowerCase() === currentUserEmail);
+            Boolean(currentUserPhone) &&
+            tx.sender_phone === currentUserPhone);
         const isIncoming =
           tx.direction === 'incoming' ||
           (!isOutgoing &&
-            Boolean(currentUserEmail) &&
-            tx.receiver_email.toLowerCase() === currentUserEmail);
+            Boolean(currentUserPhone) &&
+            tx.receiver_phone === currentUserPhone);
+        const associated = getAssociatedAccount(tx, isOutgoing);
 
         const directionLabel = isOutgoing
           ? t.history.sentBadge
@@ -183,11 +198,24 @@ export const TransactionHistoryScreen: React.FC<
             </View>
 
             <Text style={styles.txMeta}>
-              {t.history.fromLabel}: {tx.sender_name || tx.sender_phone || tx.sender_email}
+              {t.history.fromLabel}:{' '}
+              {tx.sender_name || tx.sender_phone || t.qr.notAvailableValue}
             </Text>
             <Text style={styles.txMeta}>
-              {t.history.toLabel}: {tx.receiver_name || tx.receiver_phone || tx.receiver_upi_id || tx.receiver_email}
+              {t.history.toLabel}:{' '}
+              {tx.receiver_name ||
+                tx.receiver_phone ||
+                tx.receiver_upi_id ||
+                t.qr.notAvailableValue}
             </Text>
+            <View style={styles.txBankRow}>
+              <BankLogo
+                bankId={associated.bankId}
+                bankName={associated.bankName}
+                size={22}
+              />
+              <Text style={styles.txBankText}>{associated.bankName}</Text>
+            </View>
             {tx.description ? (
               <Text style={styles.txMeta}>
                 {t.history.noteLabel}: {tx.description}
@@ -218,67 +246,98 @@ export const TransactionHistoryScreen: React.FC<
       <Modal visible={Boolean(selectedTx)} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            {selectedTx ? (
-              <>
-                <Text style={styles.modalTitle}>{t.history.detailTitle}</Text>
-                <Text style={styles.detailAmount}>
-                  {formatCurrencyINR(selectedTx.amount)}
-                </Text>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>{t.history.fromLabel}</Text>
-                  <Text style={styles.detailValue}>
-                    {selectedTx.sender_email}
+            {selectedTx ? (() => {
+              const selectedOutgoing =
+                selectedTx.direction === 'outgoing' ||
+                (selectedTx.direction !== 'incoming' &&
+                  Boolean(currentUserPhone) &&
+                  selectedTx.sender_phone === currentUserPhone);
+              const selectedBank = getAssociatedAccount(
+                selectedTx,
+                selectedOutgoing
+              );
+              return (
+                <>
+                  <Text style={styles.modalTitle}>{t.history.detailTitle}</Text>
+                  <Text style={styles.detailAmount}>
+                    {formatCurrencyINR(selectedTx.amount)}
                   </Text>
-                </View>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>{t.history.toLabel}</Text>
-                  <Text style={styles.detailValue}>
-                    {selectedTx.receiver_email}
-                  </Text>
-                </View>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>{t.history.dateLabel}</Text>
-                  <Text style={styles.detailValue}>
-                    {formatDateTime(selectedTx.created_at)}
-                  </Text>
-                </View>
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>{t.history.statusLabel}</Text>
-                  <Text style={styles.detailValue}>
-                    {getLocalizedStatus(selectedTx.status)}
-                  </Text>
-                </View>
-                {selectedTx.description ? (
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>{t.history.noteLabel}</Text>
+                    <Text style={styles.detailLabel}>{t.history.fromLabel}</Text>
                     <Text style={styles.detailValue}>
-                      {selectedTx.description}
+                      {selectedTx.sender_name ||
+                        selectedTx.sender_phone ||
+                        t.qr.notAvailableValue}
                     </Text>
                   </View>
-                ) : null}
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>
-                    {t.history.referenceLabel}
-                  </Text>
-                  <Text style={styles.detailValue}>
-                    {selectedTx.transaction_id}
-                  </Text>
-                </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>{t.history.toLabel}</Text>
+                    <Text style={styles.detailValue}>
+                      {selectedTx.receiver_name ||
+                        selectedTx.receiver_phone ||
+                        selectedTx.receiver_upi_id ||
+                        t.qr.notAvailableValue}
+                    </Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>
+                      {t.accounts.detailsBankLabel}
+                    </Text>
+                    <View style={styles.txBankRow}>
+                      <BankLogo
+                        bankId={selectedBank.bankId}
+                        bankName={selectedBank.bankName}
+                        size={24}
+                      />
+                      <Text style={styles.detailValue}>
+                        {selectedBank.bankName}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>{t.history.dateLabel}</Text>
+                    <Text style={styles.detailValue}>
+                      {formatDateTime(selectedTx.created_at)}
+                    </Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>{t.history.statusLabel}</Text>
+                    <Text style={styles.detailValue}>
+                      {getLocalizedStatus(selectedTx.status)}
+                    </Text>
+                  </View>
+                  {selectedTx.description ? (
+                    <View style={styles.detailRow}>
+                      <Text style={styles.detailLabel}>{t.history.noteLabel}</Text>
+                      <Text style={styles.detailValue}>
+                        {selectedTx.description}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>
+                      {t.history.referenceLabel}
+                    </Text>
+                    <Text style={styles.detailValue}>
+                      {selectedTx.transaction_id}
+                    </Text>
+                  </View>
 
-                <VoiceActionButton
-                  mode="speak"
-                  label={t.history.speakSummaryButton}
-                  textToSpeak={buildSummarySpeech(selectedTx)}
-                  style={styles.modalVoiceBtn}
-                />
+                  <VoiceActionButton
+                    mode="speak"
+                    label={t.history.speakSummaryButton}
+                    textToSpeak={buildSummarySpeech(selectedTx)}
+                    style={styles.modalVoiceBtn}
+                  />
 
-                <PrimaryButton
-                  title={t.history.closeDetailButton}
-                  onPress={() => setSelectedTx(null)}
-                  variant="outline"
-                />
-              </>
-            ) : null}
+                  <PrimaryButton
+                    title={t.history.closeDetailButton}
+                    onPress={() => setSelectedTx(null)}
+                    variant="outline"
+                  />
+                </>
+              );
+            })() : null}
           </View>
         </View>
       </Modal>
@@ -361,6 +420,17 @@ const styles = StyleSheet.create({
   txMeta: {
     ...TYPOGRAPHY.body,
     fontSize: 15,
+  },
+  txBankRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+  },
+  txBankText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primaryDark,
+    fontWeight: '600',
   },
   txDate: {
     ...TYPOGRAPHY.caption,

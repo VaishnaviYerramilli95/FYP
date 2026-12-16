@@ -29,8 +29,8 @@ const INTENT_RULES: IntentRule[] = [
   {
     intent: 'SELECT_ACCOUNT',
     strongPatterns: [
-      /((?:వ్యాపార|బిజినెస్|వ్యక్తిగత|పర్సనల్)\s*(?:ఖాతా|అకౌంట్)\s*(?:ఎంచుకో|పెట్టు|మార్చు|సెలెక్ట్)|(?:ఖాతా|అకౌంట్)\s*మార్చు)/i,
-      /(select|switch|choose)\s+(my\s+)?(personal|business)\s+account/i,
+      /((?:వ్యాపార|బిజినెస్|కరెంట్|వ్యక్తిగత|పర్సనల్|పొదుపు|సేవింగ్స్)\s*(?:ఖాతా|అకౌంట్)\s*(?:ఎంచుకో|పెట్టు|మార్చు|సెలెక్ట్)|(?:ఖాతా|అకౌంట్)\s*మార్చు)/i,
+      /(select|switch|choose)\s+(my\s+)?(personal|business|savings|current)\s+account/i,
       /(switch\s+account|select\s+account)/i,
     ],
     weakPatterns: [],
@@ -135,16 +135,21 @@ function detectTargetAccountType(transcript: string): AccountType | undefined {
   if (
     lower.includes('వ్యాపార') ||
     lower.includes('బిజినెస్') ||
+    lower.includes('కరెంట్') ||
+    lower.includes('current') ||
     lower.includes('business')
   ) {
-    return 'business';
+    return 'current';
   }
   if (
     lower.includes('వ్యక్తిగత') ||
     lower.includes('పర్సనల్') ||
+    lower.includes('పొదుపు') ||
+    lower.includes('సేవింగ్స్') ||
+    lower.includes('savings') ||
     lower.includes('personal')
   ) {
-    return 'personal';
+    return 'savings';
   }
   return undefined;
 }

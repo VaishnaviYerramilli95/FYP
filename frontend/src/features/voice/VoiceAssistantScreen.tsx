@@ -89,7 +89,7 @@ export const VoiceAssistantScreen: React.FC<
       onOpenProfile: () => navigation.navigate('Profile'),
       onOpenScanQR: () => navigation.navigate('ScanQR'),
       onOpenBusinessSummary: (params) => {
-        if (activeAccount?.accountType !== 'business') {
+        if (activeAccount?.accountType !== 'current') {
           void speak(t.voice.businessAccountRequiredSpeech);
           setErrorFeedback(t.voice.businessAccountRequiredSpeech);
           navigation.navigate('ManageAccounts');
@@ -179,7 +179,7 @@ export const VoiceAssistantScreen: React.FC<
       label: t.voice.selectAccountLabel,
       teluguExample: 'వ్యాపార ఖాతా ఎంచుకో',
       englishExample: 'Select business account',
-      onPress: () => void callbacks.onSelectAccount({ accountType: 'business' }),
+      onPress: () => void callbacks.onSelectAccount({ accountType: 'current' }),
     },
     {
       intent: 'BUSINESS_SUMMARY',

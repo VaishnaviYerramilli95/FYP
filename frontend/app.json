@@ -28,7 +28,9 @@
         "CAMERA",
         "RECORD_AUDIO",
         "READ_CONTACTS",
-        "MODIFY_AUDIO_SETTINGS"
+        "MODIFY_AUDIO_SETTINGS",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT"
       ]
     },
     "plugins": [
@@ -42,6 +44,12 @@
         "expo-image-picker",
         {
           "photosPermission": "SwarPay accesses your photos when you select a saved QR code image."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "SwarPay uses Face ID and Fingerprint authentication to confirm login and simulated UPI payments."
         }
       ]
     ],

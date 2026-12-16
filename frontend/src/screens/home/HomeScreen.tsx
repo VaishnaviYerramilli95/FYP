@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BankLogo,
   ErrorMessage,
   PrimaryButton,
   ScreenContainer,
@@ -12,6 +13,7 @@ import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
+import { formatCurrencyINR } from '../../utils/validation';
 
 type HomeTileRoute =
   | 'SendMoney'
@@ -40,7 +42,7 @@ export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
   const { language, toggleLanguage, t } = useLanguage();
 
   const displayName = session?.fullName || t.home.guestName;
-  const isBusinessActive = activeAccount?.accountType === 'business';
+  const isBusinessActive = activeAccount?.accountType === 'current';
 
   const tiles: DashboardTile[] = [
     {
@@ -151,19 +153,46 @@ export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
           accessibilityRole="button"
           style={styles.activeAccountPill}
         >
-          <Ionicons
-            name={isBusinessActive ? 'storefront-outline' : 'card-outline'}
-            size={18}
-            color={COLORS.textOnPrimary}
-          />
-          <Text style={styles.activeAccountText}>
-            {activeAccount
-              ? `${t.home.activeAccountPrefix}: ${activeAccount.displayName} (${
-                  isBusinessActive ? t.common.business : t.common.personal
-                } • ${activeAccount.maskedAccountNumber})`
-              : t.home.noAccountSelected}
-          </Text>
+          {activeAccount ? (
+            <BankLogo
+              bankId={activeAccount.bankId}
+              bankName={activeAccount.bankName || activeAccount.displayName}
+              size={28}
+            />
+          ) : (
+            <Ionicons
+              name="card-outline"
+              size={18}
+              color={COLORS.textOnPrimary}
+            />
+          )}
+          <View style={styles.activeAccountInfo}>
+            <Text style={styles.activeAccountText}>
+              {activeAccount
+                ? `${t.home.activeAccountPrefix}: ${
+                    activeAccount.bankName || activeAccount.displayName
+                  } (${
+                    isBusinessActive ? t.common.business : t.common.personal
+                  } • ${activeAccount.maskedAccountNumber})`
+                : t.home.noAccountSelected}
+            </Text>
+            {activeAccount ? (
+              <Text style={styles.activeAccountSub}>
+                {t.home.tapToSwitchAccount}
+              </Text>
+            ) : null}
+          </View>
         </TouchableOpacity>
+        {activeAccount && activeAccount.balance !== undefined ? (
+          <View style={styles.balanceBanner}>
+            <Text style={styles.balanceBannerLabel}>
+              {t.home.availableBalanceLabel}
+            </Text>
+            <Text style={styles.balanceBannerValue}>
+              {formatCurrencyINR(activeAccount.balance)}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {loginNotice ? (
@@ -316,18 +345,45 @@ const styles = StyleSheet.create({
   activeAccountPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 10,
     marginTop: SPACING.sm,
     backgroundColor: COLORS.primaryDark,
     borderRadius: RADII.md,
     paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xs,
-    alignSelf: 'flex-start',
+    alignSelf: 'stretch',
+  },
+  activeAccountInfo: {
+    flex: 1,
   },
   activeAccountText: {
     ...TYPOGRAPHY.caption,
     color: COLORS.textOnPrimary,
     fontWeight: '600',
+  },
+  activeAccountSub: {
+    fontSize: 11,
+    color: COLORS.primaryLight,
+    marginTop: 1,
+  },
+  balanceBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACING.sm,
+    paddingTop: SPACING.sm,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.2)',
+  },
+  balanceBannerLabel: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primaryLight,
+    fontWeight: '600',
+  },
+  balanceBannerValue: {
+    ...TYPOGRAPHY.heading,
+    fontSize: 20,
+    color: COLORS.textOnPrimary,
   },
   voiceRow: {
     flexDirection: 'row',

@@ -54,7 +54,7 @@ assert.equal(langTe.targetLanguage, 'te');
 
 const selBizTe = matchVoiceIntent('బిజినెస్ అకౌంట్ ఎంచుకో');
 assert.equal(selBizTe.intent, 'SELECT_ACCOUNT');
-assert.equal(selBizTe.targetAccountType, 'business');
+assert.equal(selBizTe.targetAccountType, 'current');
 
 assert.equal(matchVoiceIntent('Check my balance.').intent, 'CHECK_BALANCE');
 
@@ -79,9 +79,13 @@ const langEn = matchVoiceIntent('Change language to Telugu.');
 assert.equal(langEn.intent, 'CHANGE_LANGUAGE');
 assert.equal(langEn.targetLanguage, 'te');
 
-const selBizEn = matchVoiceIntent('Select my business account.');
+const selBizEn = matchVoiceIntent('Select my current account.');
 assert.equal(selBizEn.intent, 'SELECT_ACCOUNT');
-assert.equal(selBizEn.targetAccountType, 'business');
+assert.equal(selBizEn.targetAccountType, 'current');
+
+const selSavEn = matchVoiceIntent('Select my savings account.');
+assert.equal(selSavEn.intent, 'SELECT_ACCOUNT');
+assert.equal(selSavEn.targetAccountType, 'savings');
 
 assert.equal(matchVoiceIntent('').intent, 'UNKNOWN');
 assert.equal(matchVoiceIntent('random unclear audio noise').intent, 'UNKNOWN');
@@ -187,7 +191,7 @@ async function runDispatchTests() {
     'ManageAccounts',
     'Tutorial',
     'Language:te',
-    'SelectAccount:business',
+    'SelectAccount:current',
     'Help',
   ]);
 

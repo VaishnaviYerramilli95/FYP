@@ -11,6 +11,7 @@ import {
 import * as Contacts from 'expo-contacts';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BankLogo,
   ErrorMessage,
   InputField,
   LoadingIndicator,
@@ -28,6 +29,11 @@ import {
   parseSpokenUpiId,
 } from '../../features/voice/fieldParsers';
 import { authService, transactionService } from '../../services/api';
+import {
+  authenticateWithBiometrics,
+  getBiometricCapability,
+  getBiometricCredential,
+} from '../../services/biometrics';
 import { formatAmountForSpeech } from '../../services/speech';
 import { ApiError, AppScreenProps, SendMoneyRequest } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
@@ -60,7 +66,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   route,
 }) => {
   const { isAuthenticated, isDemoPreview } = useAuth();
-  const { activeAccount } = useBankAccounts();
+  const { activeAccount, refreshAccounts } = useBankAccounts();
   const { language, t, speak } = useLanguage();
   const params = route.params;
 
@@ -78,6 +84,25 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   const [recipientUpi, setRecipientUpi] = useState(
     params?.recipientUpiId || ''
   );
+  const [biometricPayAvailable, setBiometricPayAvailable] = useState(false);
+  const [authMethod, setAuthMethod] = useState<'pin' | 'biometric'>('pin');
+
+  useEffect(() => {
+    let active = true;
+    async function checkBiometricPay() {
+      const [capability, stored] = await Promise.all([
+        getBiometricCapability(),
+        getBiometricCredential(),
+      ]);
+      if (active && capability.available && capability.enrolled && stored) {
+        setBiometricPayAvailable(true);
+      }
+    }
+    void checkBiometricPay();
+    return () => {
+      active = false;
+    };
+  }, []);
   const [verifiedRecipientName, setVerifiedRecipientName] = useState<string | null>(
     params?.recipientName || null
   );
@@ -238,6 +263,77 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     void speak(buildReviewSpeech());
   };
 
+  const handleBiometricPay = async () => {
+    if (submitting) {
+      return;
+    }
+
+    setError(null);
+    setSuccessMessage(null);
+
+    if (isDemoPreview || !isAuthenticated) {
+      setError(t.sendMoney.demoBlockedError);
+      return;
+    }
+
+    const numericAmount = Number.parseFloat(amount);
+    if (Number.isNaN(numericAmount) || numericAmount <= 0) {
+      setError(t.validation.invalidAmount);
+      return;
+    }
+
+    const stored = await getBiometricCredential();
+    if (!stored) {
+      setError(t.biometrics.notEnrolledHint);
+      setAuthMethod('pin');
+      return;
+    }
+
+    const bioRes = await authenticateWithBiometrics(
+      t.biometrics.payPrompt,
+      t.common.cancel
+    );
+    if (!bioRes.success) {
+      setError(t.biometrics.fallbackToPinHint);
+      setAuthMethod('pin');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload: SendMoneyRequest = {
+        amount: numericAmount.toFixed(2),
+        description: description.trim() || t.sendMoney.defaultNote,
+        idempotency_key: idempotencyKeyRef.current,
+        account_id: activeAccount?.id,
+        auth_method: 'biometric',
+        biometric_token: stored.biometricToken,
+      };
+
+      if (method === 'upi') {
+        payload.receiver_upi_id = recipientUpi.trim();
+      } else {
+        payload.receiver_phone = recipientMobile.trim();
+      }
+
+      const response = await transactionService.sendMoney(payload);
+      await refreshAccounts();
+
+      const confirmation = `${response.message}. ${t.history.referenceLabel}: ${response.transaction_id} • ${formatCurrencyINR(response.amount)}`;
+      setSuccessMessage(confirmation);
+      void speak(confirmation);
+      setAmount('');
+      setDescription('');
+      setReviewStep(false);
+      resetIdempotencyKey();
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setError(apiErr.message || t.sendMoney.transferFailedError);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleConfirmAndPay = async () => {
     if (submitting) {
       return;
@@ -293,6 +389,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         description: description.trim() || t.sendMoney.defaultNote,
         idempotency_key: idempotencyKeyRef.current,
         account_id: activeAccount?.id,
+        auth_method: 'pin',
         pin: enteredPin.trim(),
       };
 
@@ -303,6 +400,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       }
 
       const response = await transactionService.sendMoney(payload);
+      await refreshAccounts();
 
       const confirmation = `${response.message}. ${t.history.referenceLabel}: ${response.transaction_id} • ${formatCurrencyINR(response.amount)}`;
       setSuccessMessage(confirmation);
@@ -336,6 +434,25 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     <ScreenContainer>
       <View style={styles.card}>
         <Text style={styles.title}>{t.sendMoney.screenTitle}</Text>
+        {activeAccount ? (
+          <View style={styles.senderAccountBanner}>
+            <BankLogo
+              bankId={activeAccount.bankId}
+              bankName={activeAccount.bankName || activeAccount.displayName}
+              size={32}
+            />
+            <View style={styles.senderAccountTextBlock}>
+              <Text style={styles.senderAccountName}>
+                {activeAccount.bankName || activeAccount.displayName} ({activeAccount.maskedAccountNumber})
+              </Text>
+              {activeAccount.balance !== undefined ? (
+                <Text style={styles.senderAccountBalance}>
+                  {t.home.availableBalanceLabel}: {formatCurrencyINR(activeAccount.balance)}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
         <ErrorMessage variant="warning" message={t.sendMoney.simulatedUpiBanner} />
         <ErrorMessage variant="warning" message={missingRecipientHint} />
         <ErrorMessage variant="warning" message={missingAmountHint} />
@@ -613,26 +730,106 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
               </Text>
             </View>
 
-            <InputField
-              label={t.sendMoney.pinConfirmLabel}
-              placeholder={t.auth.pinPlaceholder}
-              value={pin}
-              onChangeText={(text) => setPin(normalizeDigits(text).slice(0, 6))}
-              keyboardType="number-pad"
-              maxLength={6}
-              leftIcon="lock-closed-outline"
-              isSecret
-              editable={!submitting}
-            />
+            <Text style={styles.methodLabel}>{t.biometrics.authMethodLabel}</Text>
+            <View style={styles.authToggleRow}>
+              <TouchableOpacity
+                onPress={() => {
+                  setAuthMethod('pin');
+                  setError(null);
+                }}
+                accessibilityRole="button"
+                style={[
+                  styles.authToggleBtn,
+                  authMethod === 'pin' ? styles.authToggleBtnActive : null,
+                ]}
+              >
+                <Ionicons
+                  name="keypad-outline"
+                  size={18}
+                  color={authMethod === 'pin' ? COLORS.textOnPrimary : COLORS.primary}
+                />
+                <Text
+                  style={[
+                    styles.authToggleText,
+                    authMethod === 'pin' ? styles.authToggleTextActive : null,
+                  ]}
+                >
+                  {t.biometrics.payWithPinBtn}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => {
+                  if (!biometricPayAvailable) {
+                    setError(t.biometrics.notEnrolledHint);
+                    return;
+                  }
+                  setAuthMethod('biometric');
+                  setError(null);
+                }}
+                accessibilityRole="button"
+                style={[
+                  styles.authToggleBtn,
+                  authMethod === 'biometric' ? styles.authToggleBtnActive : null,
+                  !biometricPayAvailable ? styles.authToggleBtnDisabled : null,
+                ]}
+              >
+                <Ionicons
+                  name="finger-print-outline"
+                  size={18}
+                  color={
+                    authMethod === 'biometric'
+                      ? COLORS.textOnPrimary
+                      : COLORS.primary
+                  }
+                />
+                <Text
+                  style={[
+                    styles.authToggleText,
+                    authMethod === 'biometric'
+                      ? styles.authToggleTextActive
+                      : null,
+                  ]}
+                >
+                  {t.biometrics.payWithBiometricsBtn}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {authMethod === 'pin' ? (
+              <InputField
+                label={t.sendMoney.pinConfirmLabel}
+                placeholder={t.auth.pinPlaceholder}
+                value={pin}
+                onChangeText={(text) => setPin(normalizeDigits(text).slice(0, 6))}
+                keyboardType="number-pad"
+                maxLength={6}
+                leftIcon="lock-closed-outline"
+                isSecret
+                editable={!submitting}
+              />
+            ) : null}
 
             {submitting ? (
               <LoadingIndicator message={t.sendMoney.processingMessage} />
             ) : (
               <>
                 <PrimaryButton
-                  title={t.sendMoney.confirmAndPayButton}
-                  iconName="send-outline"
-                  onPress={() => void handleConfirmAndPay()}
+                  title={
+                    authMethod === 'biometric'
+                      ? t.biometrics.payWithBiometricsBtn
+                      : t.sendMoney.confirmAndPayButton
+                  }
+                  iconName={
+                    authMethod === 'biometric'
+                      ? 'finger-print-outline'
+                      : 'send-outline'
+                  }
+                  onPress={() =>
+                    void (authMethod === 'biometric'
+                      ? handleBiometricPay()
+                      : handleConfirmAndPay())
+                  }
                   variant="secondary"
                   style={styles.buttonGap}
                 />
@@ -729,6 +926,63 @@ const styles = StyleSheet.create({
   title: {
     ...TYPOGRAPHY.heading,
     marginBottom: SPACING.xs,
+  },
+  senderAccountBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    padding: SPACING.sm,
+    marginBottom: SPACING.sm,
+  },
+  senderAccountTextBlock: {
+    flex: 1,
+  },
+  senderAccountName: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primaryDark,
+    fontWeight: '700',
+  },
+  senderAccountBalance: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.secondaryDark,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  authToggleRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
+  authToggleBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: RADII.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: SPACING.sm,
+  },
+  authToggleBtnActive: {
+    backgroundColor: COLORS.primary,
+  },
+  authToggleBtnDisabled: {
+    opacity: 0.55,
+  },
+  authToggleText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  authToggleTextActive: {
+    color: COLORS.textOnPrimary,
   },
   subtitle: {
     ...TYPOGRAPHY.caption,

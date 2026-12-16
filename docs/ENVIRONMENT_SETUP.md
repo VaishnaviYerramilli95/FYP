@@ -1,6 +1,6 @@
 # Environment Setup Guide — SwarPay
 
-**Official Project Title:** Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners
+**Official Project Title:** Voice-First UPI Assistant for Illiterate and Low-Literacy Users
 
 No actual credentials are stored in Git. Copy the `.env.example` templates locally to `.env` before running against live external services.
 

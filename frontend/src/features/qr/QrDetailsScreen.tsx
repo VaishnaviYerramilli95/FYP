@@ -79,9 +79,9 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
   );
 
   const accountTypeLabel =
-    classification.accountTypeStatus === 'personal'
+    classification.accountTypeStatus === 'savings'
       ? t.qr.typePersonal
-      : classification.accountTypeStatus === 'business'
+      : classification.accountTypeStatus === 'current'
         ? t.qr.typeBusiness
         : t.qr.typeUnknown;
 
@@ -176,9 +176,9 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
           <View
             style={[
               styles.typePill,
-              classification.accountTypeStatus === 'business'
+              classification.accountTypeStatus === 'current'
                 ? styles.typeBusinessPill
-                : classification.accountTypeStatus === 'personal'
+                : classification.accountTypeStatus === 'savings'
                   ? styles.typePersonalPill
                   : styles.typeUnknownPill,
             ]}
@@ -186,9 +186,9 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
             <Text
               style={[
                 styles.typePillText,
-                classification.accountTypeStatus === 'business'
+                classification.accountTypeStatus === 'current'
                   ? styles.typeBusinessText
-                  : classification.accountTypeStatus === 'personal'
+                  : classification.accountTypeStatus === 'savings'
                     ? styles.typePersonalText
                     : styles.typeUnknownText,
               ]}

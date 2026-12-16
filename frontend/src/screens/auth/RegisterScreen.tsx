@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BankLogo,
+  BankPickerModal,
   ErrorMessage,
   InputField,
   LoadingIndicator,
@@ -9,6 +11,7 @@ import {
   ScreenContainer,
   VoiceActionButton,
 } from '../../components';
+import { IndianBankDefinition } from '../../constants/banks';
 import { useAuth } from '../../context/AuthContext';
 import {
   generateSimulatedAccountNumber,
@@ -34,16 +37,22 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
   navigation,
 }) => {
   const { registerWithMobilePin, activateRegisteredSession } = useAuth();
-  const { addAccount } = useBankAccounts();
-  const { t, speak } = useLanguage();
+  const { refreshAccounts } = useBankAccounts();
+  const { language, t, speak } = useLanguage();
 
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
 
-  const [accountName, setAccountName] = useState('');
-  const [accountType, setAccountType] = useState<AccountType>('personal');
+  const [selectedBank, setSelectedBank] = useState<IndianBankDefinition | null>(
+    null
+  );
+  const [customBankName, setCustomBankName] = useState('');
+  const [showBankPicker, setShowBankPicker] = useState(false);
+  const [accountHolderName, setAccountHolderName] = useState('');
+  const [holderEditedManually, setHolderEditedManually] = useState(false);
+  const [accountType, setAccountType] = useState<AccountType>('savings');
   const [simulatedAccNumber, setSimulatedAccNumber] = useState('');
   const [mockUpiId, setMockUpiId] = useState('');
 
@@ -51,7 +60,8 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
   const [mobileError, setMobileError] = useState<string | null>(null);
   const [pinError, setPinError] = useState<string | null>(null);
   const [confirmPinError, setConfirmPinError] = useState<string | null>(null);
-  const [accountNameError, setAccountNameError] = useState<string | null>(null);
+  const [bankError, setBankError] = useState<string | null>(null);
+  const [holderError, setHolderError] = useState<string | null>(null);
   const [simulatedAccError, setSimulatedAccError] = useState<string | null>(
     null
   );
@@ -81,8 +91,17 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
       confirmPin,
       t.validation
     );
-    const nextAccountNameError = !accountName.trim()
-      ? t.validation.accountNameRequired
+    const resolvedBankName = selectedBank
+      ? selectedBank.id === 'other'
+        ? customBankName.trim()
+        : selectedBank.name
+      : '';
+    const resolvedHolder = accountHolderName.trim() || fullName.trim();
+    const nextBankError = !resolvedBankName
+      ? t.accounts.bankNameRequired
+      : null;
+    const nextHolderError = !resolvedHolder
+      ? t.accounts.accountHolderRequired
       : null;
     const digitsAcc = normalizeDigits(simulatedAccNumber);
     const nextSimAccError =
@@ -92,7 +111,8 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
     setMobileError(nextMobileError);
     setPinError(nextPinError);
     setConfirmPinError(nextConfirmPinError);
-    setAccountNameError(nextAccountNameError);
+    setBankError(nextBankError);
+    setHolderError(nextHolderError);
     setSimulatedAccError(nextSimAccError);
     setFormError(null);
 
@@ -101,7 +121,8 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
       nextMobileError ||
       nextPinError ||
       nextConfirmPinError ||
-      nextAccountNameError ||
+      nextBankError ||
+      nextHolderError ||
       nextSimAccError
     ) {
       return;
@@ -110,7 +131,10 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
     setSubmitting(true);
     try {
       const initialAccount = {
-        displayName: accountName.trim(),
+        displayName: resolvedBankName,
+        bankId: selectedBank?.id || 'other',
+        bankName: resolvedBankName,
+        accountHolderName: resolvedHolder,
         accountType,
         rawAccountNumber: digitsAcc,
         upiId: mockUpiId.trim() || undefined,
@@ -120,6 +144,8 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
         full_name: fullName.trim(),
         phone: mobile,
         pin,
+        confirm_pin: confirmPin,
+        preferred_language: language,
         initialAccount,
       });
 
@@ -133,7 +159,7 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
         return;
       }
 
-      await addAccount(initialAccount, result.ownerKey);
+      await refreshAccounts();
       setShowSuccessModal(true);
       void speak(t.auth.registerSuccessSpeech);
     } finally {
@@ -169,6 +195,9 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
           value={fullName}
           onChangeText={(text) => {
             setFullName(text);
+            if (!holderEditedManually) {
+              setAccountHolderName(text);
+            }
             if (nameError) setNameError(null);
             if (formError) setFormError(null);
           }}
@@ -185,6 +214,9 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
           }}
           onVoiceValue={(val) => {
             setFullName(val);
+            if (!holderEditedManually) {
+              setAccountHolderName(val);
+            }
             if (nameError) setNameError(null);
             if (formError) setFormError(null);
           }}
@@ -266,16 +298,62 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
             {t.auth.initialAccountSectionHint}
           </Text>
 
+          <Text style={styles.typeLabel}>{t.accounts.selectBankLabel}</Text>
+          <TouchableOpacity
+            onPress={() => setShowBankPicker(true)}
+            disabled={submitting}
+            accessibilityRole="button"
+            style={[styles.bankSelector, bankError ? styles.bankSelectorError : null]}
+          >
+            {selectedBank ? (
+              <View style={styles.bankSelectorRow}>
+                <BankLogo
+                  bankId={selectedBank.id}
+                  bankName={selectedBank.name}
+                  size={34}
+                />
+                <Text style={styles.bankSelectorValue}>{selectedBank.name}</Text>
+              </View>
+            ) : (
+              <View style={styles.bankSelectorRow}>
+                <Ionicons name="business-outline" size={22} color={COLORS.primary} />
+                <Text style={styles.bankSelectorPlaceholder}>
+                  {t.accounts.selectBankPlaceholder}
+                </Text>
+              </View>
+            )}
+            <Ionicons name="chevron-down" size={20} color={COLORS.textSecondary} />
+          </TouchableOpacity>
+          {bankError && selectedBank?.id !== 'other' ? (
+            <Text style={styles.inlineError}>{bankError}</Text>
+          ) : null}
+
+          {selectedBank?.id === 'other' ? (
+            <InputField
+              label={t.accounts.customBankNameLabel}
+              placeholder={t.accounts.customBankNamePlaceholder}
+              value={customBankName}
+              onChangeText={(text) => {
+                setCustomBankName(text);
+                if (bankError) setBankError(null);
+              }}
+              leftIcon="business-outline"
+              error={bankError}
+              editable={!submitting}
+            />
+          ) : null}
+
           <InputField
-            label={t.auth.accountNameLabel}
-            placeholder={t.auth.accountNamePlaceholder}
-            value={accountName}
+            label={t.accounts.accountHolderLabel}
+            placeholder={t.accounts.accountHolderPlaceholder}
+            value={accountHolderName}
             onChangeText={(text) => {
-              setAccountName(text);
-              if (accountNameError) setAccountNameError(null);
+              setHolderEditedManually(true);
+              setAccountHolderName(text);
+              if (holderError) setHolderError(null);
             }}
-            leftIcon="business-outline"
-            error={accountNameError}
+            leftIcon="person-outline"
+            error={holderError}
             editable={!submitting}
             speakOnBlur
             enableVoiceInput
@@ -283,29 +361,30 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
               const parsed = parseSpokenNameOrText(transcript);
               return parsed
                 ? { value: parsed }
-                : { error: t.validation.accountNameRequired };
+                : { error: t.accounts.accountHolderRequired };
             }}
             onVoiceValue={(val) => {
-              setAccountName(val);
-              if (accountNameError) setAccountNameError(null);
+              setHolderEditedManually(true);
+              setAccountHolderName(val);
+              if (holderError) setHolderError(null);
             }}
           />
 
           <Text style={styles.typeLabel}>{t.auth.accountTypeLabel}</Text>
           <View style={styles.typeRow}>
             <TouchableOpacity
-              onPress={() => setAccountType('personal')}
+              onPress={() => setAccountType('savings')}
               accessibilityRole="button"
               style={[
                 styles.typeOption,
-                accountType === 'personal' ? styles.typeOptionActive : null,
+                accountType === 'savings' ? styles.typeOptionActive : null,
               ]}
             >
               <Ionicons
-                name="person-outline"
+                name="wallet-outline"
                 size={20}
                 color={
-                  accountType === 'personal'
+                  accountType === 'savings'
                     ? COLORS.textOnPrimary
                     : COLORS.primary
                 }
@@ -313,7 +392,7 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
               <Text
                 style={[
                   styles.typeOptionText,
-                  accountType === 'personal'
+                  accountType === 'savings'
                     ? styles.typeOptionTextActive
                     : null,
                 ]}
@@ -323,18 +402,18 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={() => setAccountType('business')}
+              onPress={() => setAccountType('current')}
               accessibilityRole="button"
               style={[
                 styles.typeOption,
-                accountType === 'business' ? styles.typeOptionActive : null,
+                accountType === 'current' ? styles.typeOptionActive : null,
               ]}
             >
               <Ionicons
                 name="storefront-outline"
                 size={20}
                 color={
-                  accountType === 'business'
+                  accountType === 'current'
                     ? COLORS.textOnPrimary
                     : COLORS.primary
                 }
@@ -342,7 +421,7 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
               <Text
                 style={[
                   styles.typeOptionText,
-                  accountType === 'business'
+                  accountType === 'current'
                     ? styles.typeOptionTextActive
                     : null,
                 ]}
@@ -351,6 +430,11 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
               </Text>
             </TouchableOpacity>
           </View>
+          <Text style={styles.openingHintText}>
+            {accountType === 'current'
+              ? t.accounts.currentOpeningHint
+              : t.accounts.savingsOpeningHint}
+          </Text>
 
           <InputField
             label={t.auth.simulatedAccNumberLabel}
@@ -419,6 +503,19 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
           </Text>
         </TouchableOpacity>
       </View>
+
+      <BankPickerModal
+        visible={showBankPicker}
+        selectedBankId={selectedBank?.id}
+        onSelect={(bank) => {
+          setSelectedBank(bank);
+          setBankError(null);
+          if (bank.id !== 'other') {
+            setCustomBankName('');
+          }
+        }}
+        onClose={() => setShowBankPicker(false)}
+      />
 
       <Modal visible={showSuccessModal} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
@@ -494,7 +591,51 @@ const styles = StyleSheet.create({
   typeRow: {
     flexDirection: 'row',
     gap: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  openingHintText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.secondary,
+    fontWeight: '700',
     marginBottom: SPACING.md,
+  },
+  bankSelector: {
+    minHeight: 56,
+    borderRadius: RADII.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.sm,
+  },
+  bankSelectorError: {
+    borderColor: COLORS.error,
+  },
+  bankSelectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    flex: 1,
+  },
+  bankSelectorValue: {
+    ...TYPOGRAPHY.subheading,
+    fontSize: 16,
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  bankSelectorPlaceholder: {
+    ...TYPOGRAPHY.body,
+    color: COLORS.textSecondary,
+    flex: 1,
+  },
+  inlineError: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.error,
+    marginBottom: SPACING.sm,
   },
   typeOption: {
     flex: 1,

@@ -8,7 +8,13 @@ import React, {
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bankAccountService, isApiConfigured } from '../services/api';
-import { ApiError, BackendBankAccount, BankAccount, BankAccountDraft } from '../types';
+import {
+  AccountType,
+  ApiError,
+  BackendBankAccount,
+  BankAccount,
+  BankAccountDraft,
+} from '../types';
 import { useAuth } from './AuthContext';
 
 const ACCOUNTS_KEY_PREFIX = 'swarpay_bank_accounts_v2_';
@@ -25,17 +31,27 @@ export function generateSimulatedAccountNumber(): string {
   return `99001100${suffix}`;
 }
 
+function normalizeAccountType(raw?: string | null): AccountType {
+  const lower = String(raw || '').trim().toLowerCase();
+  return lower === 'current' || lower === 'business' ? 'current' : 'savings';
+}
+
 function mapBackendAccount(
   item: BackendBankAccount,
   ownerKey: string
 ): BankAccount {
+  const bankName = item.bank_name || item.display_name;
   return {
     id: item.id,
     ownerId: ownerKey,
-    displayName: item.display_name,
-    accountType: item.account_type,
+    displayName: item.display_name || bankName,
+    bankId: item.bank_id ?? undefined,
+    bankName: bankName ?? undefined,
+    accountHolderName: item.account_holder_name ?? undefined,
+    accountType: normalizeAccountType(item.account_type),
     maskedAccountNumber: item.masked_account_number,
     upiId: item.upi_id ?? undefined,
+    balance: item.balance,
     isSimulated: true,
     createdAt: item.created_at || new Date().toISOString(),
   };
@@ -71,13 +87,7 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const ownerScopeKey = useMemo(() => {
     if (isAuthenticated && session) {
-      return (
-        profile?.id ||
-        session.userId ||
-        session.phone ||
-        session.email ||
-        null
-      );
+      return profile?.id || session.userId || session.phone || null;
     }
     if (isDemoPreview) {
       return 'demo_preview';
@@ -156,9 +166,12 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const parsed: BankAccount[] = rawList ? JSON.parse(rawList) : [];
       if (Array.isArray(parsed)) {
-        const scoped = parsed.filter(
-          (acc) => !acc.ownerId || acc.ownerId === ownerScopeKey
-        );
+        const scoped = parsed
+          .filter((acc) => !acc.ownerId || acc.ownerId === ownerScopeKey)
+          .map((acc) => ({
+            ...acc,
+            accountType: normalizeAccountType(acc.accountType),
+          }));
         setAccounts(scoped);
         if (rawActiveId && scoped.some((a) => a.id === rawActiveId)) {
           setActiveAccountId(rawActiveId);
@@ -187,12 +200,16 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
       explicitOwnerKey?: string
     ): Promise<BankAccount> => {
       const targetScope = explicitOwnerKey || ownerScopeKey || 'demo_preview';
+      const normalizedType = normalizeAccountType(draft.accountType);
 
       if (isAuthenticated && !isDemoPreview && isApiConfigured()) {
         try {
           const remote = await bankAccountService.createAccount({
-            display_name: draft.displayName.trim(),
-            account_type: draft.accountType,
+            display_name: draft.displayName.trim() || draft.bankName?.trim(),
+            bank_id: draft.bankId,
+            bank_name: draft.bankName?.trim() || draft.displayName.trim(),
+            account_holder_name: draft.accountHolderName?.trim() || undefined,
+            account_type: normalizedType,
             account_number: draft.rawAccountNumber,
             upi_id: draft.upiId?.trim() || undefined,
           });
@@ -214,7 +231,10 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
         id: `acc_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
         ownerId: targetScope,
         displayName: draft.displayName.trim(),
-        accountType: draft.accountType,
+        bankId: draft.bankId,
+        bankName: draft.bankName?.trim() || draft.displayName.trim(),
+        accountHolderName: draft.accountHolderName?.trim(),
+        accountType: normalizedType,
         maskedAccountNumber: maskAccountNumber(draft.rawAccountNumber),
         upiId: draft.upiId?.trim() || undefined,
         isSimulated: true,
@@ -237,8 +257,13 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
 
       if (isAuthenticated && !isDemoPreview && isApiConfigured()) {
         try {
-          await bankAccountService.selectActiveAccount(accountId);
+          const updated = await bankAccountService.selectActiveAccount(accountId);
           setBackendSyncPending(false);
+          const nextList = accounts.map((acc) =>
+            acc.id === updated.id ? mapBackendAccount(updated, ownerScopeKey) : acc
+          );
+          await persistLocalAccounts(ownerScopeKey, nextList, accountId);
+          return;
         } catch (err) {
           const apiErr = err as ApiError;
           if (apiErr.status !== 404 && apiErr.status !== 405 && apiErr.status !== 501) {
@@ -257,7 +282,7 @@ export const BankAccountProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch {
       }
     },
-    [ownerScopeKey, accounts, isAuthenticated, isDemoPreview]
+    [ownerScopeKey, accounts, isAuthenticated, isDemoPreview, persistLocalAccounts]
   );
 
   const removeAccount = useCallback(

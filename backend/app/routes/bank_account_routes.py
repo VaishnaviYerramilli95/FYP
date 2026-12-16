@@ -18,6 +18,8 @@ from backend.app.security import mask_account_number, verify_pin
 from backend.app.utils import (
     format_money,
     get_user_bank_accounts,
+    normalize_account_type,
+    opening_balance_for_account_type,
     resolve_owned_bank_account,
     serialize_bank_account,
 )
@@ -68,13 +70,19 @@ def create_bank_account(
     )
 
     now = datetime.now(timezone.utc)
+    acc_type = normalize_account_type(payload.account_type)
+    opening_balance = opening_balance_for_account_type(acc_type)
+    bank_name = payload.bank_name or payload.display_name
     doc = {
         "user_id": current_user["_id"],
-        "display_name": payload.display_name,
-        "account_type": payload.account_type,
+        "display_name": payload.display_name or bank_name,
+        "bank_id": payload.bank_id,
+        "bank_name": bank_name,
+        "account_holder_name": payload.account_holder_name or current_user.get("full_name"),
+        "account_type": acc_type,
         "masked_account_number": mask_account_number(payload.account_number),
         "upi_id": payload.upi_id,
-        "balance": Decimal128("0.00"),
+        "balance": opening_balance,
         "is_active": True,
         "created_at": now,
     }
@@ -90,7 +98,7 @@ def create_bank_account(
     doc["_id"] = result.inserted_id
     users_coll.update_one(
         {"_id": current_user["_id"]},
-        {"$set": {"account_type": payload.account_type}},
+        {"$set": {"account_type": acc_type}},
     )
 
     return serialize_bank_account(doc)
@@ -116,7 +124,7 @@ def select_active_bank_account(
     )
     users_coll.update_one(
         {"_id": current_user["_id"]},
-        {"$set": {"account_type": target.get("account_type", "personal")}},
+        {"$set": {"account_type": normalize_account_type(target.get("account_type"))}},
     )
 
     target["is_active"] = True
@@ -146,7 +154,7 @@ def delete_bank_account(
             )
             users_coll.update_one(
                 {"_id": current_user["_id"]},
-                {"$set": {"account_type": next_acc.get("account_type", "personal")}},
+                {"$set": {"account_type": normalize_account_type(next_acc.get("account_type"))}},
             )
 
     return {"message": "Account removed"}
@@ -157,7 +165,7 @@ def get_account_balance(
     current_user: dict = Depends(get_current_user),
     db: Any = Depends(get_db),
 ):
-    stored_hash = current_user.get("pin_hash") or current_user.get("password_hash")
+    stored_hash = current_user.get("pin_hash")
     if not verify_pin(payload.pin, stored_hash or ""):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -169,6 +177,6 @@ def get_account_balance(
     return {
         "balance": format_money(target.get("balance")),
         "account_id": str(target.get("_id") or target.get("id")),
-        "account_type": target.get("account_type", "personal"),
+        "account_type": normalize_account_type(target.get("account_type")),
         "currency": "INR",
     }

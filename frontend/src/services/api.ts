@@ -9,12 +9,17 @@ import {
   BalanceEnquiryRequest,
   BalanceEnquiryResponse,
   BankAccountsListResponse,
+  BiometricDisableResponse,
+  BiometricEnrollResponse,
+  BiometricLoginRequest,
   BusinessSummaryResponse,
   BusinessTransactionsResponse,
   CreateBankAccountRequest,
   DatabaseHealthResponse,
   MobilePinLoginPayload,
+  MobilePinLoginResponse,
   MobilePinRegisterPayload,
+  MobilePinRegisterResponse,
   OwnAccountQrMatchResponse,
   RecipientLookupRequest,
   RecipientLookupResponse,
@@ -169,15 +174,19 @@ export const authService = {
 
   async registerMobilePin(
     payload: MobilePinRegisterPayload
-  ): Promise<BackendRegisterResponse> {
-    const response = await apiClient.post<BackendRegisterResponse>(
+  ): Promise<MobilePinRegisterResponse> {
+    const response = await apiClient.post<MobilePinRegisterResponse>(
       '/users/register',
       {
         full_name: payload.full_name,
         phone: payload.phone,
         pin: payload.pin,
+        confirm_pin: payload.confirm_pin,
         initial_account: {
           display_name: payload.initialAccount.displayName,
+          bank_id: payload.initialAccount.bankId,
+          bank_name: payload.initialAccount.bankName,
+          account_holder_name: payload.initialAccount.accountHolderName,
           account_type: payload.initialAccount.accountType,
           account_number: payload.initialAccount.rawAccountNumber,
           upi_id: payload.initialAccount.upiId,
@@ -197,10 +206,37 @@ export const authService = {
 
   async loginMobilePin(
     payload: MobilePinLoginPayload
-  ): Promise<BackendLoginResponse> {
-    const response = await apiClient.post<BackendLoginResponse>(
+  ): Promise<MobilePinLoginResponse> {
+    const response = await apiClient.post<MobilePinLoginResponse>(
       '/users/login',
       payload
+    );
+    return response.data;
+  },
+
+  async loginBiometric(
+    payload: BiometricLoginRequest
+  ): Promise<MobilePinLoginResponse> {
+    const response = await apiClient.post<MobilePinLoginResponse>(
+      '/users/biometric-login',
+      payload
+    );
+    return response.data;
+  },
+
+  async enrollBiometric(
+    payload: VerifyPinRequest
+  ): Promise<BiometricEnrollResponse> {
+    const response = await apiClient.post<BiometricEnrollResponse>(
+      '/users/biometric/enroll',
+      payload
+    );
+    return response.data;
+  },
+
+  async disableBiometric(): Promise<BiometricDisableResponse> {
+    const response = await apiClient.post<BiometricDisableResponse>(
+      '/users/biometric/disable'
     );
     return response.data;
   },

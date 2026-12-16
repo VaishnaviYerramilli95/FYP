@@ -103,7 +103,14 @@ export function formatCurrencyINR(amount: string | number): string {
   if (Number.isNaN(numeric)) {
     return '₹0.00';
   }
-  return `₹${numeric.toFixed(2)}`;
+  try {
+    return `₹${new Intl.NumberFormat('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(numeric)}`;
+  } catch {
+    return `₹${numeric.toFixed(2)}`;
+  }
 }
 
 export function formatAmountForSpeech(

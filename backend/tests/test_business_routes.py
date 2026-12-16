@@ -334,14 +334,14 @@ def run_all_business_http_tests():
         )
         assert own_match.status_code == 200
         assert own_match.json()["matched"] is True
-        assert own_match.json()["account_type"] == "personal"
+        assert own_match.json()["account_type"] == "savings"
 
         own_biz_match = client.get(
             "/business/qr/own-account-match?upi_id=kiranashop@swarpay"
         )
         assert own_biz_match.status_code == 200
         assert own_biz_match.json()["matched"] is True
-        assert own_biz_match.json()["account_type"] == "business"
+        assert own_biz_match.json()["account_type"] == "current"
 
         other_user_upi = client.get(
             "/business/qr/own-account-match?upi_id=othershop@swarpay"

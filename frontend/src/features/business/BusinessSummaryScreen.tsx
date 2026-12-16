@@ -49,7 +49,7 @@ export const BusinessSummaryScreen: React.FC<
   const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
   const [lastSpokenKey, setLastSpokenKey] = useState<string | null>(null);
 
-  const isBusinessActive = activeAccount?.accountType === 'business';
+  const isBusinessActive = activeAccount?.accountType === 'current';
   const targetAccountId =
     activeAccount && (!backendSyncPending || !activeAccount.id.startsWith('acc_'))
       ? activeAccount.id

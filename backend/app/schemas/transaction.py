@@ -1,6 +1,6 @@
 import re
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
@@ -53,14 +53,22 @@ class TransactionCreate(BaseModel):
     amount: Decimal = Field(..., gt=0, max_digits=12, decimal_places=2)
     description: Optional[str] = "Payment"
     idempotency_key: UUID
-    pin: str = Field(..., min_length=4, max_length=6)
+    auth_method: Literal["pin", "biometric"] = "pin"
+    pin: Optional[str] = None
+    biometric_token: Optional[str] = None
 
-    @field_validator("pin")
-    @classmethod
-    def validate_pin_digits(cls, value: str) -> str:
-        if not isinstance(value, str) or not re.fullmatch(r"(?:\d{4}|\d{6})", value):
+    @model_validator(mode="after")
+    def validate_authorization_factor(self) -> "TransactionCreate":
+        if self.auth_method == "biometric":
+            token = (self.biometric_token or "").strip()
+            if len(token) < 16:
+                raise ValueError("Valid biometric authorization token is required.")
+            self.biometric_token = token
+            return self
+
+        if not isinstance(self.pin, str) or not re.fullmatch(r"(?:\d{4}|\d{6})", self.pin):
             raise ValueError("PIN must be exactly 4 or 6 numeric digits.")
-        return value
+        return self
 
     @field_validator("receiver_phone")
     @classmethod

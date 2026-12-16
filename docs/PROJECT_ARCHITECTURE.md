@@ -1,4 +1,4 @@
-# Project Architecture — Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners
+# Project Architecture — Voice-First UPI Assistant for Illiterate and Low-Literacy Users
 
 **Application Name:** SwarPay
 
@@ -9,10 +9,10 @@
 ```text
 +-------------------------------------------------------------------+
 | Expo React Native Client (frontend/)                              |
-|  - Welcome, Register, Login, Tutorial, Home, Profile, Settings    |
-|  - ManageAccounts (Personal / Business explicit selection)        |
-|  - Balance (PIN-protected), SendMoney (Contacts/Mobile/UPI/Email) |
-|  - TransactionHistory + Detail modal with spoken summary          |
+|  - Welcome, Register, Login (Mobile+PIN & Biometrics), Home, Profile  |
+|  - ManageAccounts (Searchable BankPicker, Savings / Current)        |
+|  - Balance (PIN-protected), SendMoney (Biometric OR UPI PIN auth)  |
+|  - TransactionHistory + Detail modal with bank logo & spoken sum   |
 |  - ScanQR (expo-camera CameraView + gallery scan) & QrDetails     |
 |  - BusinessSummary (IST daily KPIs + recent list + voice query)   |
 |  - VoiceAssistant + VoiceActionButton (expo-av + expo-speech)     |
@@ -22,7 +22,7 @@
 +-------------------------------------------------------------------+
 | FastAPI Application (backend/app/main.py + env_loader.py)          |
 |  - user_routes.py         (/users/register, /login, /verify-pin,  |
-|                            /me)                                   |
+|                            /biometric/enroll, /biometric-login)  |
 |  - bank_account_routes.py (/bank-accounts/*, /accounts/balance)   |
 |  - transaction_routes.py  (/transactions/lookup, /send, /history, |
 |                            /business/summary, /{transaction_id})  |
@@ -50,7 +50,9 @@
 - `phone`: `string` (10-digit Indian mobile, unique sparse index)
 - `email`: `string` (optional or synthetic `phone@swarpay.local`, unique sparse index)
 - `pin_hash`: `string` (Argon2 hash via `pwdlib` — plaintext PIN is never stored)
-- `account_type`: `"personal" | "business"` (synced with active bank account)
+- `biometric_enabled`: `boolean`
+- `biometric_token_hash`: `string | null` (Argon2-hashed per-device token)
+- `account_type`: `"savings" | "current"` (synced with active bank account; `"personal"`/`"business"` coerced for legacy input compatibility)
 - `balance`: `Decimal128` (converted to JSON string via `format_money`)
 - `created_at`: UTC `datetime`
 
@@ -58,10 +60,13 @@
 - `_id`: `ObjectId`
 - `user_id`: `ObjectId` (indexed)
 - `display_name`: `string`
-- `account_type`: `"personal" | "business"` (**explicitly chosen by user; zero ML/RF guessing**)
+- `bank_id`: `string | null` (matches `frontend/src/constants/banks.ts` logo registry)
+- `bank_name`: `string | null`
+- `account_holder_name`: `string | null`
+- `account_type`: `"savings" | "current"` (**explicitly chosen by user; zero ML/RF guessing**)
 - `masked_account_number`: `string` (e.g., `•••• 1234`)
 - `upi_id`: `string | null` (unique sparse index, lowercased)
-- `balance`: `Decimal128`
+- `balance`: `Decimal128` (initialized once at account creation: `₹25,000.00` for `savings`, `₹50,000.00` for `current`; never overwritten on login)
 - `is_active`: `boolean`
 - `created_at`: UTC `datetime`
 
@@ -82,7 +87,7 @@
 
 ## 3. Core Domain Design Decisions
 
-1. **Explicit Account Typing:** Users explicitly choose `Personal` or `Business` at registration and when adding linked bank accounts. No ML classifier is used anywhere.
+1. **Explicit Account Typing & Opening Balances:** Users explicitly choose `Savings Account` (`"savings"`, opening balance ₹25,000.00) or `Current Account` (`"current"`, opening balance ₹50,000.00) at registration and when adding linked bank accounts. No ML classifier is used anywhere, and login never resets or modifies stored balances.
 2. **Timezone Integrity:** Both backend (`business_routes.py`, `transaction_routes.py`) and frontend (`businessCalculations.ts`) normalize daily business boundaries to **IST (`UTC+05:30`)**.
-3. **Voice Safety Guardrails:** Voice commands **never** capture or speak PINs and **never** auto-submit payments. Voice payment fills non-sensitive recipient/amount fields, reads them aloud, and requires manual review + confirmation + PIN verification.
-4. **QR Classification Safety:** `qrAccountClassifier.ts` never guesses account type from `@ybl`, `@okaxis`, or `@paytm` handles. Account type is marked `Personal` or `Business` only when matched to the user's own authenticated accounts or verified non-`0000` NPCI MCC metadata; otherwise `Unknown`.
+3. **Voice & Biometric Safety Guardrails:** Voice commands **never** capture or speak PINs and **never** auto-submit payments. Biometric login and biometric payment authorization verify local `expo-local-authentication` hardware prompts and exchange an `expo-secure-store` token verified against an Argon2 hash on the backend.
+4. **QR Classification Safety:** `qrAccountClassifier.ts` never guesses account type from `@ybl`, `@okaxis`, or `@paytm` handles. Account type is marked `Savings` or `Current` only when matched to the user's own authenticated accounts or verified non-`0000` NPCI MCC metadata; otherwise `Unknown`.

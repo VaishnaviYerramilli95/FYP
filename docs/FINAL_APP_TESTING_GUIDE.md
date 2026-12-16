@@ -1,6 +1,6 @@
 # Final App Testing Guide — SwarPay
 
-**Official Project Title:** Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners  
+**Official Project Title:** Voice-First UPI Assistant for Illiterate and Low-Literacy Users  
 **Application Name:** SwarPay  
 **Integration Branch:** `integration/swarpay-final`
 
@@ -127,11 +127,11 @@ Run this ordered end-to-end test using two demo accounts (**User A** and **User 
    - **Expected result:** App starts on Welcome screen (not straight to Login), all text switches to Telugu script, **తెలుగు** persists across reload, and **Listen / వినండి** speaks in Telugu.
    - **Failure sign:** App opens on Login immediately, mixes languages, or resets to English after reload.
 
-2. **New User Registration & PIN Security**
-   - **What to tap:** Tap **New User – Register**, select **Personal** explicitly, submit.
-   - **Enter:** Full Name `Ramaiah`, Mobile `9000011111`, PIN `1234`, Confirm PIN `1234`, Account Name `Personal Savings`, Account Number `110022003344`, UPI `ramaiah@swarpay`.
-   - **Expected result:** Backend creates user + linked Personal account, speaks `"Registration successful"` in active language, opens the **8-Step Tutorial**. Atlas shows `pin_hash` (`$argon2id$...`), never plaintext `1234`.
-   - **Failure sign:** Tutorial skipped for first-time user, silent fake registration when backend is off, or plaintext PIN visible anywhere.
+2. **New User Registration, Bank Picker & PIN Security**
+   - **What to tap:** Tap **New User – Register**, tap **Select Bank** -> choose a bank (e.g., `State Bank of India`), confirm Account Holder Name, select **Savings Account**, submit.
+   - **Enter:** Full Name `Ramaiah`, Mobile `9000011111`, PIN `1234`, Confirm PIN `1234`, Account Number `110022003344`, UPI `ramaiah@swarpay`.
+   - **Expected result:** Backend creates user + linked Savings Account initialized to **₹25,000.00**, speaks `"Registration successful"` in active language, opens the **8-Step Tutorial**. Atlas shows `pin_hash` (`$argon2id$...`), never plaintext `1234`.
+   - **Failure sign:** Tutorial skipped for first-time user, wrong opening balance, or plaintext PIN visible anywhere.
 
 3. **8-Step First-Time Tutorial & Replay**
    - **What to tap:** Tap **Next**, **Previous**, **Replay Voice**, then **Finish Tutorial** (also verify **Skip Tutorial**).
@@ -139,29 +139,29 @@ Run this ordered end-to-end test using two demo accounts (**User A** and **User 
    - **Expected result:** Navigates across all 8 accessible slides with Telugu/English voice readback, lands on Home on Finish, and remains reopenable later from **Guidance**.
    - **Failure sign:** Dead buttons, stuck audio playback between slides, or tutorial repeating again on login.
 
-4. **Login & Home Dashboard**
-   - **What to tap:** Open **Profile** -> **Logout** -> **Existing User – Login** -> Login.
+4. **Login (PIN + Biometric) & Home Dashboard**
+   - **What to tap:** Open **Profile** -> **Logout** -> **Existing User – Login** -> Login. Optionally open **Settings** -> enable **Fingerprint / Face Login** and re-test biometric sign-in.
    - **Enter:** Mobile `9000011111`, PIN `1234`. (Also test Show/Hide PIN toggle.)
-   - **Expected result:** Logs in cleanly, skips first-time tutorial, lands on **Home** showing Profile icon & Language switcher top-right, **Scan QR & Pay** prominent tile, **Send Money**, **Check Balance**, **Transaction History**, **Help Assistant**, **Guidance**, **Manage Accounts** — and **NO Business Summary** tile (because active account is Personal).
-   - **Failure sign:** Business Summary shown while Personal account is active.
+   - **Expected result:** Logs in cleanly, skips first-time tutorial, lands on **Home** showing Profile icon & Language switcher top-right, active bank card with original bank logo & live balance (`₹25,000.00`), **Scan QR & Pay**, **Send Money**, **Check Balance**, **Transaction History**, **Help Assistant**, **Guidance**, **Manage Accounts** — and **NO Business Summary** tile (because active account is Savings).
+   - **Failure sign:** Business Summary shown while Savings account is active.
 
-5. **Multiple Bank Accounts (Explicit Business Selection)**
-   - **What to tap:** Tap **Manage Accounts** -> fill Add Account -> choose **Business** -> **Add Account** -> switch active account between **Personal** and **Business** -> test **Remove Account** confirmation.
-   - **Enter:** Account Name `Ramaiah Kirana`, Account Number `550066007788`, UPI `kirana@swarpay`, Type `Business`.
-   - **Expected result:** New Business account appears in list; switching to Business shows **Business Summary** on Home; switching to Personal hides it again.
-   - **Failure sign:** Business features shown for Personal or accounts failing to update per active selection.
+5. **Multiple Bank Accounts (Explicit Savings / Current Selection)**
+   - **What to tap:** Tap **Manage Accounts** -> choose a bank (e.g., `HDFC Bank`) -> enter Account Holder Name -> choose **Current Account** -> **Add Account** -> switch active account between **Savings** and **Current** -> test **Remove Account** confirmation.
+   - **Enter:** Bank `HDFC Bank`, Account Holder `Ramaiah`, Account Number `550066007788`, UPI `kirana@swarpay`, Type `Current Account`.
+   - **Expected result:** New Current Account appears with HDFC logo and **₹50,000.00** opening balance; switching to Current shows **Business Summary** on Home and updates displayed balance immediately; switching to Savings hides Business Summary again.
+   - **Failure sign:** Business features shown for Savings or login resetting existing balances.
 
 6. **Hidden PIN-Protected Balance Enquiry**
    - **What to tap:** Tap **Check Balance** -> verify balance displays `₹ ••••••` -> tap **Verify PIN & Reveal Balance** -> tap **Speak Balance**.
    - **Enter:** PIN `1234` (test wrong PIN `9999` first).
-   - **Expected result:** Wrong PIN keeps balance hidden with an error; correct PIN reveals server balance (`₹0.00` initially for freshly registered accounts unless seeded for testing in Atlas). **Note on Simulated Balances:** Registration initializes simulated wallet balances to `₹0.00` and there is intentionally no public balance top-up API endpoint; before testing transfers, set a demo balance (such as `5000.00` stored as `Decimal128`) on your test sender account inside MongoDB Atlas Data Explorer or MongoDB Compass. Speak Balance reads the revealed amount aloud only when tapped.
+   - **Expected result:** Wrong PIN keeps balance hidden with an error; correct PIN reveals the account's live server balance (`₹25,000.00` for Savings or `₹50,000.00` for Current). For older legacy accounts created with ₹0.00 during development, run `python -m backend.app.init_dev_balances` on the server (never automatically reset during login). Speak Balance reads the revealed amount aloud only when tapped.
    - **Failure sign:** Balance visible before PIN, wrong PIN revealing balance, or automatic PIN readback.
 
-7. **Send Money (Contacts, Mobile Number, UPI ID)**
+7. **Send Money (Contacts, Mobile Number, UPI ID — PIN or Biometric Auth)**
    - Register a second test account **User B** (Mobile `9000022222`, UPI `ramya@swarpay`) so real lookup & transfers can complete.
-   - **What to tap:** Sign in as User A -> tap **Send Money** -> test recipient via **Mobile Number** (`9000022222`) or **UPI ID** (`ramya@swarpay`) or **Contacts** -> verify recipient -> enter Amount `250` & optional note `Vegetables` -> **Review & Read Aloud** -> **Confirm** -> enter PIN `1234`.
-   - **Expected result:** Lookups show User B's name (`POST /transactions/lookup`); readback speaks recipient and amount; confirmation + PIN are mandatory; after confirmation, sender debit (`-250`) and receiver credit (`+250`) update in MongoDB, followed by spoken confirmation.
-   - **Failure sign:** Transfer executing without confirmation/PIN, wrong account debited, or double debit on double-tap.
+   - **What to tap:** Sign in as User A -> tap **Send Money** -> test recipient via **Mobile Number** (`9000022222`) or **UPI ID** (`ramya@swarpay`) or **Contacts** -> verify recipient -> enter Amount `250` & optional note `Vegetables` -> **Review & Read Aloud** -> choose **Pay using UPI PIN** or **Pay using Biometrics** (on enrolled hardware).
+   - **Expected result:** Lookups show User B's name (`POST /transactions/lookup`); readback speaks recipient and amount; confirmation + PIN or device biometric verification are mandatory; after confirmation, sender debit (`-250`) and receiver credit (`+250`) update in MongoDB, Home balance refreshes automatically, followed by spoken confirmation.
+   - **Failure sign:** Transfer executing without confirmation/PIN/biometrics, wrong account debited, or double debit on double-tap.
 
 8. **Transaction History & Detail Readback**
    - **What to tap:** Open **Transaction History** -> tap the `₹250` transaction -> tap **Speak Summary** -> close modal.

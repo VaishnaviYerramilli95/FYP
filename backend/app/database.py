@@ -12,27 +12,54 @@ load_backend_env()
 MONGODB_URL = os.getenv("MONGODB_URL", "").strip()
 DATABASE_NAME = os.getenv("DATABASE_NAME", "swarpay_db").strip() or "swarpay_db"
 
-client: Optional[MongoClient] = (
-    MongoClient(MONGODB_URL, serverSelectionTimeoutMS=5000) if MONGODB_URL else None
-)
-db = client[DATABASE_NAME] if client is not None else None
+client: Optional[MongoClient] = None
+db = None
+users_collection = None
+bank_accounts_collection = None
+transactions_collection = None
 
-users_collection = db["users"] if db is not None else None
-bank_accounts_collection = db["bank_accounts"] if db is not None else None
-transactions_collection = db["transactions"] if db is not None else None
+
+def _init_mongo_client() -> None:
+    global client, db, users_collection, bank_accounts_collection, transactions_collection
+    if not MONGODB_URL:
+        return
+    try:
+        client = MongoClient(MONGODB_URL, serverSelectionTimeoutMS=5000)
+        db = client[DATABASE_NAME]
+        users_collection = db["users"]
+        bank_accounts_collection = db["bank_accounts"]
+        transactions_collection = db["transactions"]
+    except (PyMongoError, Exception):
+        client = None
+        db = None
+        users_collection = None
+        bank_accounts_collection = None
+        transactions_collection = None
+
+
+_init_mongo_client()
+
 
 def get_db():
     if db is None or client is None:
+        _init_mongo_client()
+    if db is None or client is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database connection is not configured. Set MONGODB_URL in backend .env.",
+            detail="Database connection is unavailable.",
         )
     return db
 
+
 def get_mongo_client() -> Optional[MongoClient]:
+    if client is None:
+        _init_mongo_client()
     return client
 
+
 def ensure_indexes() -> None:
+    if db is None:
+        _init_mongo_client()
     if db is None:
         return
 
@@ -58,11 +85,14 @@ def ensure_indexes() -> None:
     except PyMongoError:
         pass
 
+
 def test_connection() -> bool:
+    if client is None:
+        _init_mongo_client()
     if client is None:
         return False
     try:
         client.admin.command("ping")
         return True
-    except Exception:
+    except PyMongoError:
         return False

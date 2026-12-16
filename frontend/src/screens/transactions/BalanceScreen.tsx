@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BankLogo,
   ErrorMessage,
   InputField,
   LoadingIndicator,
@@ -26,7 +27,8 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
   navigation,
 }) => {
   const { isAuthenticated, isDemoPreview } = useAuth();
-  const { accounts, activeAccount, selectActiveAccount } = useBankAccounts();
+  const { accounts, activeAccount, selectActiveAccount, refreshAccounts } =
+    useBankAccounts();
   const { language, t, speak } = useLanguage();
 
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
@@ -87,6 +89,7 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
       });
       setRevealedAmount(response.balance);
       setBalanceRevealed(true);
+      void refreshAccounts();
     } catch (err) {
       const apiErr = err as ApiError;
       if (apiErr.status === 404 || apiErr.status === 405 || apiErr.status === 501) {
@@ -142,14 +145,21 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
                       isSelected ? styles.accountChipActive : null,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.accountChipText,
-                        isSelected ? styles.accountChipTextActive : null,
-                      ]}
-                    >
-                      {acc.displayName} ({acc.maskedAccountNumber})
-                    </Text>
+                    <View style={styles.accountChipInner}>
+                      <BankLogo
+                        bankId={acc.bankId}
+                        bankName={acc.bankName || acc.displayName}
+                        size={22}
+                      />
+                      <Text
+                        style={[
+                          styles.accountChipText,
+                          isSelected ? styles.accountChipTextActive : null,
+                        ]}
+                      >
+                        {acc.bankName || acc.displayName} ({acc.maskedAccountNumber})
+                      </Text>
+                    </View>
                   </TouchableOpacity>
                 );
               })}
@@ -158,11 +168,22 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
         ) : null}
 
         <View style={styles.balanceBox}>
-          <Text style={styles.balanceLabel}>
-            {chosenAccount
-              ? `${chosenAccount.displayName} • ${chosenAccount.maskedAccountNumber}`
-              : t.balance.accountBalanceLabel}
-          </Text>
+          {chosenAccount ? (
+            <View style={styles.balanceBankRow}>
+              <BankLogo
+                bankId={chosenAccount.bankId}
+                bankName={chosenAccount.bankName || chosenAccount.displayName}
+                size={32}
+              />
+              <Text style={styles.balanceLabel}>
+                {`${chosenAccount.bankName || chosenAccount.displayName} • ${chosenAccount.maskedAccountNumber}`}
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.balanceLabel}>
+              {t.balance.accountBalanceLabel}
+            </Text>
+          )}
           <Text style={styles.balanceValue}>
             {balanceRevealed && revealedAmount !== null
               ? formatCurrencyINR(revealedAmount)
@@ -296,10 +317,15 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: COLORS.primary,
     backgroundColor: COLORS.surface,
-    paddingHorizontal: SPACING.md,
+    paddingHorizontal: SPACING.sm,
     paddingVertical: SPACING.xs,
     minHeight: 40,
     justifyContent: 'center',
+  },
+  accountChipInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   accountChipActive: {
     backgroundColor: COLORS.primary,
@@ -320,6 +346,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.primary,
+  },
+  balanceBankRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    marginBottom: 4,
   },
   balanceLabel: {
     ...TYPOGRAPHY.caption,

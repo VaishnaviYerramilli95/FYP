@@ -122,8 +122,8 @@ const ownAccounts: BankAccount[] = [
   {
     id: 'acc_personal_1',
     ownerId: 'u1',
-    displayName: 'Vaishnavi Personal',
-    accountType: 'personal',
+    displayName: 'Vaishnavi Savings',
+    accountType: 'savings',
     maskedAccountNumber: '•••• 1111',
     upiId: 'vaishnavi@axl',
     isSimulated: true,
@@ -132,8 +132,8 @@ const ownAccounts: BankAccount[] = [
   {
     id: 'acc_biz_1',
     ownerId: 'u1',
-    displayName: 'Kirana Business',
-    accountType: 'business',
+    displayName: 'Kirana Current',
+    accountType: 'current',
     maskedAccountNumber: '•••• 2222',
     upiId: 'kirana@swarpay',
     isSimulated: true,
@@ -143,7 +143,7 @@ const ownAccounts: BankAccount[] = [
 
 if (phonePeQr.valid) {
   const ownPersonalMatch = classifyScannedQrAccount(phonePeQr.recipient, ownAccounts);
-  assert.equal(ownPersonalMatch.accountTypeStatus, 'personal');
+  assert.equal(ownPersonalMatch.accountTypeStatus, 'savings');
   assert.equal(ownPersonalMatch.verificationSource, 'own_account');
 
   const externalUnverified = classifyScannedQrAccount(phonePeQr.recipient, []);
@@ -158,18 +158,18 @@ if (gpayQr.valid) {
 
 if (paytmQr.valid) {
   const paytmClassified = classifyScannedQrAccount(paytmQr.recipient, ownAccounts);
-  assert.equal(paytmClassified.accountTypeStatus, 'business');
+  assert.equal(paytmClassified.accountTypeStatus, 'current');
   assert.equal(paytmClassified.verificationSource, 'merchant_metadata');
 }
 
 if (encodedQr.valid) {
   const backendClassified = classifyScannedQrAccount(encodedQr.recipient, [], {
     matched: true,
-    accountType: 'business',
+    accountType: 'current',
     accountId: 'biz_99',
     displayName: 'Lakshmi Store',
   });
-  assert.equal(backendClassified.accountTypeStatus, 'business');
+  assert.equal(backendClassified.accountTypeStatus, 'current');
   assert.equal(backendClassified.verificationSource, 'backend_verified');
 }
 

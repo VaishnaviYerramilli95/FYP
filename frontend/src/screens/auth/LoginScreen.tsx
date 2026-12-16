@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -12,6 +12,10 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { parseSpokenMobileNumber } from '../../features/voice/fieldParsers';
+import {
+  getBiometricCapability,
+  getBiometricCredential,
+} from '../../services/biometrics';
 import { AuthScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
@@ -23,7 +27,7 @@ import {
 export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
   navigation,
 }) => {
-  const { signInWithMobilePin, enterDemoPreview } = useAuth();
+  const { signInWithMobilePin, signInWithBiometric, enterDemoPreview } = useAuth();
   const { t, speak } = useLanguage();
 
   const [mobile, setMobile] = useState('');
@@ -33,6 +37,45 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [biometricReady, setBiometricReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function checkBiometricLogin() {
+      const [capability, stored] = await Promise.all([
+        getBiometricCapability(),
+        getBiometricCredential(),
+      ]);
+      if (active && capability.available && capability.enrolled && stored) {
+        setBiometricReady(true);
+        setMobile((prev) => prev || stored.phone);
+      }
+    }
+    void checkBiometricLogin();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleBiometricLogin = async () => {
+    if (submitting) {
+      return;
+    }
+    setFormError(null);
+    setSuccessMessage(null);
+    setSubmitting(true);
+    try {
+      const result = await signInWithBiometric();
+      if (!result.success) {
+        setFormError(result.errorMessage || t.biometrics.cancelledOrFailed);
+        return;
+      }
+      setSuccessMessage(t.auth.loginSuccessMessage);
+      void speak(t.auth.loginSuccessSpeech);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleMobileChange = (value: string) => {
     setMobile(normalizeDigits(value).slice(0, 10));
@@ -150,12 +193,23 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
         {submitting ? (
           <LoadingIndicator message={t.auth.verifyingLogin} />
         ) : (
-          <PrimaryButton
-            title={t.auth.loginButton}
-            iconName="log-in-outline"
-            onPress={() => void handleLogin()}
-            variant="primary"
-          />
+          <>
+            <PrimaryButton
+              title={t.auth.loginButton}
+              iconName="log-in-outline"
+              onPress={() => void handleLogin()}
+              variant="primary"
+            />
+            {biometricReady ? (
+              <PrimaryButton
+                title={t.biometrics.loginButton}
+                iconName="finger-print-outline"
+                onPress={() => void handleBiometricLogin()}
+                variant="secondary"
+                style={styles.biometricBtn}
+              />
+            ) : null}
+          </>
         )}
 
         <TouchableOpacity
@@ -226,6 +280,9 @@ const styles = StyleSheet.create({
   },
   voiceGap: {
     marginBottom: SPACING.md,
+  },
+  biometricBtn: {
+    marginTop: SPACING.sm,
   },
   registerLink: {
     marginTop: SPACING.lg,

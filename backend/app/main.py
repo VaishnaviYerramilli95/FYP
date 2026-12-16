@@ -19,7 +19,7 @@ from backend.app.routes.user_routes import router as user_router
 from backend.app.routes.voice_routes import router as voice_router
 
 PROJECT_TITLE = (
-    "Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners"
+    "Voice-First UPI Assistant for Illiterate and Low-Literacy Users"
 )
 
 @asynccontextmanager

@@ -2,12 +2,16 @@ import React, { useState } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BankLogo,
+  BankPickerModal,
   ErrorMessage,
   InputField,
   PrimaryButton,
   ScreenContainer,
   VoiceActionButton,
 } from '../../components';
+import { IndianBankDefinition } from '../../constants/banks';
+import { useAuth } from '../../context/AuthContext';
 import {
   generateSimulatedAccountNumber,
   useBankAccounts,
@@ -19,11 +23,12 @@ import {
 } from '../../features/voice/fieldParsers';
 import { AccountType, ApiError, AppScreenProps, BankAccount } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
-import { normalizeDigits } from '../../utils/validation';
+import { formatCurrencyINR, normalizeDigits } from '../../utils/validation';
 
 export const ManageAccountsScreen: React.FC<
   AppScreenProps<'ManageAccounts'>
 > = ({ navigation }) => {
+  const { session } = useAuth();
   const {
     accounts,
     activeAccount,
@@ -34,8 +39,15 @@ export const ManageAccountsScreen: React.FC<
   } = useBankAccounts();
   const { t } = useLanguage();
 
-  const [displayName, setDisplayName] = useState('');
-  const [accountType, setAccountType] = useState<AccountType>('personal');
+  const [selectedBank, setSelectedBank] = useState<IndianBankDefinition | null>(
+    null
+  );
+  const [customBankName, setCustomBankName] = useState('');
+  const [showBankPicker, setShowBankPicker] = useState(false);
+  const [accountHolderName, setAccountHolderName] = useState(
+    session?.fullName || ''
+  );
+  const [accountType, setAccountType] = useState<AccountType>('savings');
   const [rawAccNumber, setRawAccNumber] = useState('');
   const [upiId, setUpiId] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -55,8 +67,19 @@ export const ManageAccountsScreen: React.FC<
       return;
     }
     setFormError(null);
-    if (!displayName.trim()) {
-      setFormError(t.validation.accountNameRequired);
+    const resolvedBankName = selectedBank
+      ? selectedBank.id === 'other'
+        ? customBankName.trim()
+        : selectedBank.name
+      : '';
+    if (!resolvedBankName) {
+      setFormError(t.accounts.bankNameRequired);
+      return;
+    }
+    const resolvedHolder =
+      accountHolderName.trim() || session?.fullName || '';
+    if (!resolvedHolder) {
+      setFormError(t.accounts.accountHolderRequired);
       return;
     }
     const digits = normalizeDigits(rawAccNumber);
@@ -68,16 +91,21 @@ export const ManageAccountsScreen: React.FC<
     setSubmitting(true);
     try {
       await addAccount({
-        displayName: displayName.trim(),
+        displayName: resolvedBankName,
+        bankId: selectedBank?.id || 'other',
+        bankName: resolvedBankName,
+        accountHolderName: resolvedHolder,
         accountType,
         rawAccountNumber: digits,
         upiId: upiId.trim() || undefined,
       });
 
-      setDisplayName('');
+      setSelectedBank(null);
+      setCustomBankName('');
+      setAccountHolderName(session?.fullName || '');
       setRawAccNumber('');
       setUpiId('');
-      setAccountType('personal');
+      setAccountType('savings');
     } catch (err) {
       const apiErr = err as ApiError;
       setFormError(apiErr.message || t.common.unexpectedError);
@@ -112,8 +140,10 @@ export const ManageAccountsScreen: React.FC<
   };
 
   const activeSummaryText = activeAccount
-    ? `${t.accounts.voiceSummaryPrefix} ${activeAccount.displayName}, ${
-        activeAccount.accountType === 'business'
+    ? `${t.accounts.voiceSummaryPrefix} ${
+        activeAccount.bankName || activeAccount.displayName
+      }, ${
+        activeAccount.accountType === 'current'
           ? t.common.business
           : t.common.personal
       }, ${activeAccount.maskedAccountNumber}.`
@@ -154,25 +184,44 @@ export const ManageAccountsScreen: React.FC<
               ]}
             >
               <View style={styles.accountHeader}>
+                <View style={styles.accountLogoWrap}>
+                  <BankLogo
+                    bankId={acc.bankId}
+                    bankName={acc.bankName || acc.displayName}
+                    size={42}
+                  />
+                </View>
                 <View style={styles.accountTitleBlock}>
-                  <Text style={styles.accountName}>{acc.displayName}</Text>
+                  <Text style={styles.accountName}>
+                    {acc.bankName || acc.displayName}
+                  </Text>
                   <Text style={styles.accountMask}>
                     {acc.maskedAccountNumber}
                     {acc.upiId ? ` • ${acc.upiId}` : ''}
                   </Text>
+                  {acc.accountHolderName ? (
+                    <Text style={styles.accountHolderText}>
+                      {acc.accountHolderName}
+                    </Text>
+                  ) : null}
+                  {acc.balance !== undefined ? (
+                    <Text style={styles.accountBalanceText}>
+                      {t.accounts.detailsBalanceLabel}: {formatCurrencyINR(acc.balance)}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View style={styles.badgeColumn}>
                   <View
                     style={[
                       styles.typeBadge,
-                      acc.accountType === 'business'
+                      acc.accountType === 'current'
                         ? styles.businessBadge
                         : styles.personalBadge,
                     ]}
                   >
                     <Text style={styles.typeBadgeText}>
-                      {acc.accountType === 'business'
+                      {acc.accountType === 'current'
                         ? t.common.business
                         : t.common.personal}
                     </Text>
@@ -221,12 +270,50 @@ export const ManageAccountsScreen: React.FC<
         <Text style={styles.addTitle}>{t.accounts.addAccountTitle}</Text>
         <ErrorMessage message={formError} variant="error" />
 
+        <Text style={styles.typeLabel}>{t.accounts.selectBankLabel}</Text>
+        <TouchableOpacity
+          onPress={() => setShowBankPicker(true)}
+          disabled={submitting}
+          accessibilityRole="button"
+          style={styles.bankSelector}
+        >
+          {selectedBank ? (
+            <View style={styles.bankSelectorRow}>
+              <BankLogo
+                bankId={selectedBank.id}
+                bankName={selectedBank.name}
+                size={34}
+              />
+              <Text style={styles.bankSelectorValue}>{selectedBank.name}</Text>
+            </View>
+          ) : (
+            <View style={styles.bankSelectorRow}>
+              <Ionicons name="business-outline" size={22} color={COLORS.primary} />
+              <Text style={styles.bankSelectorPlaceholder}>
+                {t.accounts.selectBankPlaceholder}
+              </Text>
+            </View>
+          )}
+          <Ionicons name="chevron-down" size={20} color={COLORS.textSecondary} />
+        </TouchableOpacity>
+
+        {selectedBank?.id === 'other' ? (
+          <InputField
+            label={t.accounts.customBankNameLabel}
+            placeholder={t.accounts.customBankNamePlaceholder}
+            value={customBankName}
+            onChangeText={setCustomBankName}
+            leftIcon="business-outline"
+            editable={!submitting}
+          />
+        ) : null}
+
         <InputField
-          label={t.auth.accountNameLabel}
-          placeholder={t.auth.accountNamePlaceholder}
-          value={displayName}
-          onChangeText={setDisplayName}
-          leftIcon="business-outline"
+          label={t.accounts.accountHolderLabel}
+          placeholder={t.accounts.accountHolderPlaceholder}
+          value={accountHolderName}
+          onChangeText={setAccountHolderName}
+          leftIcon="person-outline"
           editable={!submitting}
           speakOnBlur
           enableVoiceInput
@@ -234,48 +321,53 @@ export const ManageAccountsScreen: React.FC<
             const parsed = parseSpokenNameOrText(transcript);
             return parsed
               ? { value: parsed }
-              : { error: t.validation.accountNameRequired };
+              : { error: t.accounts.accountHolderRequired };
           }}
-          onVoiceValue={setDisplayName}
+          onVoiceValue={setAccountHolderName}
         />
 
         <Text style={styles.typeLabel}>{t.auth.accountTypeLabel}</Text>
         <View style={styles.typeRow}>
           <TouchableOpacity
-            onPress={() => setAccountType('personal')}
+            onPress={() => setAccountType('savings')}
             accessibilityRole="button"
             style={[
               styles.typeOption,
-              accountType === 'personal' ? styles.typeOptionActive : null,
+              accountType === 'savings' ? styles.typeOptionActive : null,
             ]}
           >
             <Text
               style={[
                 styles.typeOptionText,
-                accountType === 'personal' ? styles.typeOptionTextActive : null,
+                accountType === 'savings' ? styles.typeOptionTextActive : null,
               ]}
             >
               {t.common.personal}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => setAccountType('business')}
+            onPress={() => setAccountType('current')}
             accessibilityRole="button"
             style={[
               styles.typeOption,
-              accountType === 'business' ? styles.typeOptionActive : null,
+              accountType === 'current' ? styles.typeOptionActive : null,
             ]}
           >
             <Text
               style={[
                 styles.typeOptionText,
-                accountType === 'business' ? styles.typeOptionTextActive : null,
+                accountType === 'current' ? styles.typeOptionTextActive : null,
               ]}
             >
               {t.common.business}
             </Text>
           </TouchableOpacity>
         </View>
+        <Text style={styles.openingHintText}>
+          {accountType === 'current'
+            ? t.accounts.currentOpeningHint
+            : t.accounts.savingsOpeningHint}
+        </Text>
 
         <InputField
           label={t.auth.simulatedAccNumberLabel}
@@ -339,18 +431,42 @@ export const ManageAccountsScreen: React.FC<
       >
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Ionicons name="card-outline" size={44} color={COLORS.primary} />
+            {selectedDetailsAccount ? (
+              <BankLogo
+                bankId={selectedDetailsAccount.bankId}
+                bankName={
+                  selectedDetailsAccount.bankName ||
+                  selectedDetailsAccount.displayName
+                }
+                size={52}
+              />
+            ) : (
+              <Ionicons name="card-outline" size={44} color={COLORS.primary} />
+            )}
             <Text style={styles.modalTitle}>{t.accounts.detailsModalTitle}</Text>
             {selectedDetailsAccount ? (
               <View style={styles.detailsList}>
                 <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>{t.accounts.detailsNameLabel}</Text>
-                  <Text style={styles.detailValue}>{selectedDetailsAccount.displayName}</Text>
+                  <Text style={styles.detailLabel}>{t.accounts.detailsBankLabel}</Text>
+                  <Text style={styles.detailValue}>
+                    {selectedDetailsAccount.bankName ||
+                      selectedDetailsAccount.displayName}
+                  </Text>
                 </View>
+                {selectedDetailsAccount.accountHolderName ? (
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>
+                      {t.accounts.detailsHolderLabel}
+                    </Text>
+                    <Text style={styles.detailValue}>
+                      {selectedDetailsAccount.accountHolderName}
+                    </Text>
+                  </View>
+                ) : null}
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>{t.accounts.detailsTypeLabel}</Text>
                   <Text style={styles.detailValue}>
-                    {selectedDetailsAccount.accountType === 'business'
+                    {selectedDetailsAccount.accountType === 'current'
                       ? t.common.business
                       : t.common.personal}
                   </Text>
@@ -359,6 +475,16 @@ export const ManageAccountsScreen: React.FC<
                   <Text style={styles.detailLabel}>{t.accounts.detailsNumberLabel}</Text>
                   <Text style={styles.detailValue}>{selectedDetailsAccount.maskedAccountNumber}</Text>
                 </View>
+                {selectedDetailsAccount.balance !== undefined ? (
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>
+                      {t.accounts.detailsBalanceLabel}
+                    </Text>
+                    <Text style={styles.detailValue}>
+                      {formatCurrencyINR(selectedDetailsAccount.balance)}
+                    </Text>
+                  </View>
+                ) : null}
                 {selectedDetailsAccount.upiId ? (
                   <View style={styles.detailRow}>
                     <Text style={styles.detailLabel}>{t.accounts.detailsUpiLabel}</Text>
@@ -417,6 +543,18 @@ export const ManageAccountsScreen: React.FC<
           </View>
         </View>
       </Modal>
+      <BankPickerModal
+        visible={showBankPicker}
+        selectedBankId={selectedBank?.id}
+        onSelect={(bank) => {
+          setSelectedBank(bank);
+          setFormError(null);
+          if (bank.id !== 'other') {
+            setCustomBankName('');
+          }
+        }}
+        onClose={() => setShowBankPicker(false)}
+      />
     </ScreenContainer>
   );
 };
@@ -478,8 +616,13 @@ const styles = StyleSheet.create({
   },
   accountHeader: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     marginBottom: SPACING.sm,
+  },
+  accountLogoWrap: {
+    marginRight: SPACING.sm,
+    paddingTop: 2,
   },
   accountTitleBlock: {
     flex: 1,
@@ -491,6 +634,17 @@ const styles = StyleSheet.create({
   accountMask: {
     ...TYPOGRAPHY.caption,
     marginTop: 2,
+  },
+  accountHolderText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  accountBalanceText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.secondary,
+    fontWeight: '700',
+    marginTop: 4,
   },
   badgeColumn: {
     alignItems: 'flex-end',
@@ -555,7 +709,43 @@ const styles = StyleSheet.create({
   typeRow: {
     flexDirection: 'row',
     gap: SPACING.sm,
+    marginBottom: SPACING.xs,
+  },
+  openingHintText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.secondary,
+    fontWeight: '700',
     marginBottom: SPACING.md,
+  },
+  bankSelector: {
+    minHeight: 56,
+    borderRadius: RADII.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACING.md,
+  },
+  bankSelectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    flex: 1,
+  },
+  bankSelectorValue: {
+    ...TYPOGRAPHY.subheading,
+    fontSize: 16,
+    color: COLORS.textPrimary,
+    flex: 1,
+  },
+  bankSelectorPlaceholder: {
+    ...TYPOGRAPHY.body,
+    color: COLORS.textSecondary,
+    flex: 1,
   },
   typeOption: {
     flex: 1,

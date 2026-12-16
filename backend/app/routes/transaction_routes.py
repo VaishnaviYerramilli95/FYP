@@ -23,6 +23,7 @@ from backend.app.utils import (
     find_doc_by_id,
     format_money,
     get_active_or_first_account,
+    normalize_account_type,
     resolve_owned_bank_account,
     serialize_transaction,
     to_decimal,
@@ -142,12 +143,27 @@ def send_money(
     transactions_coll = db["transactions"]
     users_coll = db["users"]
 
-    stored_hash = current_user.get("pin_hash")
-    if not stored_hash or not verify_pin(transaction.pin, stored_hash):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Invalid PIN",
-        )
+    if transaction.auth_method == "biometric":
+        if not current_user.get("biometric_enabled"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Biometric authorization is not enabled for this account.",
+            )
+        biometric_hash = current_user.get("biometric_token_hash")
+        if not biometric_hash or not verify_pin(
+            transaction.biometric_token or "", biometric_hash
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Biometric authorization failed. Use UPI PIN instead.",
+            )
+    else:
+        stored_hash = current_user.get("pin_hash")
+        if not stored_hash or not verify_pin(transaction.pin or "", stored_hash):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid PIN",
+            )
 
     sender_id = current_user["_id"]
     sender_account = resolve_owned_bank_account(db, sender_id, transaction.account_id)
@@ -191,11 +207,17 @@ def send_money(
     transaction_document = {
         "sender_id": sender_id,
         "sender_account_id": sender_account["_id"],
+        "sender_account_name": sender_account.get("display_name"),
+        "sender_bank_id": sender_account.get("bank_id"),
+        "sender_bank_name": sender_account.get("bank_name") or sender_account.get("display_name"),
         "sender_name": current_user.get("full_name"),
         "sender_phone": current_user.get("phone"),
         "sender_email": current_user.get("email") or "",
         "receiver_id": receiver_user["_id"],
         "receiver_account_id": receiver_account["_id"],
+        "receiver_account_name": receiver_account.get("display_name"),
+        "receiver_bank_id": receiver_account.get("bank_id"),
+        "receiver_bank_name": receiver_account.get("bank_name") or receiver_account.get("display_name"),
         "receiver_name": receiver_user.get("full_name"),
         "receiver_phone": receiver_user.get("phone"),
         "receiver_upi_id": receiver_account.get("upi_id"),
@@ -352,10 +374,10 @@ def get_business_summary(
     db: Any = Depends(get_db),
 ):
     target_account = resolve_owned_bank_account(db, current_user["_id"], account_id)
-    if target_account.get("account_type") != "business":
+    if normalize_account_type(target_account.get("account_type")) != "current":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only business accounts can access this summary",
+            detail="Only Current accounts can access this summary",
         )
 
     acc_id = target_account["_id"]

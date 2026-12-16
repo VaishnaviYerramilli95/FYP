@@ -1,6 +1,6 @@
 # Android APK Build & Release Guide — SwarPay
 
-**Official Project Title:** Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners  
+**Official Project Title:** Voice-First UPI Assistant for Illiterate and Low-Literacy Users  
 **Android Package Name:** `com.swarpay.app` (`frontend/app.json`)
 
 ---
@@ -16,7 +16,8 @@ Inspected in [frontend/app.json](../frontend/app.json) and [frontend/eas.json](.
   - `RECORD_AUDIO` (voice recording via `expo-av` `~14.0.7`)
   - `MODIFY_AUDIO_SETTINGS`
   - `READ_CONTACTS` (phone contact picker via `expo-contacts` `~13.0.5`)
-- **Expo Config Plugins Configured:** `expo-camera`, `expo-image-picker`
+  - `USE_BIOMETRIC`, `USE_FINGERPRINT` (fingerprint / face login and payment authorization via `expo-local-authentication` `~14.0.1`)
+- **Expo Config Plugins Configured:** `expo-camera`, `expo-image-picker`, `expo-local-authentication`
 - **EAS Build Profiles ([frontend/eas.json](../frontend/eas.json)):**
   - `preview`: `"android": { "buildType": "apk" }` for direct sideloadable Android APK distribution.
   - `production`: `"android": { "buildType": "app-bundle" }`.

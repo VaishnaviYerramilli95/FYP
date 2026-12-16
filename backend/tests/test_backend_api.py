@@ -219,8 +219,8 @@ def test_health_endpoints(api_env):
     client, _ = api_env
     root = client.get("/").json()
     health = client.get("/health").json()
-    assert root["project"] == "Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners"
-    assert health["project"] == "Voice-Based UPI Assistant for Illiterate Users with an End-of-Day Voice Summary for Small Business Owners"
+    assert root["project"] == "Voice-First UPI Assistant for Illiterate and Low-Literacy Users"
+    assert health["project"] == "Voice-First UPI Assistant for Illiterate and Low-Literacy Users"
     assert health["status"] == "Healthy"
 
 def test_protected_endpoints_require_token(api_env):
@@ -245,11 +245,12 @@ def test_registration_login_and_pin_security(api_env):
         full_name="Vaishnavi",
         phone="9876543210",
         pin="1234",
-        account_type="personal",
+        account_type="savings",
         upi_id="vaishnavi@swarpay",
     )
     assert reg_data["phone"] == "9876543210"
-    assert reg_data["account_type"] == "personal"
+    assert reg_data["account_type"] == "savings"
+    assert "email" not in reg_data
     assert login_data["token_type"] == "bearer"
 
     stored_user = fake_db["users"].find_one({"phone": "9876543210"})
@@ -271,7 +272,8 @@ def test_registration_login_and_pin_security(api_env):
 
     me_resp = client.get("/users/me", headers=headers)
     assert me_resp.status_code == 200
-    assert me_resp.json()["user"]["balance"] == "0.00"
+    assert me_resp.json()["user"]["balance"] == "25000.00"
+    assert "email" not in me_resp.json()["user"]
 
     assert (
         client.post("/users/verify-pin", json={"pin": "1234"}, headers=headers).json()["verified"]
@@ -290,8 +292,8 @@ def test_multi_account_crud_and_ownership(api_env):
         full_name="Ramesh",
         phone="9876500001",
         pin="1234",
-        account_type="personal",
-        display_name="Ramesh Personal",
+        account_type="savings",
+        display_name="State Bank of India",
         account_number="111122223333",
         upi_id="ramesh@swarpay",
     )
@@ -300,8 +302,8 @@ def test_multi_account_crud_and_ownership(api_env):
         full_name="Sita",
         phone="9876500002",
         pin="5678",
-        account_type="business",
-        display_name="Sita Store",
+        account_type="current",
+        display_name="HDFC Bank",
         account_number="444455556666",
         upi_id="sita@swarpay",
     )
@@ -309,8 +311,11 @@ def test_multi_account_crud_and_ownership(api_env):
     add_biz = client.post(
         "/bank-accounts",
         json={
-            "display_name": "Ramesh Kirana",
-            "account_type": "business",
+            "display_name": "ICICI Current",
+            "bank_id": "icici",
+            "bank_name": "ICICI Bank",
+            "account_holder_name": "Ramesh Trade",
+            "account_type": "current",
             "account_number": "777788889999",
             "upi_id": "kirana@swarpay",
         },
@@ -318,13 +323,18 @@ def test_multi_account_crud_and_ownership(api_env):
     )
     assert add_biz.status_code == 201
     biz_acc = add_biz.json()
-    assert biz_acc["account_type"] == "business"
+    assert biz_acc["account_type"] == "current"
+    assert biz_acc["bank_id"] == "icici"
+    assert biz_acc["bank_name"] == "ICICI Bank"
+    assert biz_acc["account_holder_name"] == "Ramesh Trade"
+    assert biz_acc["balance"] == "50000.00"
     assert biz_acc["masked_account_number"] == "•••• 9999"
     assert biz_acc["is_active"] is True
 
     accs = client.get("/bank-accounts", headers=headers_u1).json()["accounts"]
     assert len(accs) == 2
-    personal_acc = next(a for a in accs if a["account_type"] == "personal")
+    personal_acc = next(a for a in accs if a["account_type"] == "savings")
+    assert personal_acc["balance"] == "25000.00"
 
     sel = client.patch(f"/bank-accounts/{personal_acc['id']}/select", headers=headers_u1)
     assert sel.status_code == 200
@@ -571,7 +581,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
             json={"account_id": recv_acc_id, "pin": "4321"},
             headers=headers_receiver,
         ).json()["balance"]
-        == "1500.00"
+        == "51500.00"
     )
 
     hist = client.get("/transactions/history", headers=headers_sender).json()
@@ -663,7 +673,7 @@ def test_send_money_mandatory_pin_security(api_env):
     sender_acc_after_fail = fake_db["bank_accounts"].find_one({"_id": ObjectId(sender_acc_id)})
     recv_acc_after_fail = fake_db["bank_accounts"].find_one({"_id": ObjectId(recv_acc_id)})
     assert str(sender_acc_after_fail["balance"]) == "5000.00"
-    assert str(recv_acc_after_fail["balance"]) == "0.00"
+    assert str(recv_acc_after_fail["balance"]) == "25000.00"
     assert len(fake_db["transactions"].docs) == 0
 
     sender_user = fake_db["users"].find_one({"phone": "9876544441"})
@@ -718,7 +728,7 @@ def test_send_money_mandatory_pin_security(api_env):
 
     assert str(fake_db["bank_accounts"].find_one({"_id": ObjectId(sender_acc_id)})["balance"]) == "4850.00"
     assert str(fake_db["bank_accounts"].find_one({"_id": ObjectId(sender6_acc_id)})["balance"]) == "1750.00"
-    assert str(fake_db["bank_accounts"].find_one({"_id": ObjectId(recv_acc_id)})["balance"]) == "400.00"
+    assert str(fake_db["bank_accounts"].find_one({"_id": ObjectId(recv_acc_id)})["balance"]) == "25400.00"
     assert client.get("/transactions/bad_id", headers=headers_sender).status_code == 400
 
 def test_qr_own_match_and_business_summary(api_env):
@@ -729,8 +739,8 @@ def test_qr_own_match_and_business_summary(api_env):
         full_name="Owner",
         phone="9876555555",
         pin="1234",
-        account_type="personal",
-        display_name="Owner Personal",
+        account_type="savings",
+        display_name="Owner Savings",
         upi_id="owner.personal@axl",
     )
     _, _, headers_customer = _register_and_login(
@@ -738,7 +748,7 @@ def test_qr_own_match_and_business_summary(api_env):
         full_name="Customer",
         phone="9876566666",
         pin="4321",
-        account_type="personal",
+        account_type="savings",
         upi_id="customer@ybl",
     )
 
@@ -746,7 +756,7 @@ def test_qr_own_match_and_business_summary(api_env):
         "/bank-accounts",
         json={
             "display_name": "Owner Medical Store",
-            "account_type": "business",
+            "account_type": "current",
             "account_number": "888877776666",
             "upi_id": "medical@swarpay",
         },
@@ -754,21 +764,21 @@ def test_qr_own_match_and_business_summary(api_env):
     ).json()
     biz_acc_id = biz_acc["id"]
     accs_owner = client.get("/bank-accounts", headers=headers_owner).json()["accounts"]
-    personal_acc_id = next(a["id"] for a in accs_owner if a["account_type"] == "personal")
+    personal_acc_id = next(a["id"] for a in accs_owner if a["account_type"] == "savings")
 
     m_personal = client.get(
         "/business/qr/own-account-match?upi_id=owner.personal@axl", headers=headers_owner
     )
     assert m_personal.status_code == 200
     assert m_personal.json()["matched"] is True
-    assert m_personal.json()["account_type"] == "personal"
+    assert m_personal.json()["account_type"] == "savings"
 
     m_biz = client.get(
         "/business/qr/own-account-match?upi_id=medical@swarpay", headers=headers_owner
     )
     assert m_biz.status_code == 200
     assert m_biz.json()["matched"] is True
-    assert m_biz.json()["account_type"] == "business"
+    assert m_biz.json()["account_type"] == "current"
 
     m_foreign = client.get(
         "/business/qr/own-account-match?upi_id=customer@ybl", headers=headers_owner
@@ -968,4 +978,176 @@ def test_end_to_end_integrated_flow_with_voice_route(api_env):
         headers=cust_headers,
     )
     assert v_asr_auth.status_code == 503
+
+def test_opening_balances_and_persistence(api_env):
+    client, fake_db = api_env
+    from backend.app.init_dev_balances import initialize_zero_balance_accounts
+
+    _, _, headers = _register_and_login(
+        client,
+        full_name="Bal User",
+        phone="9876591111",
+        pin="1234",
+        account_type="savings",
+        display_name="SBI Savings",
+        upi_id="balu@swarpay",
+    )
+    add_cur = client.post(
+        "/bank-accounts",
+        json={
+            "bank_id": "hdfc",
+            "bank_name": "HDFC Bank",
+            "account_holder_name": "Bal User Enterprises",
+            "account_type": "current",
+            "account_number": "555566667777",
+            "upi_id": "balucurrent@swarpay",
+        },
+        headers=headers,
+    )
+    assert add_cur.status_code == 201
+    assert add_cur.json()["balance"] == "50000.00"
+
+    accs = client.get("/bank-accounts", headers=headers).json()["accounts"]
+    sav_acc = next(a for a in accs if a["account_type"] == "savings")
+    cur_acc = next(a for a in accs if a["account_type"] == "current")
+    assert sav_acc["balance"] == "25000.00"
+    assert cur_acc["balance"] == "50000.00"
+
+    fake_db["bank_accounts"].update_one(
+        {"_id": ObjectId(sav_acc["id"])},
+        {"$set": {"balance": Decimal128("12345.67")}},
+    )
+    relogin = client.post("/users/login", json={"phone": "9876591111", "pin": "1234"})
+    assert relogin.status_code == 200
+    client.patch(f"/bank-accounts/{sav_acc['id']}/select", headers=headers)
+    bal_after = client.post(
+        "/accounts/balance",
+        json={"account_id": sav_acc["id"], "pin": "1234"},
+        headers=headers,
+    ).json()
+    assert bal_after["balance"] == "12345.67"
+
+    fake_db["bank_accounts"].insert_one(
+        {
+            "_id": ObjectId(),
+            "user_id": ObjectId(),
+            "display_name": "Legacy Zero",
+            "account_type": "business",
+            "balance": Decimal128("0.00"),
+            "is_active": False,
+        }
+    )
+    updated = initialize_zero_balance_accounts(fake_db)
+    assert updated == 1
+    assert (
+        client.post(
+            "/accounts/balance",
+            json={"account_id": sav_acc["id"], "pin": "1234"},
+            headers=headers,
+        ).json()["balance"]
+        == "12345.67"
+    )
+    legacy_doc = fake_db["bank_accounts"].find_one({"display_name": "Legacy Zero"})
+    assert legacy_doc["account_type"] == "current"
+    assert str(legacy_doc["balance"]) == "50000.00"
+
+def test_biometric_enrollment_login_and_payment_authorization(api_env):
+    client, fake_db = api_env
+
+    _, _, sender_headers = _register_and_login(
+        client,
+        full_name="Bio Sender",
+        phone="9876592221",
+        pin="2468",
+        account_type="savings",
+        upi_id="biosender@swarpay",
+    )
+    _, _, recv_headers = _register_and_login(
+        client,
+        full_name="Bio Receiver",
+        phone="9876592222",
+        pin="1357",
+        account_type="savings",
+        upi_id="bioreceiver@swarpay",
+    )
+
+    bad_enroll = client.post(
+        "/users/biometric/enroll",
+        json={"pin": "9999"},
+        headers=sender_headers,
+    )
+    assert bad_enroll.status_code == 403
+
+    enroll = client.post(
+        "/users/biometric/enroll",
+        json={"pin": "2468"},
+        headers=sender_headers,
+    )
+    assert enroll.status_code == 200
+    bio_token = enroll.json()["biometric_token"]
+    assert len(bio_token) >= 16
+
+    stored_bio_user = fake_db["users"].find_one({"phone": "9876592221"})
+    assert stored_bio_user["biometric_enabled"] is True
+    assert bio_token not in str(stored_bio_user)
+
+    bad_bio_login = client.post(
+        "/users/biometric-login",
+        json={"phone": "9876592221", "biometric_token": "invalid_token_value_12345"},
+    )
+    assert bad_bio_login.status_code == 401
+
+    good_bio_login = client.post(
+        "/users/biometric-login",
+        json={"phone": "9876592221", "biometric_token": bio_token},
+    )
+    assert good_bio_login.status_code == 200
+    bio_jwt = good_bio_login.json()["access_token"]
+    bio_headers = {"Authorization": f"Bearer {bio_jwt}"}
+
+    bad_pay = client.post(
+        "/transactions/send",
+        json={
+            "receiver_upi_id": "bioreceiver@swarpay",
+            "amount": "500.00",
+            "description": "Bio Pay Fail",
+            "idempotency_key": str(uuid.uuid4()),
+            "auth_method": "biometric",
+            "biometric_token": "wrong_biometric_secret_token",
+        },
+        headers=bio_headers,
+    )
+    assert bad_pay.status_code == 403
+
+    good_pay = client.post(
+        "/transactions/send",
+        json={
+            "receiver_upi_id": "bioreceiver@swarpay",
+            "amount": "500.00",
+            "description": "Bio Pay OK",
+            "idempotency_key": str(uuid.uuid4()),
+            "auth_method": "biometric",
+            "biometric_token": bio_token,
+        },
+        headers=bio_headers,
+    )
+    assert good_pay.status_code == 200
+    assert good_pay.json()["status"] == "completed"
+
+    sender_bal = client.get("/bank-accounts", headers=bio_headers).json()["accounts"][0]["balance"]
+    recv_bal = client.get("/bank-accounts", headers=recv_headers).json()["accounts"][0]["balance"]
+    assert sender_bal == "24500.00"
+    assert recv_bal == "25500.00"
+
+    disable = client.post("/users/biometric/disable", headers=bio_headers)
+    assert disable.status_code == 200
+    assert disable.json()["enabled"] is False
+    assert (
+        client.post(
+            "/users/biometric-login",
+            json={"phone": "9876592221", "biometric_token": bio_token},
+        ).status_code
+        == 401
+    )
+
 

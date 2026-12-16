@@ -126,6 +126,8 @@ export interface TranslationDictionary {
     welcomePrefix: string;
     guestName: string;
     activeAccountPrefix: string;
+    availableBalanceLabel: string;
+    tapToSwitchAccount: string;
     noAccountSelected: string;
     scanQrTitle: string;
     scanQrSubtitle: string;
@@ -159,14 +161,33 @@ export interface TranslationDictionary {
     confirmRemoveMessage: string;
     detailsModalTitle: string;
     detailsNameLabel: string;
+    detailsBankLabel: string;
+    detailsHolderLabel: string;
     detailsTypeLabel: string;
     detailsNumberLabel: string;
     detailsUpiLabel: string;
+    detailsBalanceLabel: string;
     detailsStatusLabel: string;
     emptyList: string;
     voiceSummaryPrefix: string;
     readAccountsAloud: string;
     ownerIsolatedNotice: string;
+    selectBankTitle: string;
+    selectBankSubtitle: string;
+    selectBankLabel: string;
+    selectBankPlaceholder: string;
+    searchBankPlaceholder: string;
+    noBanksFound: string;
+    otherBanksLabel: string;
+    customBankNameLabel: string;
+    customBankNamePlaceholder: string;
+    accountHolderLabel: string;
+    accountHolderPlaceholder: string;
+    openingBalanceLabel: string;
+    savingsOpeningHint: string;
+    currentOpeningHint: string;
+    bankNameRequired: string;
+    accountHolderRequired: string;
   };
   balance: {
     screenTitle: string;
@@ -417,7 +438,6 @@ export interface TranslationDictionary {
     authProfileLabel: string;
     demoNotice: string;
     mobileLabel: string;
-    emailLabel: string;
     activeAccountLabel: string;
     availableTypesLabel: string;
     allAccountsLabel: string;
@@ -430,12 +450,35 @@ export interface TranslationDictionary {
   settings: {
     screenTitle: string;
     languageLabel: string;
-    backendConfigLabel: string;
-    configuredPrefix: string;
-    notConfigured: string;
+    openProfileButton: string;
     openHelpButton: string;
     openTutorialButton: string;
     readSettingsAloud: string;
+    aboutTitle: string;
+    aboutProjectLabel: string;
+    aboutProjectValue: string;
+    aboutDisclosure: string;
+  };
+  biometrics: {
+    sectionTitle: string;
+    enableButton: string;
+    disableButton: string;
+    enabledStatus: string;
+    disabledStatus: string;
+    unavailableNotice: string;
+    loginButton: string;
+    loginPrompt: string;
+    enrollPrompt: string;
+    payPrompt: string;
+    enterPinToEnable: string;
+    authMethodLabel: string;
+    payWithBiometricsBtn: string;
+    payWithPinBtn: string;
+    cancelledOrFailed: string;
+    notEnrolledHint: string;
+    enrollSuccess: string;
+    disableSuccess: string;
+    fallbackToPinHint: string;
   };
   navigation: {
     login: string;
@@ -460,7 +503,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
   en: {
     common: {
       appName: 'SwarPay',
-      appTagline: 'Voice-First UPI Payment Assistant',
+      appTagline: 'Voice-First UPI Assistant for Illiterate and Low-Literacy Users',
       backToHome: 'Back to Home',
       back: 'Back',
       cancel: 'Cancel',
@@ -470,8 +513,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       save: 'Save',
       delete: 'Remove',
       edit: 'Edit',
-      personal: 'Personal',
-      business: 'Business',
+      personal: 'Savings Account',
+      business: 'Current Account',
       english: 'English',
       telugu: 'తెలుగు',
       logout: 'Logout',
@@ -656,6 +699,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       welcomePrefix: 'Welcome',
       guestName: 'SwarPay Guest',
       activeAccountPrefix: 'Active Account',
+      availableBalanceLabel: 'Available Balance',
+      tapToSwitchAccount: 'Tap to switch or manage',
       noAccountSelected: 'No bank account selected',
       scanQrTitle: 'Scan QR & Pay',
       scanQrSubtitle: 'Point camera at any shop or person QR code',
@@ -680,7 +725,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     accounts: {
       screenTitle: 'Manage Accounts',
       subtitle:
-        'Add multiple bank accounts and switch between Personal and Business accounts.',
+        'Add Indian bank accounts and switch between Savings and Current accounts.',
       activeBadge: 'ACTIVE',
       selectButton: 'Set Active',
       detailsButton: 'Details',
@@ -692,14 +737,33 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'Are you sure you want to remove this account?',
       detailsModalTitle: 'Account Details',
       detailsNameLabel: 'Account Name',
+      detailsBankLabel: 'Bank Name',
+      detailsHolderLabel: 'Account Holder Name',
       detailsTypeLabel: 'Account Type',
       detailsNumberLabel: 'Masked Account Number',
       detailsUpiLabel: 'UPI ID',
+      detailsBalanceLabel: 'Available Balance',
       detailsStatusLabel: 'Ownership & Status',
       emptyList: 'No accounts added yet. Add one below.',
       voiceSummaryPrefix: 'Active account is',
       readAccountsAloud: 'Read Active Account Aloud',
-      ownerIsolatedNotice: 'Scoped to signed-in profile',
+      ownerIsolatedNotice: 'Linked to your signed-in profile',
+      selectBankTitle: 'Select Your Bank',
+      selectBankSubtitle: 'Choose from Indian banks or search by name',
+      selectBankLabel: 'Bank Name',
+      selectBankPlaceholder: 'Tap to choose bank',
+      searchBankPlaceholder: 'Search bank name (e.g. SBI, HDFC, ICICI)',
+      noBanksFound: 'No matching bank found. Select Other Banks below.',
+      otherBanksLabel: 'Other Banks',
+      customBankNameLabel: 'Enter Bank Name',
+      customBankNamePlaceholder: 'e.g. Andhra Pragathi Grameena Bank',
+      accountHolderLabel: 'Account Holder Name',
+      accountHolderPlaceholder: 'Enter account holder full name',
+      openingBalanceLabel: 'Opening Balance',
+      savingsOpeningHint: 'Opening balance: ₹25,000.00 (Savings Account)',
+      currentOpeningHint: 'Opening balance: ₹50,000.00 (Current Account)',
+      bankNameRequired: 'Please select or enter a bank name.',
+      accountHolderRequired: 'Please enter the account holder name.',
     },
     balance: {
       screenTitle: 'Check Balance',
@@ -899,8 +963,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       statusValidBadge: 'Valid UPI QR',
       notAvailableValue: 'Not available',
       notSpecifiedValue: 'Not specified',
-      typePersonal: 'Personal',
-      typeBusiness: 'Business',
+      typePersonal: 'Savings Account',
+      typeBusiness: 'Current Account',
       typeUnknown: 'Unknown',
       verificationOwnAccount:
         'Verified: Matches one of your linked SwarPay accounts.',
@@ -1038,11 +1102,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     profile: {
       screenTitle: 'My Profile',
       demoProfileLabel: 'Preview Profile',
-      authProfileLabel: 'Authenticated Profile',
+      authProfileLabel: 'Verified Profile',
       demoNotice:
         'Sign in with your account to load profile details.',
       mobileLabel: 'Mobile Number',
-      emailLabel: 'Email',
       activeAccountLabel: 'Active Account',
       availableTypesLabel: 'Available Account Types',
       allAccountsLabel: 'Linked Accounts',
@@ -1055,13 +1118,40 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     settings: {
       screenTitle: 'Settings',
       languageLabel: 'App Language (తెలుగు / English)',
-      backendConfigLabel: 'Backend API Configuration',
-      configuredPrefix: 'Configured',
-      notConfigured:
-        'Not configured (set EXPO_PUBLIC_API_BASE_URL in frontend/.env)',
+      openProfileButton: 'Open Profile',
       openHelpButton: 'Open Help & Voice Support',
       openTutorialButton: 'Open Guided Tutorial',
       readSettingsAloud: 'Read Settings Aloud',
+      aboutTitle: 'About SwarPay',
+      aboutProjectLabel: 'Project Title',
+      aboutProjectValue:
+        'Voice-First UPI Assistant for Illiterate and Low-Literacy Users',
+      aboutDisclosure:
+        'Academic prototype environment. Accounts and balances are academic server records and are not connected to live NPCI or commercial banking systems.',
+    },
+    biometrics: {
+      sectionTitle: 'Biometric Authentication',
+      enableButton: 'Enable Fingerprint / Face Login',
+      disableButton: 'Disable Biometric Login',
+      enabledStatus: 'Biometric login & payment authorization enabled',
+      disabledStatus: 'Biometric authentication is disabled',
+      unavailableNotice:
+        'Biometric hardware is unavailable or not enrolled on this device. Mobile & PIN remains active.',
+      loginButton: 'Login with Fingerprint / Face ID',
+      loginPrompt: 'Verify your fingerprint or face to sign in to SwarPay',
+      enrollPrompt: 'Confirm your fingerprint or face to link biometrics',
+      payPrompt: 'Confirm fingerprint or face to authorize payment',
+      enterPinToEnable: 'Enter your 4 or 6 digit PIN to enable biometric login',
+      authMethodLabel: 'Choose Authorization Method',
+      payWithBiometricsBtn: 'Pay using Biometrics',
+      payWithPinBtn: 'Pay using UPI PIN',
+      cancelledOrFailed:
+        'Biometric verification was cancelled or failed. You can use your PIN instead.',
+      notEnrolledHint:
+        'Biometric login is not set up yet. Log in with Mobile & PIN and enable biometrics in Settings.',
+      enrollSuccess: 'Biometric authentication enabled on this device.',
+      disableSuccess: 'Biometric authentication has been disabled.',
+      fallbackToPinHint: 'Use UPI PIN below if biometrics fail or are unavailable.',
     },
     navigation: {
       login: 'Login',
@@ -1084,7 +1174,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
   te: {
     common: {
       appName: 'స్వర్‌పే',
-      appTagline: 'వాయిస్ ఆధారిత UPI చెల్లింపు సహాయకుడు',
+      appTagline: 'తక్కువ అక్షరాస్యత గల వినియోగదారుల కోసం వాయిస్ UPI సహాయకుడు',
       backToHome: 'హోమ్‌కు వెళ్ళండి',
       back: 'వెనుకకు',
       cancel: 'రద్దు చేయండి',
@@ -1094,8 +1184,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       save: 'సేవ్ చేయండి',
       delete: 'తొలగించండి',
       edit: 'సవరించండి',
-      personal: 'వ్యక్తిగతం',
-      business: 'వ్యాపారం',
+      personal: 'పొదుపు ఖాతా (Savings)',
+      business: 'కరెంట్ ఖాతా (Current)',
       english: 'English',
       telugu: 'తెలుగు',
       logout: 'లాగౌట్',
@@ -1280,6 +1370,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       welcomePrefix: 'నమస్కారం',
       guestName: 'స్వర్‌పే అతిథి',
       activeAccountPrefix: 'ప్రస్తుత ఖాతా',
+      availableBalanceLabel: 'అందుబాటులో ఉన్న బ్యాలెన్స్',
+      tapToSwitchAccount: 'ఖాతా మార్చడానికి నొక్కండి',
       noAccountSelected: 'బ్యాంకు ఖాతా ఎంచుకోబడలేదు',
       scanQrTitle: 'QR స్కాన్ చేసి చెల్లించండి',
       scanQrSubtitle: 'షాప్ లేదా వ్యక్తి QR కోడ్‌ను స్కాన్ చేయండి',
@@ -1304,26 +1396,45 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     accounts: {
       screenTitle: 'ఖాతాల నిర్వహణ',
       subtitle:
-        'అనేక బ్యాంకు ఖాతాలను జతచేసి వ్యక్తిగతం లేదా వ్యాపారం ఎంచుకోండి.',
+        'భారతీయ బ్యాంకు ఖాతాలను జతచేసి పొదుపు (Savings) లేదా కరెంట్ (Current) ఖాతాను ఎంచుకోండి.',
       activeBadge: 'చురుకుగా ఉంది',
       selectButton: 'ఎంచుకోండి',
       detailsButton: 'వివరాలు',
       removeButton: 'తొలగించండి',
-      addAccountTitle: 'కొత్త బ్యాంకు ఖాతా జతచేయండి',
+      addAccountTitle: 'బ్యాంకు ఖాతా జతచేయండి',
       addAccountButton: 'ఖాతా జతచేయండి',
       confirmRemoveTitle: 'ఖాతా తొలగించాలా?',
       confirmRemoveMessage:
         'మీరు ఈ ఖాతాను ఖచ్చితంగా తొలగించాలనుకుంటున్నారా?',
       detailsModalTitle: 'ఖాతా వివరాలు',
       detailsNameLabel: 'ఖాతా పేరు',
+      detailsBankLabel: 'బ్యాంకు పేరు',
+      detailsHolderLabel: 'ఖాతాదారుని పేరు',
       detailsTypeLabel: 'ఖాతా రకం',
       detailsNumberLabel: 'దాచిన ఖాతా నంబర్',
       detailsUpiLabel: 'UPI ID',
+      detailsBalanceLabel: 'అందుబాటులో ఉన్న బ్యాలెన్స్',
       detailsStatusLabel: 'యాజమాన్యం & స్థితి',
       emptyList: 'ఇంకా ఏ ఖాతా జతచేయబడలేదు. క్రింద జతచేయండి.',
       voiceSummaryPrefix: 'ప్రస్తుతం ఎంచుకున్న ఖాతా',
       readAccountsAloud: 'ప్రస్తుత ఖాతా వివరాలు వినండి',
-      ownerIsolatedNotice: 'సైన్-ఇన్ చేసిన ప్రొఫైల్‌కు మాత్రమే చెందినది',
+      ownerIsolatedNotice: 'మీ సైన్-ఇన్ చేసిన ప్రొఫైల్‌కు చెందినది',
+      selectBankTitle: 'మీ బ్యాంకును ఎంచుకోండి',
+      selectBankSubtitle: 'భారతీయ బ్యాంకులలో ఎంచుకోండి లేదా పేరుతో వెతకండి',
+      selectBankLabel: 'బ్యాంకు పేరు',
+      selectBankPlaceholder: 'బ్యాంకు ఎంచుకోవడానికి నొక్కండి',
+      searchBankPlaceholder: 'బ్యాంకు పేరు వెతకండి (ఉదా: SBI, HDFC, ICICI)',
+      noBanksFound: 'సరిపోయే బ్యాంకు కనిపించలేదు. Other Banks ఎంచుకోండి.',
+      otherBanksLabel: 'ఇతర బ్యాంకులు (Other Banks)',
+      customBankNameLabel: 'బ్యాంకు పేరు నమోదు చేయండి',
+      customBankNamePlaceholder: 'ఉదా: గ్రామీణ బ్యాంకు పేరు',
+      accountHolderLabel: 'ఖాతాదారుని పూర్తి పేరు',
+      accountHolderPlaceholder: 'ఖాతాదారుని పూర్తి పేరు నమోదు చేయండి',
+      openingBalanceLabel: 'ప్రారంభ బ్యాలెన్స్',
+      savingsOpeningHint: 'ప్రారంభ బ్యాలెన్స్: ₹25,000.00 (పొదుపు ఖాతా)',
+      currentOpeningHint: 'ప్రారంభ బ్యాలెన్స్: ₹50,000.00 (కరెంట్ ఖాతా)',
+      bankNameRequired: 'దయచేసి బ్యాంకు పేరును ఎంచుకోండి లేదా నమోదు చేయండి.',
+      accountHolderRequired: 'దయచేసి ఖాతాదారుని పేరును నమోదు చేయండి.',
     },
     balance: {
       screenTitle: 'బ్యాలెన్స్ చూడండి',
@@ -1520,8 +1631,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       statusValidBadge: 'సరైన UPI QR',
       notAvailableValue: 'అందుబాటులో లేదు',
       notSpecifiedValue: 'పేర్కొనబడలేదు',
-      typePersonal: 'వ్యక్తిగతం',
-      typeBusiness: 'వ్యాపారం',
+      typePersonal: 'పొదుపు ఖాతా',
+      typeBusiness: 'కరెంట్ ఖాతా',
       typeUnknown: 'తెలియదు',
       verificationOwnAccount:
         'ధృవీకరించబడింది: మీ స్వర్‌పే ఖాతాకు సరిపోలింది.',
@@ -1662,7 +1773,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       demoNotice:
         'ప్రొఫైల్ వివరాలు చూడటానికి మీ ఖాతాతో లాగిన్ అవ్వండి.',
       mobileLabel: 'మొబైల్ నంబర్',
-      emailLabel: 'ఈమెయిల్',
       activeAccountLabel: 'ప్రస్తుత ఖాతా',
       availableTypesLabel: 'అందుబాటులో ఉన్న ఖాతా రకాలు',
       allAccountsLabel: 'జతచేసిన ఖాతాలు',
@@ -1675,12 +1785,40 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     settings: {
       screenTitle: 'సెట్టింగ్స్',
       languageLabel: 'యాప్ భాష (తెలుగు / English)',
-      backendConfigLabel: 'బ్యాకెండ్ API సెటప్',
-      configuredPrefix: 'సెట్ చేయబడింది',
-      notConfigured: 'సెట్ కాలేదు (frontend/.env లో EXPO_PUBLIC_API_BASE_URL ఇవ్వండి)',
+      openProfileButton: 'ప్రొఫైల్ తెరవండి',
       openHelpButton: 'సహాయం & వాయిస్ తెరవండి',
       openTutorialButton: 'మార్గదర్శి తెరవండి',
       readSettingsAloud: 'సెట్టింగ్స్ వినండి',
+      aboutTitle: 'స్వర్‌పే గురించి',
+      aboutProjectLabel: 'ప్రాజెక్ట్ శీర్షిక',
+      aboutProjectValue:
+        'Voice-First UPI Assistant for Illiterate and Low-Literacy Users',
+      aboutDisclosure:
+        'ఇది విద్యాపరమైన ప్రోటోటైప్ అప్లికేషన్ మాత్రమే. ఖాతాలు మరియు చెల్లింపులు నిజమైన బ్యాంకులు లేదా NPCIతో అనుసంధానం చేయబడవు.',
+    },
+    biometrics: {
+      sectionTitle: 'బయోమెట్రిక్ నిర్ధారణ',
+      enableButton: 'వేలిముద్ర / ఫేస్ లాగిన్ ఆన్ చేయండి',
+      disableButton: 'బయోమెట్రిక్ లాగిన్ ఆఫ్ చేయండి',
+      enabledStatus: 'బయోమెట్రిక్ లాగిన్ మరియు చెల్లింపు అనుమతి ఆన్‌లో ఉంది',
+      disabledStatus: 'బయోమెట్రిక్ నిర్ధారణ ఆఫ్‌లో ఉంది',
+      unavailableNotice:
+        'ఈ పరికరంలో వేలిముద్ర లేదా ఫేస్ అన్లాక్ అందుబాటులో లేదు. మొబైల్ & పిన్ పనిచేస్తుంది.',
+      loginButton: 'వేలిముద్ర / ఫేస్‌తో లాగిన్ అవ్వండి',
+      loginPrompt: 'స్వర్‌పేలోకి లాగిన్ అవ్వడానికి మీ వేలిముద్ర లేదా ముఖాన్ని చూపించండి',
+      enrollPrompt: 'బయోమెట్రిక్ జతచేయడానికి వేలిముద్ర లేదా ముఖాన్ని నిర్ధారించండి',
+      payPrompt: 'చెల్లింపును నిర్ధారించడానికి వేలిముద్ర లేదా ముఖాన్ని చూపించండి',
+      enterPinToEnable: 'బయోమెట్రిక్ ఆన్ చేయడానికి మీ 4 లేదా 6 అంకెల పిన్ నమోదు చేయండి',
+      authMethodLabel: 'నిర్ధారణ విధానాన్ని ఎంచుకోండి',
+      payWithBiometricsBtn: 'బయోమెట్రిక్స్‌తో చెల్లించండి',
+      payWithPinBtn: 'UPI పిన్‌తో చెల్లించండి',
+      cancelledOrFailed:
+        'బయోమెట్రిక్ నిర్ధారణ రద్దు అయింది లేదా విఫలమైంది. దయచేసి UPI పిన్ వాడండి.',
+      notEnrolledHint:
+        'బయోమెట్రిక్ లాగిన్ ఇంకా సెటప్ కాలేదు. ముందుగా పిన్‌తో లాగిన్ అయి సెట్టింగ్స్‌లో ఆన్ చేయండి.',
+      enrollSuccess: 'ఈ పరికరంలో బయోమెట్రిక్ నిర్ధారణ ఆన్ చేయబడింది.',
+      disableSuccess: 'బయోమెట్రిక్ నిర్ధారణ ఆఫ్ చేయబడింది.',
+      fallbackToPinHint: 'బయోమెట్రిక్స్ పనిచేయకపోతే క్రింద UPI పిన్ ఉపయోగించండి.',
     },
     navigation: {
       login: 'లాగిన్',

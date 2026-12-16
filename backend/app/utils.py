@@ -8,6 +8,19 @@ from fastapi import HTTPException, status
 
 IST = timezone(timedelta(hours=5, minutes=30))
 SUCCESS_STATUSES = {"completed", "success"}
+SAVINGS_OPENING_BALANCE = Decimal128("25000.00")
+CURRENT_OPENING_BALANCE = Decimal128("50000.00")
+
+def normalize_account_type(value: Any) -> str:
+    raw = str(value or "savings").strip().lower()
+    if raw in ("current", "business"):
+        return "current"
+    return "savings"
+
+def opening_balance_for_account_type(account_type: Any) -> Decimal128:
+    if normalize_account_type(account_type) == "current":
+        return CURRENT_OPENING_BALANCE
+    return SAVINGS_OPENING_BALANCE
 
 def to_decimal(value: Any) -> Decimal:
     if value is None:
@@ -124,10 +137,14 @@ def serialize_bank_account(doc: dict) -> dict:
     else:
         created_iso = str(created_at or datetime.now(timezone.utc).isoformat())
 
+    bank_name = doc.get("bank_name") or doc.get("display_name") or "Account"
     return {
         "id": str(doc.get("_id") or doc.get("id")),
-        "display_name": doc.get("display_name", "Account"),
-        "account_type": doc.get("account_type", "personal"),
+        "display_name": doc.get("display_name") or bank_name,
+        "account_type": normalize_account_type(doc.get("account_type")),
+        "bank_id": doc.get("bank_id"),
+        "bank_name": bank_name,
+        "account_holder_name": doc.get("account_holder_name"),
         "masked_account_number": doc.get("masked_account_number", "•••• 0000"),
         "upi_id": doc.get("upi_id"),
         "is_active": bool(doc.get("is_active", False)),
@@ -176,6 +193,12 @@ def serialize_transaction(
             if record.get("receiver_account_id") is not None
             else None
         ),
+        "sender_account_name": record.get("sender_account_name"),
+        "sender_bank_id": record.get("sender_bank_id"),
+        "sender_bank_name": record.get("sender_bank_name"),
+        "receiver_account_name": record.get("receiver_account_name"),
+        "receiver_bank_id": record.get("receiver_bank_id"),
+        "receiver_bank_name": record.get("receiver_bank_name"),
         "direction": direction,
         "description": record.get("description"),
         "status": record.get("status", "completed"),
