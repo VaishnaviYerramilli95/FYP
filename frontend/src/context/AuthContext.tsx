@@ -41,6 +41,24 @@ function normalizeType(raw?: string | null): AccountType {
   return lower === 'current' || lower === 'business' ? 'current' : 'savings';
 }
 
+function extractValidString(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function isStructuredApiError(err: unknown): err is ApiError {
+  return Boolean(
+    err &&
+      typeof err === 'object' &&
+      'isNetworkError' in err &&
+      typeof (err as ApiError).isNetworkError === 'boolean' &&
+      'status' in err
+  );
+}
+
 export interface AuthActionResult {
   success: boolean;
   errorMessage?: string;
@@ -180,15 +198,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       phone: string,
       biometricEnabled?: boolean
     ) => {
-      await saveAuthToken(accessToken);
+      const validToken = extractValidString(accessToken);
+      if (!validToken) {
+        throw new Error('Authentication session could not be saved.');
+      }
+      await saveAuthToken(validToken);
       setIsDemoPreview(false);
       setShowTutorialOnEntry(!hasCompletedTutorial);
       setLoginNotice(t.auth.loginSuccessMessage);
       setSession({
-        accessToken,
-        fullName,
+        accessToken: validToken,
+        fullName: extractValidString(fullName) || '',
         accountType: normalizeType(accountType),
-        phone,
+        phone: extractValidString(phone) || '',
         biometricEnabled,
       });
       try {
@@ -226,8 +248,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       try {
         const res = await authService.loginMobilePin(payload);
+        const validToken = extractValidString(res?.access_token);
+        if (!validToken) {
+          return {
+            success: false,
+            errorMessage: t.auth.loginFailedError,
+          };
+        }
         await finalizeAuthenticatedSession(
-          res.access_token,
+          validToken,
           res.full_name,
           res.account_type,
           payload.phone,
@@ -235,18 +264,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         );
         return { success: true };
       } catch (err) {
-        const apiErr = err as ApiError;
-        if (apiErr.status === 422 || apiErr.status === 404) {
+        if (isStructuredApiError(err)) {
+          if (err.status === 422 || err.status === 404) {
+            return {
+              success: false,
+              errorMessage: t.auth.mobilePinMismatchError,
+            };
+          }
           return {
             success: false,
-            errorMessage: t.auth.mobilePinMismatchError,
+            errorMessage: err.isNetworkError
+              ? t.common.serverUnreachableError
+              : err.message || t.auth.loginFailedError,
           };
         }
         return {
           success: false,
-          errorMessage: apiErr.isNetworkError
-            ? t.common.serverUnreachableError
-            : apiErr.message || t.auth.loginFailedError,
+          errorMessage: t.auth.loginFailedError,
         };
       }
     },
@@ -285,8 +319,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         phone: stored.phone,
         biometric_token: stored.biometricToken,
       });
+      const validToken = extractValidString(res?.access_token);
+      if (!validToken) {
+        return {
+          success: false,
+          errorMessage: t.auth.loginFailedError,
+        };
+      }
       await finalizeAuthenticatedSession(
-        res.access_token,
+        validToken,
         res.full_name,
         res.account_type,
         res.phone || stored.phone,
@@ -294,15 +335,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       return { success: true };
     } catch (err) {
-      const apiErr = err as ApiError;
-      if (apiErr.status === 401) {
-        await clearBiometricCredential();
+      if (isStructuredApiError(err)) {
+        if (err.status === 401) {
+          await clearBiometricCredential();
+        }
+        return {
+          success: false,
+          errorMessage: err.isNetworkError
+            ? t.common.serverUnreachableError
+            : err.message || t.biometrics.cancelledOrFailed,
+        };
       }
       return {
         success: false,
-        errorMessage: apiErr.isNetworkError
-          ? t.common.serverUnreachableError
-          : apiErr.message || t.biometrics.cancelledOrFailed,
+        errorMessage: t.biometrics.cancelledOrFailed,
       };
     }
   }, [finalizeAuthenticatedSession, t]);
@@ -330,7 +376,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       try {
         const res = await authService.enrollBiometric({ pin });
-        await saveBiometricCredential(phone, res.biometric_token);
+        const validBioToken = extractValidString(res?.biometric_token);
+        if (!validBioToken) {
+          return {
+            success: false,
+            errorMessage: t.biometrics.cancelledOrFailed,
+          };
+        }
+        await saveBiometricCredential(phone, validBioToken);
         setProfile((prev) =>
           prev ? { ...prev, biometric_enabled: true } : prev
         );
@@ -339,10 +392,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         );
         return { success: true };
       } catch (err) {
-        const apiErr = err as ApiError;
+        if (isStructuredApiError(err)) {
+          return {
+            success: false,
+            errorMessage: err.isNetworkError
+              ? t.common.serverUnreachableError
+              : err.message || t.auth.loginFailedError,
+          };
+        }
         return {
           success: false,
-          errorMessage: apiErr.message || t.auth.loginFailedError,
+          errorMessage: t.biometrics.cancelledOrFailed,
         };
       }
     },
@@ -386,12 +446,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           phone: payload.phone,
           pin: payload.pin,
         });
-        await saveAuthToken(loginRes.access_token);
+        const validToken = extractValidString(loginRes?.access_token);
+        if (!validToken) {
+          return {
+            success: false,
+            errorMessage: t.auth.registerFailedError,
+          };
+        }
+        await saveAuthToken(validToken);
         setIsDemoPreview(false);
         setShowTutorialOnEntry(true);
         setPendingRegisteredSession({
           userId: created.id,
-          accessToken: loginRes.access_token,
+          accessToken: validToken,
           fullName: created.full_name || payload.full_name,
           accountType: normalizeType(payload.initialAccount.accountType),
           phone: payload.phone,
@@ -399,18 +466,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         });
         return { success: true, ownerKey: created.id || payload.phone };
       } catch (err) {
-        const apiErr = err as ApiError;
-        if (apiErr.status === 422 || apiErr.status === 404) {
+        if (isStructuredApiError(err)) {
+          if (err.status === 422 || err.status === 404) {
+            return {
+              success: false,
+              errorMessage: t.auth.mobilePinMismatchError,
+            };
+          }
           return {
             success: false,
-            errorMessage: t.auth.mobilePinMismatchError,
+            errorMessage: err.isNetworkError
+              ? t.common.serverUnreachableError
+              : err.message || t.auth.registerFailedError,
           };
         }
         return {
           success: false,
-          errorMessage: apiErr.isNetworkError
-            ? t.common.serverUnreachableError
-            : apiErr.message || t.auth.registerFailedError,
+          errorMessage: t.auth.registerFailedError,
         };
       }
     },
@@ -421,23 +493,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     async (payload: BackendLoginRequest): Promise<AuthActionResult> => {
       try {
         const res = await authService.login(payload);
-        await saveAuthToken(res.access_token);
+        const validToken = extractValidString(res?.access_token);
+        if (!validToken) {
+          return {
+            success: false,
+            errorMessage: t.auth.loginFailedError,
+          };
+        }
+        await saveAuthToken(validToken);
         setIsDemoPreview(false);
         setShowTutorialOnEntry(!hasCompletedTutorial);
         setLoginNotice(t.auth.loginSuccessMessage);
         setSession({
-          accessToken: res.access_token,
+          accessToken: validToken,
           fullName: res.full_name,
           accountType: normalizeType(res.account_type),
         });
         return { success: true };
       } catch (err) {
-        const apiErr = err as ApiError;
+        if (isStructuredApiError(err)) {
+          return {
+            success: false,
+            errorMessage: err.isNetworkError
+              ? t.common.serverUnreachableError
+              : err.message || t.auth.loginFailedError,
+          };
+        }
         return {
           success: false,
-          errorMessage: apiErr.isNetworkError
-            ? t.common.serverUnreachableError
-            : apiErr.message || t.auth.loginFailedError,
+          errorMessage: t.auth.loginFailedError,
         };
       }
     },

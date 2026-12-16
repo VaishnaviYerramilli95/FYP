@@ -93,9 +93,12 @@ export function normalizeApiError(error: unknown): ApiError {
   }
 
   if (error instanceof Error) {
+    const safeMessage = /SecureStore|values must be strings/i.test(error.message)
+      ? 'Unable to process your request right now. Please try again.'
+      : error.message;
     return {
       status: null,
-      message: error.message,
+      message: safeMessage,
       isNetworkError: false,
     };
   }

@@ -1,45 +1,63 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import {
+  normalizeStoredTokenInput,
+  parseStoredToken,
+} from './secureStorageHelpers';
 
 const TOKEN_KEY = 'swarpay_access_token';
 let inMemoryToken: string | null = null;
 
 export async function saveAuthToken(token: string): Promise<void> {
-  inMemoryToken = token;
+  const normalizedToken = normalizeStoredTokenInput(token);
   if (Platform.OS === 'web') {
+    inMemoryToken = normalizedToken;
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem(TOKEN_KEY, token);
+        window.sessionStorage.setItem(TOKEN_KEY, normalizedToken);
       }
     } catch {
     }
     return;
   }
 
-  await SecureStore.setItemAsync(TOKEN_KEY, token);
+  try {
+    await SecureStore.setItemAsync(TOKEN_KEY, normalizedToken);
+    inMemoryToken = normalizedToken;
+  } catch {
+    inMemoryToken = null;
+    throw new Error('Authentication session could not be saved.');
+  }
 }
 
 export async function getAuthToken(): Promise<string | null> {
-  if (inMemoryToken) {
-    return inMemoryToken;
+  const cached = parseStoredToken(inMemoryToken);
+  if (cached) {
+    return cached;
   }
 
   if (Platform.OS === 'web') {
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
-        const stored = window.sessionStorage.getItem(TOKEN_KEY);
+        const stored = parseStoredToken(window.sessionStorage.getItem(TOKEN_KEY));
         inMemoryToken = stored;
         return stored;
       }
     } catch {
-      return inMemoryToken;
+      return parseStoredToken(inMemoryToken);
     }
     return null;
   }
 
-  const stored = await SecureStore.getItemAsync(TOKEN_KEY);
-  inMemoryToken = stored;
-  return stored;
+  try {
+    const raw = await SecureStore.getItemAsync(TOKEN_KEY);
+    const stored = parseStoredToken(raw);
+    inMemoryToken = stored;
+    return stored;
+  } catch {
+    inMemoryToken = null;
+    return null;
+  }
 }
 
 export async function clearAuthToken(): Promise<void> {
@@ -54,5 +72,8 @@ export async function clearAuthToken(): Promise<void> {
     return;
   }
 
-  await SecureStore.deleteItemAsync(TOKEN_KEY);
+  try {
+    await SecureStore.deleteItemAsync(TOKEN_KEY);
+  } catch {
+  }
 }

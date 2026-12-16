@@ -8,7 +8,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "tsc --module commonjs --moduleResolution node --esModuleInterop --target es2020 --skipLibCheck --outDir .expo/test-dist tests/voiceAssistant.test.ts tests/qrBusiness.test.ts src/features/qr/qrParser.ts src/features/qr/qrAccountClassifier.ts src/features/business/businessCalculations.ts src/features/voice/commandDispatcher.ts src/features/voice/intentMatcher.ts src/features/voice/fieldParsers.ts src/i18n/translations.ts src/utils/validation.ts src/utils/speechText.ts && node .expo/test-dist/tests/voiceAssistant.test.js && node .expo/test-dist/tests/qrBusiness.test.js"
+    "test": "tsc --module commonjs --moduleResolution node --esModuleInterop --target es2020 --skipLibCheck --outDir .expo/test-dist tests/voiceAssistant.test.ts tests/qrBusiness.test.ts tests/secureStorage.test.ts src/features/qr/qrParser.ts src/features/qr/qrAccountClassifier.ts src/features/business/businessCalculations.ts src/features/voice/commandDispatcher.ts src/features/voice/intentMatcher.ts src/features/voice/fieldParsers.ts src/i18n/translations.ts src/utils/validation.ts src/utils/speechText.ts src/utils/secureStorageHelpers.ts && node .expo/test-dist/tests/voiceAssistant.test.js && node .expo/test-dist/tests/qrBusiness.test.js && node .expo/test-dist/tests/secureStorage.test.js"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.2.3",

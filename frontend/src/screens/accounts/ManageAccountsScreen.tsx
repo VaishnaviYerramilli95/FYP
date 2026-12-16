@@ -374,11 +374,6 @@ export const ManageAccountsScreen: React.FC<
             </Text>
           </TouchableOpacity>
         </View>
-        <Text style={styles.openingHintText}>
-          {accountType === 'current'
-            ? t.accounts.currentOpeningHint
-            : t.accounts.savingsOpeningHint}
-        </Text>
 
         <InputField
           label={t.auth.simulatedAccNumberLabel}
@@ -719,12 +714,6 @@ const styles = StyleSheet.create({
   typeRow: {
     flexDirection: 'row',
     gap: SPACING.sm,
-    marginBottom: SPACING.xs,
-  },
-  openingHintText: {
-    ...TYPOGRAPHY.caption,
-    color: COLORS.secondary,
-    fontWeight: '700',
     marginBottom: SPACING.md,
   },
   bankSelector: {

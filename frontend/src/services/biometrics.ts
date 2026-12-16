@@ -1,7 +1,12 @@
 import { Platform } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
+import {
+  parseStoredJsonRecord,
+  serializeJsonRecord,
+} from '../utils/secureStorageHelpers';
 
+const BIOMETRIC_CREDENTIAL_KEY = 'swarpay_bio_credential';
 const BIOMETRIC_PHONE_KEY = 'swarpay_bio_phone';
 const BIOMETRIC_TOKEN_KEY = 'swarpay_bio_token';
 
@@ -103,10 +108,19 @@ export async function saveBiometricCredential(
   if (Platform.OS === 'web') {
     return;
   }
-  await Promise.all([
-    SecureStore.setItemAsync(BIOMETRIC_PHONE_KEY, phone),
-    SecureStore.setItemAsync(BIOMETRIC_TOKEN_KEY, biometricToken),
-  ]);
+  const serialized = serializeJsonRecord({
+    phone,
+    biometricToken,
+  });
+  try {
+    await SecureStore.setItemAsync(BIOMETRIC_CREDENTIAL_KEY, serialized);
+    await Promise.all([
+      SecureStore.deleteItemAsync(BIOMETRIC_PHONE_KEY),
+      SecureStore.deleteItemAsync(BIOMETRIC_TOKEN_KEY),
+    ]).catch(() => undefined);
+  } catch {
+    throw new Error('Biometric credential could not be saved.');
+  }
 }
 
 export async function getBiometricCredential(): Promise<{
@@ -117,14 +131,31 @@ export async function getBiometricCredential(): Promise<{
     return null;
   }
   try {
-    const [phone, biometricToken] = await Promise.all([
+    const rawCredential = await SecureStore.getItemAsync(BIOMETRIC_CREDENTIAL_KEY);
+    const parsed = parseStoredJsonRecord(rawCredential, ['phone', 'biometricToken']);
+    if (parsed) {
+      return {
+        phone: parsed.phone,
+        biometricToken: parsed.biometricToken,
+      };
+    }
+
+    const [legacyPhone, legacyToken] = await Promise.all([
       SecureStore.getItemAsync(BIOMETRIC_PHONE_KEY),
       SecureStore.getItemAsync(BIOMETRIC_TOKEN_KEY),
     ]);
-    if (!phone || !biometricToken) {
-      return null;
+    if (
+      typeof legacyPhone === 'string' &&
+      legacyPhone.trim().length > 0 &&
+      typeof legacyToken === 'string' &&
+      legacyToken.trim().length > 0
+    ) {
+      return {
+        phone: legacyPhone.trim(),
+        biometricToken: legacyToken.trim(),
+      };
     }
-    return { phone, biometricToken };
+    return null;
   } catch {
     return null;
   }
@@ -136,6 +167,7 @@ export async function clearBiometricCredential(): Promise<void> {
   }
   try {
     await Promise.all([
+      SecureStore.deleteItemAsync(BIOMETRIC_CREDENTIAL_KEY),
       SecureStore.deleteItemAsync(BIOMETRIC_PHONE_KEY),
       SecureStore.deleteItemAsync(BIOMETRIC_TOKEN_KEY),
     ]);

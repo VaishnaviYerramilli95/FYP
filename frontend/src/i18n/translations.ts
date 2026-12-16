@@ -185,8 +185,6 @@ export interface TranslationDictionary {
     accountHolderLabel: string;
     accountHolderPlaceholder: string;
     openingBalanceLabel: string;
-    savingsOpeningHint: string;
-    currentOpeningHint: string;
     bankNameRequired: string;
     accountHolderRequired: string;
   };
@@ -768,8 +766,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       accountHolderLabel: 'Account Holder Name',
       accountHolderPlaceholder: 'Enter account holder full name',
       openingBalanceLabel: 'Opening Balance',
-      savingsOpeningHint: 'Opening balance: ₹25,000.00 (Savings Account)',
-      currentOpeningHint: 'Opening balance: ₹50,000.00 (Current Account)',
       bankNameRequired: 'Please select or enter a bank name.',
       accountHolderRequired: 'Please enter the account holder name.',
     },
@@ -1448,8 +1444,6 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       accountHolderLabel: 'ఖాతాదారుని పూర్తి పేరు',
       accountHolderPlaceholder: 'ఖాతాదారుని పూర్తి పేరు నమోదు చేయండి',
       openingBalanceLabel: 'ప్రారంభ బ్యాలెన్స్',
-      savingsOpeningHint: 'ప్రారంభ బ్యాలెన్స్: ₹25,000.00 (పొదుపు ఖాతా)',
-      currentOpeningHint: 'ప్రారంభ బ్యాలెన్స్: ₹50,000.00 (కరెంట్ ఖాతా)',
       bankNameRequired: 'దయచేసి బ్యాంకు పేరును ఎంచుకోండి లేదా నమోదు చేయండి.',
       accountHolderRequired: 'దయచేసి ఖాతాదారుని పేరును నమోదు చేయండి.',
     },
