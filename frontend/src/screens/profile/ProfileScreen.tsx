@@ -15,7 +15,6 @@ import { useLanguage } from '../../context/LanguageContext';
 import { userService } from '../../services/api';
 import { ApiError, AppScreenProps, UserProfile } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
-import { formatCurrencyINR } from '../../utils/validation';
 
 export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
   navigation,
@@ -115,11 +114,6 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
             />
             <View style={styles.activeInfo}>
               <Text style={styles.bankNote}>{activeAccountSummary}</Text>
-              {activeAccount.balance !== undefined ? (
-                <Text style={styles.activeBalText}>
-                  {formatCurrencyINR(activeAccount.balance)}
-                </Text>
-              ) : null}
             </View>
           </View>
         ) : (
@@ -150,9 +144,6 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
                       ? t.common.business
                       : t.common.personal}{' '}
                     • {acc.maskedAccountNumber}
-                    {acc.balance !== undefined
-                      ? ` • ${formatCurrencyINR(acc.balance)}`
-                      : ''}
                   </Text>
                 </View>
                 {isActive ? (

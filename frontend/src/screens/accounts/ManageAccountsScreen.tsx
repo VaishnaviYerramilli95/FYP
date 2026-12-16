@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -12,10 +12,7 @@ import {
 } from '../../components';
 import { IndianBankDefinition } from '../../constants/banks';
 import { useAuth } from '../../context/AuthContext';
-import {
-  generateSimulatedAccountNumber,
-  useBankAccounts,
-} from '../../context/BankAccountContext';
+import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   parseSpokenNameOrText,
@@ -23,7 +20,11 @@ import {
 } from '../../features/voice/fieldParsers';
 import { AccountType, ApiError, AppScreenProps, BankAccount } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
-import { formatCurrencyINR, normalizeDigits } from '../../utils/validation';
+import {
+  buildAccountNumberVoiceConfirmation,
+  normalizeDigits,
+  validateUpiId,
+} from '../../utils/validation';
 
 export const ManageAccountsScreen: React.FC<
   AppScreenProps<'ManageAccounts'>
@@ -37,7 +38,7 @@ export const ManageAccountsScreen: React.FC<
     selectActiveAccount,
     removeAccount,
   } = useBankAccounts();
-  const { t } = useLanguage();
+  const { language, t, speak } = useLanguage();
 
   const [selectedBank, setSelectedBank] = useState<IndianBankDefinition | null>(
     null
@@ -56,10 +57,18 @@ export const ManageAccountsScreen: React.FC<
     useState<BankAccount | null>(null);
   const [selectedDetailsAccount, setSelectedDetailsAccount] =
     useState<BankAccount | null>(null);
+  const lastSpokenAccDigitsRef = useRef<string>('');
 
-  const handleGenerateDemoId = () => {
-    setRawAccNumber(generateSimulatedAccountNumber());
-    setFormError(null);
+  const speakAccountLastFour = (raw: string) => {
+    const digits = normalizeDigits(raw);
+    if (digits.length < 4 || lastSpokenAccDigitsRef.current === digits) {
+      return;
+    }
+    const msg = buildAccountNumberVoiceConfirmation(digits, language);
+    if (msg) {
+      lastSpokenAccDigitsRef.current = digits;
+      void speak(msg);
+    }
   };
 
   const handleAddAccount = async () => {
@@ -86,6 +95,13 @@ export const ManageAccountsScreen: React.FC<
     if (digits.length < 4) {
       setFormError(t.validation.simulatedAccRequired);
       return;
+    }
+    if (upiId.trim()) {
+      const upiErr = validateUpiId(upiId.trim(), t.validation);
+      if (upiErr) {
+        setFormError(upiErr);
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -202,11 +218,6 @@ export const ManageAccountsScreen: React.FC<
                   {acc.accountHolderName ? (
                     <Text style={styles.accountHolderText}>
                       {acc.accountHolderName}
-                    </Text>
-                  ) : null}
-                  {acc.balance !== undefined ? (
-                    <Text style={styles.accountBalanceText}>
-                      {t.accounts.detailsBalanceLabel}: {formatCurrencyINR(acc.balance)}
                     </Text>
                   ) : null}
                 </View>
@@ -373,23 +384,32 @@ export const ManageAccountsScreen: React.FC<
           label={t.auth.simulatedAccNumberLabel}
           placeholder={t.auth.simulatedAccNumberPlaceholder}
           value={rawAccNumber}
-          onChangeText={(text) =>
-            setRawAccNumber(normalizeDigits(text).slice(0, 12))
-          }
+          onChangeText={(text) => {
+            const digits = normalizeDigits(text).slice(0, 12);
+            setRawAccNumber(digits);
+            if (digits.length < 4) {
+              lastSpokenAccDigitsRef.current = '';
+            }
+          }}
+          onBlur={() => speakAccountLastFour(rawAccNumber)}
           keyboardType="number-pad"
           maxLength={12}
           leftIcon="card-outline"
           editable={!submitting}
         />
 
-        <PrimaryButton
-          title={t.auth.generateDemoAccountBtn}
-          iconName="sparkles-outline"
-          onPress={handleGenerateDemoId}
-          variant="outline"
-          style={styles.buttonGap}
-          disabled={submitting}
-        />
+        {normalizeDigits(rawAccNumber).length >= 4 ? (
+          <VoiceActionButton
+            mode="speak"
+            compact
+            label={t.auth.speakLastFourBtn}
+            textToSpeak={buildAccountNumberVoiceConfirmation(
+              rawAccNumber,
+              language
+            )}
+            style={styles.buttonGap}
+          />
+        ) : null}
 
         <InputField
           label={t.auth.mockUpiLabel}
@@ -475,16 +495,6 @@ export const ManageAccountsScreen: React.FC<
                   <Text style={styles.detailLabel}>{t.accounts.detailsNumberLabel}</Text>
                   <Text style={styles.detailValue}>{selectedDetailsAccount.maskedAccountNumber}</Text>
                 </View>
-                {selectedDetailsAccount.balance !== undefined ? (
-                  <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>
-                      {t.accounts.detailsBalanceLabel}
-                    </Text>
-                    <Text style={styles.detailValue}>
-                      {formatCurrencyINR(selectedDetailsAccount.balance)}
-                    </Text>
-                  </View>
-                ) : null}
                 {selectedDetailsAccount.upiId ? (
                   <View style={styles.detailRow}>
                     <Text style={styles.detailLabel}>{t.accounts.detailsUpiLabel}</Text>

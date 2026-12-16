@@ -24,7 +24,6 @@ from backend.app.security import (
     verify_pin,
 )
 from backend.app.utils import (
-    format_money,
     get_active_or_first_account,
     normalize_account_type,
     opening_balance_for_account_type,
@@ -292,11 +291,6 @@ def get_my_profile(
         else current_user.get("account_type", "savings")
     )
     effective_type = normalize_account_type(raw_type)
-    effective_balance = (
-        active_account.get("balance")
-        if active_account is not None
-        else current_user.get("balance", "0.00")
-    )
 
     return {
         "message": "Authenticated user profile",
@@ -305,7 +299,6 @@ def get_my_profile(
             "full_name": current_user["full_name"],
             "phone": current_user.get("phone") or "",
             "account_type": effective_type,
-            "balance": format_money(effective_balance),
             "biometric_enabled": bool(current_user.get("biometric_enabled", False)),
         },
     }

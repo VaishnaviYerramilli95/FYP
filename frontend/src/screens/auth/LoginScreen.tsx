@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ErrorMessage,
@@ -38,29 +39,10 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [biometricReady, setBiometricReady] = useState(false);
+  const [biometricUnavailable, setBiometricUnavailable] = useState(false);
+  const autoPromptedRef = useRef(false);
 
-  useEffect(() => {
-    let active = true;
-    async function checkBiometricLogin() {
-      const [capability, stored] = await Promise.all([
-        getBiometricCapability(),
-        getBiometricCredential(),
-      ]);
-      if (active && capability.available && capability.enrolled && stored) {
-        setBiometricReady(true);
-        setMobile((prev) => prev || stored.phone);
-      }
-    }
-    void checkBiometricLogin();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const handleBiometricLogin = async () => {
-    if (submitting) {
-      return;
-    }
+  const handleBiometricLogin = useCallback(async () => {
     setFormError(null);
     setSuccessMessage(null);
     setSubmitting(true);
@@ -75,7 +57,37 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
     } finally {
       setSubmitting(false);
     }
-  };
+  }, [signInWithBiometric, speak, t.auth.loginSuccessMessage, t.auth.loginSuccessSpeech, t.biometrics.cancelledOrFailed]);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      async function checkBiometricLogin() {
+        const [capability, stored] = await Promise.all([
+          getBiometricCapability(),
+          getBiometricCredential(),
+        ]);
+        if (!active) {
+          return;
+        }
+        const hwUnavailable = !capability.isWeb && (!capability.available || !capability.enrolled);
+        setBiometricUnavailable(hwUnavailable);
+        const ready = Boolean(capability.available && capability.enrolled && !capability.isWeb && stored);
+        setBiometricReady(ready);
+        if (stored?.phone) {
+          setMobile((prev) => prev || stored.phone);
+        }
+        if (ready && !autoPromptedRef.current) {
+          autoPromptedRef.current = true;
+          void handleBiometricLogin();
+        }
+      }
+      void checkBiometricLogin();
+      return () => {
+        active = false;
+      };
+    }, [handleBiometricLogin])
+  );
 
   const handleMobileChange = (value: string) => {
     setMobile(normalizeDigits(value).slice(0, 10));
@@ -208,6 +220,10 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
                 variant="secondary"
                 style={styles.biometricBtn}
               />
+            ) : biometricUnavailable ? (
+              <Text style={styles.biometricNote}>
+                {t.biometrics.unavailableNotice}
+              </Text>
             ) : null}
           </>
         )}
@@ -282,6 +298,12 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   biometricBtn: {
+    marginTop: SPACING.sm,
+  },
+  biometricNote: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
     marginTop: SPACING.sm,
   },
   registerLink: {

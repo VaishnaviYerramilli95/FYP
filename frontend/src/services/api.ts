@@ -67,20 +67,21 @@ export function normalizeApiError(error: unknown): ApiError {
     if (!axiosError.response) {
       return {
         status: null,
-        message:
-          'Unable to reach the SwarPay server. Please check your network and EXPO_PUBLIC_API_BASE_URL.',
+        message: 'Unable to connect right now. Please try again.',
         isNetworkError: true,
       };
     }
 
     const { status, data } = axiosError.response;
-    let message = `Request failed with status ${status}.`;
+    let message = 'Something went wrong. Please try again.';
 
-    if (data && typeof data.detail === 'string') {
+    if (status >= 500) {
+      message = 'Unable to process your request right now. Please try again.';
+    } else if (data && typeof data.detail === 'string') {
       message = data.detail;
     } else if (data && Array.isArray(data.detail) && data.detail.length > 0) {
       message = data.detail
-        .map((item) => item.msg || 'Invalid input')
+        .map((item) => item.msg || 'Please check your input and try again.')
         .join('; ');
     }
 

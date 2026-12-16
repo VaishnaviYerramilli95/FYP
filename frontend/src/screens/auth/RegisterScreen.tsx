@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -13,10 +13,7 @@ import {
 } from '../../components';
 import { IndianBankDefinition } from '../../constants/banks';
 import { useAuth } from '../../context/AuthContext';
-import {
-  generateSimulatedAccountNumber,
-  useBankAccounts,
-} from '../../context/BankAccountContext';
+import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   parseSpokenMobileNumber,
@@ -26,11 +23,13 @@ import {
 import { AccountType, AuthScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
+  buildAccountNumberVoiceConfirmation,
   normalizeDigits,
   validateConfirmPin,
   validateFullName,
   validateMobileNumber,
   validatePin,
+  validateUpiId,
 } from '../../utils/validation';
 
 export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
@@ -66,15 +65,23 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
     null
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [upiError, setUpiError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const lastSpokenAccDigitsRef = useRef<string>('');
 
-  const handleGenerateAccount = () => {
-    const generated = generateSimulatedAccountNumber();
-    setSimulatedAccNumber(generated);
-    setSimulatedAccError(null);
-    if (!mockUpiId && mobile.length === 10) {
-      setMockUpiId(`${mobile}@swarpay`);
+  const speakAccountLastFour = (raw: string, force = false) => {
+    const digits = normalizeDigits(raw);
+    if (digits.length < 4) {
+      return;
+    }
+    if (!force && lastSpokenAccDigitsRef.current === digits) {
+      return;
+    }
+    const msg = buildAccountNumberVoiceConfirmation(digits, language);
+    if (msg) {
+      lastSpokenAccDigitsRef.current = digits;
+      void speak(msg);
     }
   };
 
@@ -106,6 +113,9 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
     const digitsAcc = normalizeDigits(simulatedAccNumber);
     const nextSimAccError =
       digitsAcc.length < 4 ? t.validation.simulatedAccRequired : null;
+    const nextUpiError = mockUpiId.trim()
+      ? validateUpiId(mockUpiId.trim(), t.validation)
+      : null;
 
     setNameError(nextNameError);
     setMobileError(nextMobileError);
@@ -114,6 +124,7 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
     setBankError(nextBankError);
     setHolderError(nextHolderError);
     setSimulatedAccError(nextSimAccError);
+    setUpiError(nextUpiError);
     setFormError(null);
 
     if (
@@ -123,7 +134,8 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
       nextConfirmPinError ||
       nextBankError ||
       nextHolderError ||
-      nextSimAccError
+      nextSimAccError ||
+      nextUpiError
     ) {
       return;
     }
@@ -441,9 +453,14 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
             placeholder={t.auth.simulatedAccNumberPlaceholder}
             value={simulatedAccNumber}
             onChangeText={(text) => {
-              setSimulatedAccNumber(normalizeDigits(text).slice(0, 12));
+              const digits = normalizeDigits(text).slice(0, 12);
+              setSimulatedAccNumber(digits);
               if (simulatedAccError) setSimulatedAccError(null);
+              if (digits.length < 4) {
+                lastSpokenAccDigitsRef.current = '';
+              }
             }}
+            onBlur={() => speakAccountLastFour(simulatedAccNumber)}
             keyboardType="number-pad"
             maxLength={12}
             leftIcon="card-outline"
@@ -451,22 +468,30 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
             editable={!submitting}
           />
 
-          <PrimaryButton
-            title={t.auth.generateDemoAccountBtn}
-            iconName="sparkles-outline"
-            onPress={handleGenerateAccount}
-            variant="outline"
-            style={styles.generateBtn}
-            disabled={submitting}
-          />
+          {normalizeDigits(simulatedAccNumber).length >= 4 ? (
+            <VoiceActionButton
+              mode="speak"
+              compact
+              label={t.auth.speakLastFourBtn}
+              textToSpeak={buildAccountNumberVoiceConfirmation(
+                simulatedAccNumber,
+                language
+              )}
+              style={styles.generateBtn}
+            />
+          ) : null}
 
           <InputField
             label={t.auth.mockUpiLabel}
             placeholder={t.auth.mockUpiPlaceholder}
             value={mockUpiId}
-            onChangeText={setMockUpiId}
+            onChangeText={(text) => {
+              setMockUpiId(text);
+              if (upiError) setUpiError(null);
+            }}
             autoCapitalize="none"
             leftIcon="at-outline"
+            error={upiError}
             editable={!submitting}
             speakOnBlur
             enableVoiceInput
@@ -474,7 +499,10 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
               const parsed = parseSpokenUpiId(transcript);
               return parsed ? { value: parsed } : { error: t.validation.invalidUpi };
             }}
-            onVoiceValue={setMockUpiId}
+            onVoiceValue={(val) => {
+              setMockUpiId(val);
+              if (upiError) setUpiError(null);
+            }}
           />
         </View>
 

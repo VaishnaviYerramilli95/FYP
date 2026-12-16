@@ -1,6 +1,7 @@
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from decimal import Decimal
+import logging
 from typing import Any, Optional
 
 from bson import ObjectId
@@ -31,15 +32,20 @@ from backend.app.utils import (
 )
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
+logger = logging.getLogger("swarpay.transactions")
 
 def _transaction_response(
-    record: dict, message: str = "Money transferred successfully"
+    record: dict,
+    message: str = "Money transferred successfully",
+    already_processed: bool = False,
 ) -> dict:
     return {
         "message": message,
+        "already_processed": already_processed,
         "transaction_id": str(record["_id"]),
         "amount": format_money(record["amount"]),
-        "receiver_email": record.get("receiver_email") or "",
+        "sender_name": record.get("sender_name"),
+        "receiver_name": record.get("receiver_name"),
         "receiver_phone": record.get("receiver_phone"),
         "receiver_upi_id": record.get("receiver_upi_id"),
         "status": record["status"],
@@ -61,13 +67,13 @@ def _resolve_recipient(
         if not acc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Recipient UPI ID not found",
+                detail="We could not verify this recipient in SwarPay. External UPI transfers cannot be completed in this academic prototype.",
             )
         user = find_doc_by_id(users_coll, acc.get("user_id"))
         if not user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Recipient user not found",
+                detail="We could not verify this recipient. Please check the UPI ID.",
             )
         return user, acc
 
@@ -80,14 +86,14 @@ def _resolve_recipient(
     if not user:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipient not found",
+            detail="We could not verify this recipient. Please check the details and try again.",
         )
 
     acc = get_active_or_first_account(db, user["_id"])
     if not acc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Recipient has no linked SwarPay bank account",
+            detail="We could not verify a linked SwarPay account for this recipient.",
         )
     return user, acc
 
@@ -104,11 +110,12 @@ def _check_existing_transaction(
     if not same_request:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This idempotency key was already used for a different request",
+            detail="This payment reference was already used for a different transfer.",
         )
     return _transaction_response(
         existing,
-        message="This transaction was already processed",
+        message="This transaction was already processed earlier. No duplicate transfer was made.",
+        already_processed=True,
     )
 
 @router.post("/lookup", response_model=RecipientLookupResponse)
@@ -118,6 +125,37 @@ def lookup_recipient(
     db: Any = Depends(get_db),
 ):
     del current_user
+    if payload.upi_id:
+        normalized_upi = payload.upi_id.strip().lower()
+        acc = db["bank_accounts"].find_one({"upi_id": normalized_upi})
+        if not acc:
+            return {
+                "found": False,
+                "recipient_type": "external_upi",
+                "full_name": None,
+                "phone": None,
+                "upi_id": normalized_upi,
+                "message": "This UPI ID belongs to an external UPI provider outside SwarPay.",
+            }
+        user = find_doc_by_id(db["users"], acc.get("user_id"))
+        if not user:
+            return {
+                "found": False,
+                "recipient_type": "external_upi",
+                "full_name": None,
+                "phone": None,
+                "upi_id": normalized_upi,
+                "message": "This UPI ID could not be matched to a SwarPay account.",
+            }
+        return {
+            "found": True,
+            "recipient_type": "swarpay_registered",
+            "full_name": user.get("full_name", "SwarPay User"),
+            "phone": user.get("phone"),
+            "upi_id": acc.get("upi_id"),
+            "message": None,
+        }
+
     receiver_user, receiver_account = _resolve_recipient(
         db,
         receiver_upi_id=payload.upi_id,
@@ -126,10 +164,11 @@ def lookup_recipient(
     )
     return {
         "found": True,
+        "recipient_type": "swarpay_registered",
         "full_name": receiver_user.get("full_name", "SwarPay User"),
         "phone": receiver_user.get("phone"),
         "upi_id": receiver_account.get("upi_id"),
-        "email": receiver_user.get("email"),
+        "message": None,
     }
 
 @router.post("/send")
@@ -301,9 +340,10 @@ def send_money(
             detail="Duplicate transaction request. Please retry.",
         )
     except PyMongoError:
+        logger.exception("Database error while processing simulated transfer")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Transaction failed. Check transaction status before retrying.",
+            detail="Unable to complete your transfer right now. Please check Transaction History before trying again.",
         )
 
     return _transaction_response(transaction_document)
@@ -330,9 +370,11 @@ def transaction_history(
     user_id = current_user["_id"]
     transactions_coll = db["transactions"]
 
+    viewer_account_id = None
     if account_id is not None and account_id.strip():
         target_account = resolve_owned_bank_account(db, user_id, account_id)
         acc_id = target_account["_id"]
+        viewer_account_id = acc_id
         query = {
             "$or": [
                 {"sender_account_id": acc_id},
@@ -357,7 +399,14 @@ def transaction_history(
     )
 
     sliced = matched[skip : skip + limit]
-    history = [serialize_transaction(item, viewer_user_id=user_id) for item in sliced]
+    history = [
+        serialize_transaction(
+            item,
+            viewer_user_id=user_id,
+            viewer_account_id=viewer_account_id,
+        )
+        for item in sliced
+    ]
 
     return {
         "total": len(matched),
@@ -443,7 +492,6 @@ def get_business_summary(
         "income_transactions": income_count,
         "expense_transactions": expense_count,
         "transaction_count": tx_count,
-        "current_balance": format_money(target_account.get("balance")),
     }
 
 @router.get("/{transaction_id}")

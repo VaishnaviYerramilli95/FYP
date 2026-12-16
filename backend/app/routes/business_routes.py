@@ -11,7 +11,6 @@ from backend.app.utils import (
     IST,
     SUCCESS_STATUSES,
     find_doc_by_id,
-    format_money,
     normalize_account_type,
     resolve_owned_bank_account,
     serialize_transaction,
@@ -152,17 +151,24 @@ def _collect_daily_business_data(
     utc_start = ist_start.astimezone(timezone.utc)
     utc_end = ist_end.astimezone(timezone.utc)
 
-    raw_cursor = transactions_coll.find(
-        {
-            "$or": [
-                {"sender_account_id": account_doc["_id"]},
-                {"receiver_account_id": account_doc["_id"]},
-                {"sender_account_id": target_account_id},
-                {"receiver_account_id": target_account_id},
-                {"account_id": target_account_id},
+    account_filters = [
+        {"sender_account_id": account_doc["_id"]},
+        {"receiver_account_id": account_doc["_id"]},
+        {"sender_account_id": target_account_id},
+        {"receiver_account_id": target_account_id},
+        {"account_id": target_account_id},
+    ]
+    if is_user_level:
+        account_filters.extend(
+            [
                 {"sender_id": current_user["_id"]},
                 {"receiver_id": current_user["_id"]},
-            ],
+            ]
+        )
+
+    raw_cursor = transactions_coll.find(
+        {
+            "$or": account_filters,
             "created_at": {"$gte": utc_start, "$lt": utc_end},
         }
     )
@@ -243,7 +249,6 @@ def get_daily_business_summary(
         "income_transactions": income_count,
         "expense_transactions": expense_count,
         "transaction_count": income_count + expense_count,
-        "current_balance": format_money(account_doc.get("balance")),
         "recent_transactions": recent,
     }
 

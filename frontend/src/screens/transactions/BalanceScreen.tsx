@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   BankLogo,
@@ -14,6 +15,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { accountService } from '../../services/api';
+import {
+  authenticateWithBiometrics,
+  getBiometricCapability,
+  getBiometricCredential,
+} from '../../services/biometrics';
 import { formatAmountForSpeech } from '../../services/speech';
 import { ApiError, AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
@@ -27,19 +33,51 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
   navigation,
 }) => {
   const { isAuthenticated, isDemoPreview } = useAuth();
-  const { accounts, activeAccount, selectActiveAccount, refreshAccounts } =
-    useBankAccounts();
+  const { accounts, activeAccount, selectActiveAccount } = useBankAccounts();
   const { language, t, speak } = useLanguage();
 
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(
     activeAccount?.id ?? null
   );
   const [pin, setPin] = useState('');
+  const [authMethod, setAuthMethod] = useState<'pin' | 'biometric'>('pin');
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [balanceRevealed, setBalanceRevealed] = useState(false);
   const [revealedAmount, setRevealedAmount] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      async function checkBiometrics() {
+        const [capability, stored] = await Promise.all([
+          getBiometricCapability(),
+          getBiometricCredential(),
+        ]);
+        if (active) {
+          const ready = Boolean(
+            capability.available && capability.enrolled && !capability.isWeb && stored
+          );
+          setBiometricAvailable(ready);
+          if (!ready) {
+            setAuthMethod('pin');
+          }
+        }
+      }
+      void checkBiometrics();
+
+      return () => {
+        active = false;
+        setBalanceRevealed(false);
+        setRevealedAmount(null);
+        setPin('');
+        setError(null);
+        setStatusMessage(null);
+      };
+    }, [])
+  );
 
   const chosenAccount =
     accounts.find((a) => a.id === selectedAccountId) || activeAccount || null;
@@ -51,6 +89,58 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
     setError(null);
     setStatusMessage(null);
     await selectActiveAccount(accountId);
+  };
+
+  const handleRevealWithBiometrics = async () => {
+    if (loading) {
+      return;
+    }
+    setError(null);
+    setStatusMessage(null);
+
+    if (isDemoPreview || !isAuthenticated) {
+      setError(t.balance.demoOrAuthMessage);
+      return;
+    }
+    if (!chosenAccount) {
+      setError(t.balance.noAccountSelectedError);
+      return;
+    }
+
+    const stored = await getBiometricCredential();
+    if (!stored) {
+      setError(t.biometrics.notEnrolledHint);
+      setAuthMethod('pin');
+      return;
+    }
+
+    const bioRes = await authenticateWithBiometrics(
+      t.biometrics.loginPrompt,
+      t.common.cancel
+    );
+    if (!bioRes.success) {
+      setError(t.biometrics.fallbackToPinHint);
+      setAuthMethod('pin');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await accountService.getBalance({
+        account_id: chosenAccount.id,
+        auth_method: 'biometric',
+        biometric_token: stored.biometricToken,
+      });
+      setRevealedAmount(response.balance);
+      setBalanceRevealed(true);
+    } catch (err) {
+      const apiErr = err as ApiError;
+      setError(apiErr.message || t.balance.pendingMessage);
+      setBalanceRevealed(false);
+      setRevealedAmount(null);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleRevealBalance = async () => {
@@ -85,18 +175,14 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
     try {
       const response = await accountService.getBalance({
         account_id: chosenAccount.id,
+        auth_method: 'pin',
         pin: submittedPin,
       });
       setRevealedAmount(response.balance);
       setBalanceRevealed(true);
-      void refreshAccounts();
     } catch (err) {
       const apiErr = err as ApiError;
-      if (apiErr.status === 404 || apiErr.status === 405 || apiErr.status === 501) {
-        setStatusMessage(t.balance.pendingMessage);
-      } else {
-        setError(apiErr.message || t.balance.pendingMessage);
-      }
+      setError(apiErr.message || t.balance.pendingMessage);
       setBalanceRevealed(false);
       setRevealedAmount(null);
     } finally {
@@ -210,24 +296,100 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
       <ErrorMessage message={statusMessage} variant="warning" />
 
       {!balanceRevealed && isAuthenticated && !isDemoPreview ? (
-        <InputField
-          label={t.auth.pinLabel}
-          placeholder={t.auth.pinPlaceholder}
-          value={pin}
-          onChangeText={(text) => {
-            setPin(normalizeDigits(text).slice(0, 6));
-            if (error) setError(null);
-          }}
-          keyboardType="number-pad"
-          maxLength={6}
-          leftIcon="lock-closed-outline"
-          isSecret
-          editable={!loading}
-        />
+        <>
+          <Text style={styles.selectorLabel}>{t.biometrics.authMethodLabel}</Text>
+          <View style={styles.authToggleRow}>
+            <TouchableOpacity
+              onPress={() => {
+                setAuthMethod('pin');
+                setError(null);
+              }}
+              accessibilityRole="button"
+              style={[
+                styles.authToggleBtn,
+                authMethod === 'pin' ? styles.authToggleBtnActive : null,
+              ]}
+            >
+              <Ionicons
+                name="keypad-outline"
+                size={18}
+                color={authMethod === 'pin' ? COLORS.textOnPrimary : COLORS.primary}
+              />
+              <Text
+                style={[
+                  styles.authToggleText,
+                  authMethod === 'pin' ? styles.authToggleTextActive : null,
+                ]}
+              >
+                {t.biometrics.payWithPinBtn}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                if (!biometricAvailable) {
+                  setError(t.biometrics.notEnrolledHint);
+                  return;
+                }
+                setAuthMethod('biometric');
+                setError(null);
+              }}
+              accessibilityRole="button"
+              style={[
+                styles.authToggleBtn,
+                authMethod === 'biometric' ? styles.authToggleBtnActive : null,
+                !biometricAvailable ? styles.authToggleBtnDisabled : null,
+              ]}
+            >
+              <Ionicons
+                name="finger-print-outline"
+                size={18}
+                color={
+                  authMethod === 'biometric'
+                    ? COLORS.textOnPrimary
+                    : COLORS.primary
+                }
+              />
+              <Text
+                style={[
+                  styles.authToggleText,
+                  authMethod === 'biometric'
+                    ? styles.authToggleTextActive
+                    : null,
+                ]}
+              >
+                {t.biometrics.payWithBiometricsBtn}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {authMethod === 'pin' ? (
+            <InputField
+              label={t.auth.pinLabel}
+              placeholder={t.auth.pinPlaceholder}
+              value={pin}
+              onChangeText={(text) => {
+                setPin(normalizeDigits(text).slice(0, 6));
+                if (error) setError(null);
+              }}
+              keyboardType="number-pad"
+              maxLength={6}
+              leftIcon="lock-closed-outline"
+              isSecret
+              editable={!loading}
+            />
+          ) : null}
+        </>
       ) : null}
 
       {loading ? (
-        <LoadingIndicator message={t.balance.checkingMessage} />
+        <LoadingIndicator
+          message={
+            authMethod === 'biometric'
+              ? t.balance.biometricCheckingMessage
+              : t.balance.checkingMessage
+          }
+        />
       ) : (
         <View>
           {balanceRevealed && revealedAmount !== null ? (
@@ -249,9 +411,25 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
             </>
           ) : (
             <PrimaryButton
-              title={error || statusMessage ? t.common.retry : t.balance.revealButton}
-              iconName={error || statusMessage ? 'refresh-outline' : 'eye-outline'}
-              onPress={() => void handleRevealBalance()}
+              title={
+                authMethod === 'biometric'
+                  ? t.biometrics.payWithBiometricsBtn
+                  : error || statusMessage
+                    ? t.common.retry
+                    : t.balance.revealButton
+              }
+              iconName={
+                authMethod === 'biometric'
+                  ? 'finger-print-outline'
+                  : error || statusMessage
+                    ? 'refresh-outline'
+                    : 'eye-outline'
+              }
+              onPress={() =>
+                void (authMethod === 'biometric'
+                  ? handleRevealWithBiometrics()
+                  : handleRevealBalance())
+              }
               variant="secondary"
               style={styles.buttonGap}
             />
@@ -370,5 +548,37 @@ const styles = StyleSheet.create({
   },
   buttonGap: {
     marginBottom: SPACING.sm,
+  },
+  authToggleRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
+  authToggleBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: RADII.md,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: SPACING.sm,
+  },
+  authToggleBtnActive: {
+    backgroundColor: COLORS.primary,
+  },
+  authToggleBtnDisabled: {
+    opacity: 0.55,
+  },
+  authToggleText: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primary,
+    fontWeight: '700',
+  },
+  authToggleTextActive: {
+    color: COLORS.textOnPrimary,
   },
 });

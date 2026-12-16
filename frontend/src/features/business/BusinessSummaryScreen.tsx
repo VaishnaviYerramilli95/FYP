@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  BankLogo,
   ErrorMessage,
   LoadingIndicator,
   PrimaryButton,
@@ -260,8 +261,13 @@ export const BusinessSummaryScreen: React.FC<
         <Text style={styles.subtitle}>{t.business.subtitle}</Text>
         {activeAccount ? (
           <View style={styles.accountPill}>
+            <BankLogo
+              bankId={activeAccount.bankId}
+              bankName={activeAccount.bankName || activeAccount.displayName}
+              size={22}
+            />
             <Text style={styles.accountPillText}>
-              {activeAccount.displayName} • {activeAccount.maskedAccountNumber}
+              {activeAccount.bankName || activeAccount.displayName} • {activeAccount.maskedAccountNumber}
             </Text>
           </View>
         ) : null}
@@ -421,13 +427,6 @@ export const BusinessSummaryScreen: React.FC<
                   </View>
                 </View>
 
-                <View style={styles.balanceStrip}>
-                  <Text style={styles.balanceLabel}>{t.business.currentBalance}</Text>
-                  <Text style={styles.balanceValue}>
-                    {formatCurrencyINR(summary.current_balance)}
-                  </Text>
-                </View>
-
                 <Text style={styles.noteText}>{t.business.failedExcludedNote}</Text>
                 {!isDailyScope ? (
                   <Text style={styles.noteText}>{t.business.allTimeFootnote}</Text>
@@ -517,6 +516,11 @@ export const BusinessSummaryScreen: React.FC<
                           {tx.description || t.business.missingDescriptionFallback}
                         </Text>
                         <Text style={styles.txMeta}>
+                          {isIncoming
+                            ? `${t.history.fromLabel}: ${tx.sender_name || t.qr.notAvailableValue}`
+                            : `${t.history.toLabel}: ${tx.receiver_name || tx.receiver_upi_id || t.qr.notAvailableValue}`}
+                        </Text>
+                        <Text style={styles.txMeta}>
                           {t.business.transactionIdLabel}: {tx.transaction_id} •{' '}
                           {t.business.typeLabel}: {tx.transaction_type}
                         </Text>
@@ -574,6 +578,9 @@ const styles = StyleSheet.create({
     marginTop: SPACING.xs,
   },
   accountPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     marginTop: SPACING.sm,
     backgroundColor: COLORS.primaryLight,
     borderRadius: RADII.full,

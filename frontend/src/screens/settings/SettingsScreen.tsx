@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   ErrorMessage,
@@ -14,6 +15,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import {
   BiometricCapability,
   getBiometricCapability,
+  getBiometricCredential,
 } from '../../services/biometrics';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
@@ -34,30 +36,39 @@ export const SettingsScreen: React.FC<AppScreenProps<'Settings'>> = ({
   const { language, setLanguage, t } = useLanguage();
 
   const [capability, setCapability] = useState<BiometricCapability | null>(null);
+  const [hasLocalToken, setHasLocalToken] = useState(false);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [bioLoading, setBioLoading] = useState(false);
   const [bioError, setBioError] = useState<string | null>(null);
   const [bioSuccess, setBioSuccess] = useState<string | null>(null);
 
-  const biometricEnabled = Boolean(
-    profile?.biometric_enabled ?? session?.biometricEnabled
-  );
   const canUseBiometrics = Boolean(
     capability?.available && capability?.enrolled && !capability?.isWeb
   );
+  const biometricEnabled = Boolean(
+    (profile?.biometric_enabled ?? session?.biometricEnabled) &&
+      canUseBiometrics &&
+      hasLocalToken
+  );
 
-  useEffect(() => {
-    let active = true;
-    void getBiometricCapability().then((cap) => {
-      if (active) {
-        setCapability(cap);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void Promise.all([
+        getBiometricCapability(),
+        getBiometricCredential(),
+      ]).then(([cap, cred]) => {
+        if (active) {
+          setCapability(cap);
+          setHasLocalToken(Boolean(cred));
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
 
   const handleEnableBiometrics = async () => {
     if (bioLoading) {
@@ -81,6 +92,7 @@ export const SettingsScreen: React.FC<AppScreenProps<'Settings'>> = ({
         setBioError(res.errorMessage || t.biometrics.cancelledOrFailed);
         return;
       }
+      setHasLocalToken(true);
       setPinModalOpen(false);
       setBioSuccess(t.biometrics.enrollSuccess);
     } finally {
@@ -101,6 +113,7 @@ export const SettingsScreen: React.FC<AppScreenProps<'Settings'>> = ({
         setBioError(res.errorMessage || t.common.unexpectedError);
         return;
       }
+      setHasLocalToken(false);
       setBioSuccess(t.biometrics.disableSuccess);
     } finally {
       setBioLoading(false);

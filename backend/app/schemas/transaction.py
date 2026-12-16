@@ -39,10 +39,13 @@ class RecipientLookupRequest(BaseModel):
 
 class RecipientLookupResponse(BaseModel):
     found: bool
-    full_name: str
+    recipient_type: Literal["swarpay_registered", "external_upi", "unregistered"] = (
+        "swarpay_registered"
+    )
+    full_name: Optional[str] = None
     phone: Optional[str] = None
     upi_id: Optional[str] = None
-    email: Optional[str] = None
+    message: Optional[str] = None
 
 
 class TransactionCreate(BaseModel):

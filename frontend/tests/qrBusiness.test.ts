@@ -287,7 +287,6 @@ const summaryPayload = {
   income_transactions: 2,
   expense_transactions: 1,
   transaction_count: 3,
-  current_balance: '12000.00',
 };
 
 const speechEn = buildBusinessSummarySpeech(summaryPayload, 'en');
@@ -295,12 +294,27 @@ assert.ok(speechEn.includes('Sri Sai Kirana'));
 assert.ok(speechEn.includes('5000 rupees'));
 assert.ok(speechEn.includes('1500 rupees'));
 assert.ok(speechEn.includes('3500 rupees'));
+assert.equal(speechEn.includes('12000'), false);
 
 const speechTe = buildBusinessSummarySpeech(summaryPayload, 'te');
 assert.ok(speechTe.includes('Sri Sai Kirana'));
 assert.ok(speechTe.includes('5000 రూపాయలు'));
 assert.ok(speechTe.includes('1500 రూపాయలు'));
 assert.ok(speechTe.includes('3500 రూపాయలు'));
+assert.equal(speechTe.includes('12000'), false);
+
+const externalPhonePe = parsePaymentQrPayload(
+  'upi://pay?pa=friend@ybl&pn=Friend&cu=INR'
+);
+assert.equal(externalPhonePe.valid, true);
+if (externalPhonePe.valid) {
+  assert.equal(externalPhonePe.recipient.upiId, 'friend@ybl');
+  assert.equal(externalPhonePe.recipient.providerHint, 'PhonePe');
+  assert.equal(
+    classifyScannedQrAccount(externalPhonePe.recipient, ownAccounts).accountTypeStatus,
+    'unknown'
+  );
+}
 
 const qIncomeEn = matchVoiceIntent("What is today's business income?");
 assert.equal(qIncomeEn.intent, 'BUSINESS_SUMMARY');

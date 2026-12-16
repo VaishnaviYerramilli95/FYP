@@ -20,11 +20,26 @@ function getLocaleCode(language: AppLanguage): string {
   return language === 'te' ? 'te-IN' : 'en-IN';
 }
 
+function matchesLocalePrefix(
+  langRaw: string | undefined,
+  nameRaw: string | undefined,
+  language: AppLanguage
+): boolean {
+  const prefix = language === 'te' ? 'te' : 'en';
+  const langNorm = (langRaw || '').trim().toLowerCase().replace(/_/g, '-');
+  const nameNorm = (nameRaw || '').trim().toLowerCase();
+  if (langNorm.startsWith(prefix)) {
+    return true;
+  }
+  if (language === 'te') {
+    return langNorm.startsWith('tel') || nameNorm.includes('telugu');
+  }
+  return langNorm.startsWith('eng') || nameNorm.includes('english');
+}
+
 export async function checkTtsAvailability(
   language: AppLanguage
 ): Promise<TtsAvailability> {
-  const prefix = language === 'te' ? 'te' : 'en';
-
   if (
     Platform.OS === 'web' &&
     typeof window !== 'undefined' &&
@@ -33,7 +48,7 @@ export async function checkTtsAvailability(
     try {
       const voices = window.speechSynthesis.getVoices() || [];
       const matching = voices.find((v) =>
-        v.lang.toLowerCase().startsWith(prefix)
+        matchesLocalePrefix(v.lang, v.name, language)
       );
       return {
         available: true,
@@ -53,7 +68,7 @@ export async function checkTtsAvailability(
   try {
     const voices = await Speech.getAvailableVoicesAsync();
     const matching = voices.find((v) =>
-      (v.language || '').toLowerCase().startsWith(prefix)
+      matchesLocalePrefix(v.language, v.name, language)
     );
     return {
       available: true,
@@ -141,9 +156,8 @@ export async function speakText(
       utterance.lang = locale;
       utterance.rate = 0.92;
       const voices = window.speechSynthesis.getVoices() || [];
-      const prefix = language === 'te' ? 'te' : 'en';
       const preferred = voices.find((v) =>
-        v.lang.toLowerCase().startsWith(prefix)
+        matchesLocalePrefix(v.lang, v.name, language)
       );
       if (preferred) {
         utterance.voice = preferred;

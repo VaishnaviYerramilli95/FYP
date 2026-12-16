@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   Modal,
@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import * as Contacts from 'expo-contacts';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -38,6 +39,7 @@ import { formatAmountForSpeech } from '../../services/speech';
 import { ApiError, AppScreenProps, SendMoneyRequest } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
+  buildTransferSuccessSpeech,
   formatCurrencyINR,
   normalizeDigits,
   validateMobileNumber,
@@ -66,7 +68,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   route,
 }) => {
   const { isAuthenticated, isDemoPreview } = useAuth();
-  const { activeAccount, refreshAccounts } = useBankAccounts();
+  const { activeAccount } = useBankAccounts();
   const { language, t, speak } = useLanguage();
   const params = route.params;
 
@@ -86,23 +88,34 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   );
   const [biometricPayAvailable, setBiometricPayAvailable] = useState(false);
   const [authMethod, setAuthMethod] = useState<'pin' | 'biometric'>('pin');
+  const [recipientKind, setRecipientKind] = useState<
+    'swarpay_registered' | 'external_upi' | null
+  >(null);
 
-  useEffect(() => {
-    let active = true;
-    async function checkBiometricPay() {
-      const [capability, stored] = await Promise.all([
-        getBiometricCapability(),
-        getBiometricCredential(),
-      ]);
-      if (active && capability.available && capability.enrolled && stored) {
-        setBiometricPayAvailable(true);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      async function checkBiometricPay() {
+        const [capability, stored] = await Promise.all([
+          getBiometricCapability(),
+          getBiometricCredential(),
+        ]);
+        if (active) {
+          const ready = Boolean(
+            capability.available && capability.enrolled && !capability.isWeb && stored
+          );
+          setBiometricPayAvailable(ready);
+          if (!ready) {
+            setAuthMethod('pin');
+          }
+        }
       }
-    }
-    void checkBiometricPay();
-    return () => {
-      active = false;
-    };
-  }, []);
+      void checkBiometricPay();
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
   const [verifiedRecipientName, setVerifiedRecipientName] = useState<string | null>(
     params?.recipientName || null
   );
@@ -136,6 +149,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     setDescription(params.note || '');
     setPin('');
     setReviewStep(false);
+    setRecipientKind(null);
     setError(null);
     setSuccessMessage(null);
     idempotencyKeyRef.current = generateUuidV4();
@@ -247,13 +261,16 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
             ? { upi_id: recipientUpi.trim() }
             : { phone: recipientMobile.trim() }
         );
-        if (lookup.found) {
-          setVerifiedRecipientName(lookup.full_name);
+        if (lookup.found && lookup.recipient_type === 'swarpay_registered') {
+          setVerifiedRecipientName(lookup.full_name || null);
+          setRecipientKind('swarpay_registered');
+        } else if (!lookup.found && lookup.recipient_type === 'external_upi') {
+          setRecipientKind('external_upi');
         }
       } catch (err) {
         const apiErr = err as ApiError;
-        if (apiErr.status === 404 && !apiErr.message.includes('Not Found')) {
-          setError(apiErr.message);
+        if (apiErr.status === 404) {
+          setError(apiErr.message || t.sendMoney.unverifiedRecipientError);
           return;
         }
       }
@@ -263,6 +280,39 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     void speak(buildReviewSpeech());
   };
 
+  const handlePaymentSuccessResponse = (response: {
+    transaction_id: string;
+    amount: string;
+    already_processed?: boolean;
+    receiver_name?: string | null;
+  }) => {
+    if (response.already_processed) {
+      const replayText = `${t.sendMoney.alreadyProcessedNotice} (${t.history.referenceLabel}: ${response.transaction_id})`;
+      setSuccessMessage(replayText);
+      void speak(t.sendMoney.alreadyProcessedNotice);
+    } else {
+      const recipientLabel =
+        (response.receiver_name || '').trim() ||
+        verifiedRecipientName ||
+        selectedContactName ||
+        (method === 'upi' ? recipientUpi.trim() : recipientMobile.trim());
+      const spokenConfirmation = buildTransferSuccessSpeech(
+        recipientLabel,
+        response.amount,
+        language
+      );
+      setSuccessMessage(
+        `${spokenConfirmation} (${t.history.referenceLabel}: ${response.transaction_id})`
+      );
+      void speak(spokenConfirmation);
+    }
+    setAmount('');
+    setDescription('');
+    setRecipientKind(null);
+    setReviewStep(false);
+    resetIdempotencyKey();
+  };
+
   const handleBiometricPay = async () => {
     if (submitting) {
       return;
@@ -270,6 +320,11 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
 
     setError(null);
     setSuccessMessage(null);
+
+    if (recipientKind === 'external_upi') {
+      setError(t.sendMoney.externalUpiBlockedSubmit);
+      return;
+    }
 
     if (isDemoPreview || !isAuthenticated) {
       setError(t.sendMoney.demoBlockedError);
@@ -317,15 +372,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       }
 
       const response = await transactionService.sendMoney(payload);
-      await refreshAccounts();
-
-      const confirmation = `${response.message}. ${t.history.referenceLabel}: ${response.transaction_id} • ${formatCurrencyINR(response.amount)}`;
-      setSuccessMessage(confirmation);
-      void speak(confirmation);
-      setAmount('');
-      setDescription('');
-      setReviewStep(false);
-      resetIdempotencyKey();
+      handlePaymentSuccessResponse(response);
     } catch (err) {
       const apiErr = err as ApiError;
       setError(apiErr.message || t.sendMoney.transferFailedError);
@@ -341,6 +388,11 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
 
     setError(null);
     setSuccessMessage(null);
+
+    if (recipientKind === 'external_upi') {
+      setError(t.sendMoney.externalUpiBlockedSubmit);
+      return;
+    }
 
     const pinError = validatePin(pin, t.validation);
     if (pinError) {
@@ -372,15 +424,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         }
       } catch (err) {
         const pinApiErr = err as ApiError;
-        if (
-          pinApiErr.status === 404 ||
-          pinApiErr.status === 405 ||
-          pinApiErr.status === 501
-        ) {
-          setError(t.sendMoney.pinVerificationPendingError);
-          return;
-        }
-        setError(pinApiErr.message || t.sendMoney.transferFailedError);
+        setError(pinApiErr.message || t.sendMoney.pinVerificationPendingError);
         return;
       }
 
@@ -400,15 +444,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       }
 
       const response = await transactionService.sendMoney(payload);
-      await refreshAccounts();
-
-      const confirmation = `${response.message}. ${t.history.referenceLabel}: ${response.transaction_id} • ${formatCurrencyINR(response.amount)}`;
-      setSuccessMessage(confirmation);
-      void speak(confirmation);
-      setAmount('');
-      setDescription('');
-      setReviewStep(false);
-      resetIdempotencyKey();
+      handlePaymentSuccessResponse(response);
     } catch (err) {
       const apiErr = err as ApiError;
       setError(apiErr.message || t.sendMoney.transferFailedError);
@@ -445,18 +481,20 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
               <Text style={styles.senderAccountName}>
                 {activeAccount.bankName || activeAccount.displayName} ({activeAccount.maskedAccountNumber})
               </Text>
-              {activeAccount.balance !== undefined ? (
-                <Text style={styles.senderAccountBalance}>
-                  {t.home.availableBalanceLabel}: {formatCurrencyINR(activeAccount.balance)}
-                </Text>
-              ) : null}
             </View>
           </View>
         ) : null}
-        <ErrorMessage variant="warning" message={t.sendMoney.simulatedUpiBanner} />
-        <ErrorMessage variant="warning" message={missingRecipientHint} />
-        <ErrorMessage variant="warning" message={missingAmountHint} />
         <Text style={styles.subtitle}>{t.sendMoney.backendLimitNote}</Text>
+        {missingRecipientHint ? (
+          <View style={styles.hintBanner}>
+            <Text style={styles.hintBannerText}>{missingRecipientHint}</Text>
+          </View>
+        ) : null}
+        {missingAmountHint ? (
+          <View style={styles.hintBanner}>
+            <Text style={styles.hintBannerText}>{missingAmountHint}</Text>
+          </View>
+        ) : null}
 
         <VoiceActionButton
           mode="speak"
@@ -564,6 +602,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onChangeText={(text) => {
                   setRecipientMobile(normalizeDigits(text).slice(0, 10));
                   setVerifiedRecipientName(null);
+                  setRecipientKind(null);
                   resetIdempotencyKey();
                 }}
                 keyboardType="phone-pad"
@@ -600,6 +639,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 onChangeText={(text) => {
                   setRecipientUpi(text);
                   setVerifiedRecipientName(null);
+                  setRecipientKind(null);
                   resetIdempotencyKey();
                 }}
                 autoCapitalize="none"
@@ -695,6 +735,16 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
               <Text style={styles.reviewTitle}>
                 {t.sendMoney.reviewCardTitle}
               </Text>
+              {activeAccount ? (
+                <View style={styles.reviewRow}>
+                  <Text style={styles.reviewLabel}>
+                    {t.sendMoney.sourceAccountLabel}
+                  </Text>
+                  <Text style={styles.reviewValue}>
+                    {`${activeAccount.bankName || activeAccount.displayName} (${activeAccount.maskedAccountNumber})`}
+                  </Text>
+                </View>
+              ) : null}
               <View style={styles.reviewRow}>
                 <Text style={styles.reviewLabel}>
                   {t.sendMoney.recipientSummaryLabel}
@@ -725,10 +775,21 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
                 style={styles.reviewVoiceBtn}
               />
 
-              <Text style={styles.pinPendingNote}>
-                {t.sendMoney.pinPendingNote}
+              <Text style={styles.disclosureNote}>
+                {t.sendMoney.simulatedUpiBanner}
               </Text>
             </View>
+
+            {recipientKind === 'external_upi' ? (
+              <View style={styles.externalNoticeBox}>
+                <Text style={styles.externalNoticeTitle}>
+                  {t.sendMoney.externalUpiBadge}
+                </Text>
+                <Text style={styles.externalNoticeBody}>
+                  {t.sendMoney.externalUpiNotice}
+                </Text>
+              </View>
+            ) : null}
 
             <Text style={styles.methodLabel}>{t.biometrics.authMethodLabel}</Text>
             <View style={styles.authToggleRow}>
@@ -946,11 +1007,17 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
     fontWeight: '700',
   },
-  senderAccountBalance: {
+  hintBanner: {
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADII.md,
+    padding: SPACING.sm,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    marginBottom: SPACING.sm,
+  },
+  hintBannerText: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.secondaryDark,
-    fontWeight: '700',
-    marginTop: 2,
+    color: COLORS.primaryDark,
   },
   authToggleRow: {
     flexDirection: 'row',
@@ -1058,10 +1125,28 @@ const styles = StyleSheet.create({
   reviewVoiceBtn: {
     marginTop: SPACING.md,
   },
-  pinPendingNote: {
+  disclosureNote: {
     ...TYPOGRAPHY.caption,
-    color: COLORS.warning,
+    color: COLORS.textSecondary,
     marginTop: SPACING.sm,
+  },
+  externalNoticeBox: {
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  externalNoticeTitle: {
+    ...TYPOGRAPHY.subheading,
+    fontSize: 15,
+    color: COLORS.primaryDark,
+    marginBottom: 4,
+  },
+  externalNoticeBody: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.primaryDark,
   },
   buttonGap: {
     marginBottom: SPACING.sm,

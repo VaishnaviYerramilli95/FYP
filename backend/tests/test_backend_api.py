@@ -272,7 +272,7 @@ def test_registration_login_and_pin_security(api_env):
 
     me_resp = client.get("/users/me", headers=headers)
     assert me_resp.status_code == 200
-    assert me_resp.json()["user"]["balance"] == "25000.00"
+    assert "balance" not in me_resp.json()["user"]
     assert "email" not in me_resp.json()["user"]
 
     assert (
@@ -327,14 +327,14 @@ def test_multi_account_crud_and_ownership(api_env):
     assert biz_acc["bank_id"] == "icici"
     assert biz_acc["bank_name"] == "ICICI Bank"
     assert biz_acc["account_holder_name"] == "Ramesh Trade"
-    assert biz_acc["balance"] == "50000.00"
+    assert "balance" not in biz_acc
     assert biz_acc["masked_account_number"] == "•••• 9999"
     assert biz_acc["is_active"] is True
 
     accs = client.get("/bank-accounts", headers=headers_u1).json()["accounts"]
     assert len(accs) == 2
     personal_acc = next(a for a in accs if a["account_type"] == "savings")
-    assert personal_acc["balance"] == "25000.00"
+    assert "balance" not in personal_acc
 
     sel = client.patch(f"/bank-accounts/{personal_acc['id']}/select", headers=headers_u1)
     assert sel.status_code == 200
@@ -444,9 +444,16 @@ def test_transfers_lookup_idempotency_and_history(api_env):
         ).json()["full_name"]
         == "Receiver"
     )
+    ext_lookup = client.post(
+        "/transactions/lookup", json={"upi_id": "missing@ybl"}, headers=headers_sender
+    )
+    assert ext_lookup.status_code == 200
+    assert ext_lookup.json()["found"] is False
+    assert ext_lookup.json()["recipient_type"] == "external_upi"
+    assert ext_lookup.json()["upi_id"] == "missing@ybl"
     assert (
         client.post(
-            "/transactions/lookup", json={"upi_id": "missing@swarpay"}, headers=headers_sender
+            "/transactions/lookup", json={"phone": "9999988888"}, headers=headers_sender
         ).status_code
         == 404
     )
@@ -522,6 +529,9 @@ def test_transfers_lookup_idempotency_and_history(api_env):
         headers=headers_sender,
     )
     assert t1.status_code == 200
+    assert t1.json()["already_processed"] is False
+    assert t1.json()["sender_name"] == "Sender"
+    assert t1.json()["receiver_name"] == "Receiver"
     tx1_id = t1.json()["transaction_id"]
 
     replay = client.post(
@@ -538,6 +548,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     )
     assert replay.status_code == 200
     assert replay.json()["transaction_id"] == tx1_id
+    assert replay.json()["already_processed"] is True
 
     conflict = client.post(
         "/transactions/send",
@@ -587,7 +598,19 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     hist = client.get("/transactions/history", headers=headers_sender).json()
     assert hist["total"] == 2
     assert hist["transactions"][0]["amount"] == "500.00"
+    assert hist["transactions"][0]["sender_name"] == "Sender"
+    assert hist["transactions"][0]["receiver_name"] == "Receiver"
+    assert hist["transactions"][0]["direction"] == "outgoing"
     assert hist["transactions"][1]["amount"] == "1000.00"
+    assert "sender_email" not in hist["transactions"][0]
+    assert "receiver_email" not in hist["transactions"][0]
+
+    recv_hist = client.get(
+        f"/transactions/history?account_id={recv_acc_id}", headers=headers_receiver
+    ).json()
+    assert recv_hist["transactions"][0]["direction"] == "incoming"
+    assert recv_hist["transactions"][0]["sender_name"] == "Sender"
+    assert recv_hist["transactions"][0]["receiver_name"] == "Receiver"
 
     assert client.get(f"/transactions/{tx1_id}", headers=headers_receiver).status_code == 200
     assert client.get(f"/transactions/{tx1_id}", headers=headers_third).status_code == 404
@@ -1005,13 +1028,29 @@ def test_opening_balances_and_persistence(api_env):
         headers=headers,
     )
     assert add_cur.status_code == 201
-    assert add_cur.json()["balance"] == "50000.00"
+    assert "balance" not in add_cur.json()
 
     accs = client.get("/bank-accounts", headers=headers).json()["accounts"]
     sav_acc = next(a for a in accs if a["account_type"] == "savings")
     cur_acc = next(a for a in accs if a["account_type"] == "current")
-    assert sav_acc["balance"] == "25000.00"
-    assert cur_acc["balance"] == "50000.00"
+    assert "balance" not in sav_acc
+    assert "balance" not in cur_acc
+    assert (
+        client.post(
+            "/accounts/balance",
+            json={"account_id": sav_acc["id"], "pin": "1234"},
+            headers=headers,
+        ).json()["balance"]
+        == "25000.00"
+    )
+    assert (
+        client.post(
+            "/accounts/balance",
+            json={"account_id": cur_acc["id"], "pin": "1234"},
+            headers=headers,
+        ).json()["balance"]
+        == "50000.00"
+    )
 
     fake_db["bank_accounts"].update_one(
         {"_id": ObjectId(sav_acc["id"])},
@@ -1134,9 +1173,26 @@ def test_biometric_enrollment_login_and_payment_authorization(api_env):
     assert good_pay.status_code == 200
     assert good_pay.json()["status"] == "completed"
 
-    sender_bal = client.get("/bank-accounts", headers=bio_headers).json()["accounts"][0]["balance"]
-    recv_bal = client.get("/bank-accounts", headers=recv_headers).json()["accounts"][0]["balance"]
-    assert sender_bal == "24500.00"
+    bad_bio_bal = client.post(
+        "/accounts/balance",
+        json={"auth_method": "biometric", "biometric_token": "wrong_biometric_secret_token"},
+        headers=bio_headers,
+    )
+    assert bad_bio_bal.status_code == 403
+
+    good_bio_bal = client.post(
+        "/accounts/balance",
+        json={"auth_method": "biometric", "biometric_token": bio_token},
+        headers=bio_headers,
+    )
+    assert good_bio_bal.status_code == 200
+    assert good_bio_bal.json()["balance"] == "24500.00"
+
+    recv_bal = client.post(
+        "/accounts/balance",
+        json={"pin": "1357"},
+        headers=recv_headers,
+    ).json()["balance"]
     assert recv_bal == "25500.00"
 
     disable = client.post("/users/biometric/disable", headers=bio_headers)

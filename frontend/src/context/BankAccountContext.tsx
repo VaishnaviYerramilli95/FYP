@@ -26,11 +26,6 @@ export function maskAccountNumber(rawNumber: string): string {
   return `•••• ${tail}`;
 }
 
-export function generateSimulatedAccountNumber(): string {
-  const suffix = String(Math.floor(1000 + Math.random() * 9000));
-  return `99001100${suffix}`;
-}
-
 function normalizeAccountType(raw?: string | null): AccountType {
   const lower = String(raw || '').trim().toLowerCase();
   return lower === 'current' || lower === 'business' ? 'current' : 'savings';
@@ -51,7 +46,6 @@ function mapBackendAccount(
     accountType: normalizeAccountType(item.account_type),
     maskedAccountNumber: item.masked_account_number,
     upiId: item.upi_id ?? undefined,
-    balance: item.balance,
     isSimulated: true,
     createdAt: item.created_at || new Date().toISOString(),
   };

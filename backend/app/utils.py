@@ -130,7 +130,7 @@ def resolve_owned_bank_account(
         )
     return doc
 
-def serialize_bank_account(doc: dict) -> dict:
+def serialize_bank_account(doc: dict, include_balance: bool = False) -> dict:
     created_at = doc.get("created_at")
     if isinstance(created_at, datetime):
         created_iso = to_utc_datetime(created_at).isoformat()
@@ -138,7 +138,7 @@ def serialize_bank_account(doc: dict) -> dict:
         created_iso = str(created_at or datetime.now(timezone.utc).isoformat())
 
     bank_name = doc.get("bank_name") or doc.get("display_name") or "Account"
-    return {
+    payload = {
         "id": str(doc.get("_id") or doc.get("id")),
         "display_name": doc.get("display_name") or bank_name,
         "account_type": normalize_account_type(doc.get("account_type")),
@@ -148,12 +148,16 @@ def serialize_bank_account(doc: dict) -> dict:
         "masked_account_number": doc.get("masked_account_number", "•••• 0000"),
         "upi_id": doc.get("upi_id"),
         "is_active": bool(doc.get("is_active", False)),
-        "balance": format_money(doc.get("balance")),
         "created_at": created_iso,
     }
+    if include_balance:
+        payload["balance"] = format_money(doc.get("balance"))
+    return payload
 
 def serialize_transaction(
-    record: dict, viewer_user_id: Optional[Any] = None
+    record: dict,
+    viewer_user_id: Optional[Any] = None,
+    viewer_account_id: Optional[Any] = None,
 ) -> dict:
     created_utc = to_utc_datetime(record.get("created_at"))
     created_iso = (
@@ -166,18 +170,22 @@ def serialize_transaction(
     )
 
     direction = record.get("direction")
-    if direction not in ("incoming", "outgoing") and viewer_user_id is not None:
-        if str(record.get("sender_id", "")) == str(viewer_user_id):
-            direction = "outgoing"
-        elif str(record.get("receiver_id", "")) == str(viewer_user_id):
-            direction = "incoming"
+    if direction not in ("incoming", "outgoing"):
+        if viewer_account_id is not None:
+            if str(record.get("receiver_account_id", "")) == str(viewer_account_id):
+                direction = "incoming"
+            elif str(record.get("sender_account_id", "")) == str(viewer_account_id):
+                direction = "outgoing"
+        if direction not in ("incoming", "outgoing") and viewer_user_id is not None:
+            if str(record.get("sender_id", "")) == str(viewer_user_id):
+                direction = "outgoing"
+            elif str(record.get("receiver_id", "")) == str(viewer_user_id):
+                direction = "incoming"
 
     return {
         "transaction_id": str(record.get("_id") or record.get("transaction_id")),
         "transaction_type": record.get("transaction_type", "transfer"),
         "amount": format_money(record.get("amount")),
-        "sender_email": record.get("sender_email") or "",
-        "receiver_email": record.get("receiver_email") or "",
         "sender_name": record.get("sender_name"),
         "sender_phone": record.get("sender_phone"),
         "receiver_name": record.get("receiver_name"),

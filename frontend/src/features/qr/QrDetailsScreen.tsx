@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  ErrorMessage,
   PrimaryButton,
   ScreenContainer,
   VoiceActionButton,
@@ -10,7 +9,11 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { businessService, isApiConfigured } from '../../services/api';
+import {
+  businessService,
+  isApiConfigured,
+  transactionService,
+} from '../../services/api';
 import { formatAmountForSpeech } from '../../services/speech';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
@@ -30,12 +33,14 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
   const { language, t } = useLanguage();
   const [backendMatch, setBackendMatch] =
     useState<VerifiedBackendQrMatch | null>(null);
+  const [isExternalUpi, setIsExternalUpi] = useState(false);
 
   useEffect(() => {
     let active = true;
     const upiId = recipient.upiId?.trim();
     if (!upiId || !isAuthenticated || isDemoPreview || !isApiConfigured()) {
       setBackendMatch(null);
+      setIsExternalUpi(false);
       return;
     }
 
@@ -44,6 +49,7 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
     );
     if (locallyMatched) {
       setBackendMatch(null);
+      setIsExternalUpi(false);
       return;
     }
 
@@ -58,8 +64,18 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
             accountId: res.account_id ?? undefined,
             displayName: res.display_name ?? undefined,
           });
+          setIsExternalUpi(false);
         } else {
           setBackendMatch(null);
+          void transactionService
+            .lookupRecipient({ upi_id: upiId })
+            .then((lookupRes) => {
+              if (!active) return;
+              setIsExternalUpi(!lookupRes.found && lookupRes.recipient_type === 'external_upi');
+            })
+            .catch(() => {
+              if (active) setIsExternalUpi(false);
+            });
         }
       })
       .catch(() => {
@@ -228,7 +244,16 @@ export const QrDetailsScreen: React.FC<AppScreenProps<'QrDetails'>> = ({
         <Text style={styles.infoText}>{verificationExplanation}</Text>
       </View>
 
-      <ErrorMessage variant="warning" message={t.qr.privacyDisclosureNote} />
+      {isExternalUpi ? (
+        <View style={styles.infoBox}>
+          <Text style={styles.externalTitle}>{t.sendMoney.externalUpiBadge}</Text>
+          <Text style={styles.infoText}>{t.sendMoney.externalUpiNotice}</Text>
+        </View>
+      ) : null}
+
+      <View style={styles.infoBox}>
+        <Text style={styles.infoText}>{t.qr.privacyDisclosureNote}</Text>
+      </View>
 
       <PrimaryButton
         title={t.qr.sendMoneyAction}
@@ -381,6 +406,12 @@ const styles = StyleSheet.create({
   infoText: {
     ...TYPOGRAPHY.caption,
     color: COLORS.primaryDark,
+  },
+  externalTitle: {
+    ...TYPOGRAPHY.subheading,
+    fontSize: 15,
+    color: COLORS.primaryDark,
+    marginBottom: 4,
   },
   buttonGap: {
     marginBottom: SPACING.sm,

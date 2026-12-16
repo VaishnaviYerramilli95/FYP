@@ -165,12 +165,27 @@ def get_account_balance(
     current_user: dict = Depends(get_current_user),
     db: Any = Depends(get_db),
 ):
-    stored_hash = current_user.get("pin_hash")
-    if not verify_pin(payload.pin, stored_hash or ""):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Invalid PIN",
-        )
+    if payload.auth_method == "biometric":
+        if not current_user.get("biometric_enabled"):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Biometric authentication is not enabled for this account.",
+            )
+        biometric_hash = current_user.get("biometric_token_hash")
+        if not biometric_hash or not verify_pin(
+            payload.biometric_token or "", biometric_hash
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Biometric verification failed. Please use your UPI PIN.",
+            )
+    else:
+        stored_hash = current_user.get("pin_hash")
+        if not stored_hash or not verify_pin(payload.pin or "", stored_hash):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid PIN",
+            )
 
     target = resolve_owned_bank_account(db, current_user["_id"], payload.account_id)
 

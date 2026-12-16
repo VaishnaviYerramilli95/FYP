@@ -33,6 +33,7 @@ export interface TranslationDictionary {
     apiNotConfiguredError: string;
     serverUnreachableError: string;
     unexpectedError: string;
+    teluguTtsMissing: string;
   };
   welcome: {
     title: string;
@@ -76,7 +77,7 @@ export interface TranslationDictionary {
     accountTypeLabel: string;
     simulatedAccNumberLabel: string;
     simulatedAccNumberPlaceholder: string;
-    generateDemoAccountBtn: string;
+    speakLastFourBtn: string;
     mockUpiLabel: string;
     mockUpiPlaceholder: string;
     registerButton: string;
@@ -204,7 +205,7 @@ export interface TranslationDictionary {
     pendingMessage: string;
     demoOrAuthMessage: string;
     checkingMessage: string;
-    voicePending: string;
+    biometricCheckingMessage: string;
     noAccountSelectedError: string;
   };
   sendMoney: {
@@ -231,12 +232,12 @@ export interface TranslationDictionary {
     notePlaceholder: string;
     reviewButton: string;
     reviewCardTitle: string;
+    sourceAccountLabel: string;
     recipientSummaryLabel: string;
     amountSummaryLabel: string;
     noteSummaryLabel: string;
     defaultNote: string;
     pinConfirmLabel: string;
-    pinPendingNote: string;
     readDetailsAloud: string;
     confirmAndPayButton: string;
     editDetailsButton: string;
@@ -246,6 +247,11 @@ export interface TranslationDictionary {
     pinVerificationPendingError: string;
     transferFailedError: string;
     recipientVerifiedPrefix: string;
+    externalUpiBadge: string;
+    externalUpiNotice: string;
+    externalUpiBlockedSubmit: string;
+    alreadyProcessedNotice: string;
+    unverifiedRecipientError: string;
     voiceFieldPrompt: string;
   };
   history: {
@@ -286,7 +292,6 @@ export interface TranslationDictionary {
     allTimeExpenses: string;
     netBalance: string;
     transactionCount: string;
-    currentBalance: string;
     txnsSuffix: string;
     allTimeFootnote: string;
     refreshButton: string;
@@ -526,10 +531,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       voiceInputSoon:
         'Use the microphone button to speak, or type using your keyboard.',
       apiNotConfiguredError:
-        'Backend API URL is not configured (set EXPO_PUBLIC_API_BASE_URL in frontend/.env).',
+        'Service is temporarily unavailable. Please try again later.',
       serverUnreachableError:
-        'Unable to reach the SwarPay server. Please check your connection and backend server.',
-      unexpectedError: 'An unexpected error occurred. Please try again.',
+        'Unable to connect right now. Please try again.',
+      unexpectedError: 'Something went wrong. Please try again.',
+      teluguTtsMissing:
+        'Telugu voice output is not installed on this device. Install Telugu (India) under Android Text-to-Speech settings.',
     },
     welcome: {
       title: 'Welcome to SwarPay',
@@ -576,9 +583,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       accountNameLabel: 'Account Display Name',
       accountNamePlaceholder: 'e.g. My Savings or Kirana Shop',
       accountTypeLabel: 'Account Type',
-      simulatedAccNumberLabel: 'Account Identifier',
-      simulatedAccNumberPlaceholder: 'Enter 8–12 digit identifier',
-      generateDemoAccountBtn: 'Generate Account ID',
+      simulatedAccNumberLabel: 'Bank Account Identifier',
+      simulatedAccNumberPlaceholder: 'Enter 8–12 digit account identifier',
+      speakLastFourBtn: 'Hear Last 4 Digits',
       mockUpiLabel: 'UPI ID (Optional)',
       mockUpiPlaceholder: 'e.g. 9876543210@swarpay',
       registerButton: 'Create Account',
@@ -594,7 +601,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loginVoicePrompt:
         'Enter your ten digit mobile number and your secret four or six digit PIN, then tap Login.',
       registerVoicePrompt:
-        'Enter your full name, mobile number, and create a secret PIN. Then enter an account name and choose Personal or Business.',
+        'Enter your full name, mobile number, and secret PIN. Then select your bank, enter your account identifier, and choose Savings Account or Current Account.',
       showLabel: 'Show',
       hideLabel: 'Hide',
       loginFailedError: 'Login could not be completed. Please try again.',
@@ -615,7 +622,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       pinMismatch: 'PIN and Confirm PIN do not match.',
       accountNameRequired: 'Please enter a display name for the account.',
       simulatedAccRequired:
-        'Please enter or generate a simulated account identifier (at least 4 digits).',
+        'Please enter your bank account identifier (at least 4 digits).',
       invalidAmount: 'Enter a valid amount greater than zero.',
       invalidUpi: 'Enter a valid UPI ID (example: name@swarpay).',
     },
@@ -781,17 +788,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'Unable to verify your PIN and fetch the account balance right now.',
       demoOrAuthMessage:
         'Sign in with your account to view live balance.',
-      checkingMessage: 'Verifying PIN & fetching balance from SwarPay server...',
-      voicePending:
-        'Balance enquiry requires backend authentication and balance API integration.',
+      checkingMessage: 'Verifying PIN and fetching balance...',
+      biometricCheckingMessage: 'Verifying biometrics and fetching balance...',
       noAccountSelectedError: 'Please add or select an account first in Manage Accounts.',
     },
     sendMoney: {
       screenTitle: 'Send Money',
       simulatedUpiBanner:
-        'Simulated Academic Application — No real money is transferred.',
+        'Academic Demonstration: No real bank money is transferred.',
       backendLimitNote:
-        'Send money using Contacts, Mobile Number, or UPI ID. Review details and verify your PIN before confirming.',
+        'Send money using Contacts, Mobile Number, or UPI ID.',
       recipientMethodLabel: 'Choose Recipient Method',
       methodContacts: 'Contacts',
       methodMobile: 'Mobile',
@@ -800,7 +806,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       contactsDeniedError:
         'Contacts permission was denied. Please grant permission or enter the mobile number / UPI ID manually.',
       contactsUnavailableWeb:
-        'Phone contact picker is available on Android/iOS mobile devices. Please enter mobile number or UPI ID below.',
+        'Phone contact picker is available on mobile devices. Please enter mobile number or UPI ID below.',
       contactsEmpty: 'No contacts with phone numbers were found on this device.',
       chooseContactTitle: 'Select a Contact',
       selectedRecipientLabel: 'Selected Recipient',
@@ -814,26 +820,34 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       notePlaceholder: 'Payment note',
       reviewButton: 'Review Payment',
       reviewCardTitle: 'Review Payment Details',
+      sourceAccountLabel: 'Source Bank Account',
       recipientSummaryLabel: 'Recipient',
       amountSummaryLabel: 'Amount',
       noteSummaryLabel: 'Note',
       defaultNote: 'Payment',
       pinConfirmLabel: 'Enter UPI PIN to Confirm',
-      pinPendingNote:
-        'PIN is verified securely with the backend before transfer and is never stored or spoken aloud.',
       readDetailsAloud: 'Read Payment Details Aloud',
       confirmAndPayButton: 'Confirm & Pay',
       editDetailsButton: 'Edit Details',
       viewHistoryButton: 'View Transaction History',
-      processingMessage: 'Verifying PIN and processing transfer...',
+      processingMessage: 'Verifying authorization and processing payment...',
       demoBlockedError:
-        'Please sign in with an authenticated account to complete payments.',
+        'Please sign in with your account to complete payments.',
       pinVerificationPendingError:
-        'PIN verification is required before submitting a transfer.',
-      transferFailedError: 'Transfer could not be completed. Please try again.',
-      recipientVerifiedPrefix: 'Verified recipient',
+        'Authorization could not be verified. Please check your PIN and try again.',
+      transferFailedError: 'Unable to complete the payment right now. Please try again.',
+      recipientVerifiedPrefix: 'Verified SwarPay recipient',
+      externalUpiBadge: 'External UPI Recipient (Outside SwarPay)',
+      externalUpiNotice:
+        'This UPI ID belongs to an external UPI app and is not registered in SwarPay. Live external bank or NPCI transfers cannot be completed in this academic prototype.',
+      externalUpiBlockedSubmit:
+        'External UPI transfers cannot be completed in this academic prototype. Please use a SwarPay-registered recipient.',
+      alreadyProcessedNotice:
+        'This transaction was already processed earlier. No duplicate transfer was made.',
+      unverifiedRecipientError:
+        'We could not verify this recipient. Please check the mobile number or UPI ID.',
       voiceFieldPrompt:
-        'Choose recipient, enter amount and optional note. SwarPay will read back the summary before you enter your PIN.',
+        'Choose recipient, enter amount and optional note. SwarPay will read back the summary before confirmation.',
     },
     history: {
       screenTitle: 'Transaction History',
@@ -861,14 +875,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     business: {
       screenTitle: 'Business Summary',
       subtitle:
-        'Daily Income, Expenses & Net Balance for Active Business Account',
+        'Daily Income, Expenses & Net Activity for Active Current Account',
       demoNotice:
-        'Sign in with a Business account to view business summary details.',
+        'Sign in with a Current Account to view business summary details.',
       notBusinessNotice:
-        'Business Summary is available only when the currently selected account is a Business account.',
-      accessRestrictedTitle: 'Business Account Required',
+        'Business Summary is available only when the currently selected account is a Current Account.',
+      accessRestrictedTitle: 'Current Account Required',
       switchBusinessHint:
-        'Personal accounts cannot view Business Dashboard data. Switch to a Business account in Manage Accounts.',
+        'Savings Accounts do not show Business Summary. Switch to a Current Account in Manage Accounts.',
       openManageAccountsBtn: 'Switch / Manage Accounts',
       scopeBadgeDaily: 'Scope: Today’s Daily Summary (IST)',
       scopeBadge: 'Scope: Account Totals',
@@ -876,9 +890,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       dailyExpenses: 'Today’s Expenses',
       allTimeIncome: 'All-Time Income',
       allTimeExpenses: 'All-Time Expenses',
-      netBalance: 'Net Balance',
+      netBalance: 'Net Activity',
       transactionCount: 'Transactions Today',
-      currentBalance: 'Current Balance',
       txnsSuffix: 'txns',
       allTimeFootnote:
         'Note: Current backend returned all-time figures without a today-only summary_date. They are labelled accurately as all-time totals.',
@@ -973,7 +986,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       verificationMerchantMetadata:
         'Verified via UPI merchant category code (MCC) encoded in the QR.',
       verificationUnknownNote:
-        'Account type cannot be reliably verified from QR metadata alone. SwarPay never guesses Personal or Business from @handle alone.',
+        'Account type cannot be reliably verified from QR metadata alone. SwarPay never guesses Savings or Current from @handle alone.',
       privacyDisclosureNote:
         'Standard UPI QR codes do not contain bank account number, IFSC, bank name, or mobile number. Unverified fields are never invented.',
       sendMoneyAction: 'Send Money to this UPI ID',
@@ -983,7 +996,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     help: {
       screenTitle: 'Help & Support Chat',
       ruleBasedBadge:
-        'Rule-Based Guided Assistant (Offline FAQ Fallback — No external LLM key configured)',
+        'Guided Help Assistant (Offline FAQ)',
       welcomeMessage:
         'Hello! Ask me how to scan QR codes, send money, check balance, or manage your accounts.',
       inputPlaceholder: 'Type your question here...',
@@ -1022,9 +1035,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         },
         {
           id: 'accounts',
-          question: 'How do I switch between Personal and Business accounts?',
+          question: 'How do I switch between Savings and Current accounts?',
           answer:
-            'Open Manage Accounts from Home to add accounts or select which account is active. Business Summary appears whenever a Business account is selected.',
+            'Open Manage Accounts from Home to add accounts or select which account is active. Business Summary appears whenever a Current Account is selected.',
           route: 'ManageAccounts',
           actionLabel: 'Open Manage Accounts',
         },
@@ -1197,10 +1210,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       voiceInputSoon:
         'వాయిస్‌తో మాట్లాడటానికి మైక్రోఫోన్ బటన్ నొక్కండి, లేదా కీబోర్డ్ ద్వారా టైప్ చేయండి.',
       apiNotConfiguredError:
-        'బ్యాకెండ్ API URL సెట్ చేయబడలేదు (frontend/.env లో EXPO_PUBLIC_API_BASE_URL ఇవ్వండి).',
+        'సేవ తాత్కాలికంగా అందుబాటులో లేదు. దయచేసి కొద్దిసేపటి తర్వాత ప్రయత్నించండి.',
       serverUnreachableError:
-        'స్వర్‌పే సర్వర్‌ను చేరుకోలేకపోయాము. మీ ఇంటర్నెట్ మరియు బ్యాకెండ్ సర్వర్‌ను తనిఖీ చేయండి.',
-      unexpectedError: 'అనుకోని లోపం ఏర్పడింది. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+        'ప్రస్తుతం కనెక్ట్ కాలేకపోయాము. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      unexpectedError: 'ఏదో లోపం జరిగింది. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      teluguTtsMissing:
+        'ఈ పరికరంలో తెలుగు వాయిస్ ప్యాక్ లేదు. దయచేసి Android Text-to-Speech సెట్టింగ్స్‌లో తెలుగు (India) ఇన్‌స్టాల్ చేయండి.',
     },
     welcome: {
       title: 'స్వర్‌పేకు స్వాగతం',
@@ -1247,9 +1262,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       accountNameLabel: 'ఖాతా పేరు',
       accountNamePlaceholder: 'ఉదా: నా పొదుపు ఖాతా లేదా కిరాణా షాప్',
       accountTypeLabel: 'ఖాతా రకం',
-      simulatedAccNumberLabel: 'ఖాతా గుర్తింపు నంబర్',
-      simulatedAccNumberPlaceholder: '8–12 అంకెల నంబర్ నమోదు చేయండి',
-      generateDemoAccountBtn: 'ఖాతా ID తయారు చేయండి',
+      simulatedAccNumberLabel: 'బ్యాంకు ఖాతా గుర్తింపు నంబర్',
+      simulatedAccNumberPlaceholder: '8–12 అంకెల ఖాతా నంబర్ నమోదు చేయండి',
+      speakLastFourBtn: 'చివరి 4 అంకెలు వినండి',
       mockUpiLabel: 'UPI ID (ఐచ్ఛికం)',
       mockUpiPlaceholder: 'ఉదా: 9876543210@swarpay',
       registerButton: 'ఖాతా సృష్టించండి',
@@ -1265,7 +1280,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loginVoicePrompt:
         'మీ పది అంకెల మొబైల్ నంబర్ మరియు నాలుగు లేదా ఆరు అంకెల పిన్ నమోదు చేసి లాగిన్ నొక్కండి.',
       registerVoicePrompt:
-        'మీ పూర్తి పేరు, మొబైల్ నంబర్, పిన్ మరియు మొదటి బ్యాంకు ఖాతా వివరాలు నమోదు చేయండి.',
+        'మీ పూర్తి పేరు, మొబైల్ నంబర్ మరియు పిన్ నమోదు చేయండి. తర్వాత మీ బ్యాంకును ఎంచుకుని, ఖాతా నంబర్ మరియు పొదుపు లేదా కరెంట్ ఖాతా రకం ఎంచుకోండి.',
       showLabel: 'చూపించు',
       hideLabel: 'దాచు',
       loginFailedError: 'లాగిన్ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
@@ -1286,7 +1301,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       pinMismatch: 'పిన్ మరియు నిర్ధారణ పిన్ సరిపోలలేదు.',
       accountNameRequired: 'దయచేసి ఖాతా పేరు నమోదు చేయండి.',
       simulatedAccRequired:
-        'కనీసం 4 అంకెల డెమో ఖాతా నంబర్ నమోదు చేయండి లేదా తయారు చేయండి.',
+        'దయచేసి కనీసం 4 అంకెల బ్యాంకు ఖాతా నంబర్ నమోదు చేయండి.',
       invalidAmount: 'సున్నా కంటే ఎక్కువ సరైన మొత్తం నమోదు చేయండి.',
       invalidUpi: 'సరైన UPI ID నమోదు చేయండి (ఉదా: name@swarpay).',
     },
@@ -1452,16 +1467,16 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         'ప్రస్తుతం మీ పిన్ నిర్ధారించి ఖాతా బ్యాలెన్స్ పొందలేకపోయాము.',
       demoOrAuthMessage:
         'బ్యాలెన్స్ చూడటానికి మీ ఖాతాతో లాగిన్ అవ్వండి.',
-      checkingMessage: 'పిన్ నిర్ధారించి స్వర్‌పే సర్వర్ నుండి బ్యాలెన్స్ తెస్తోంది...',
-      voicePending: 'బ్యాలెన్స్ విచారణకు బ్యాకెండ్ లాగిన్ మరియు బ్యాలెన్స్ API అవసరం.',
+      checkingMessage: 'పిన్ నిర్ధారించి బ్యాలెన్స్ తెస్తోంది...',
+      biometricCheckingMessage: 'బయోమెట్రిక్ నిర్ధారించి బ్యాలెన్స్ తెస్తోంది...',
       noAccountSelectedError: 'దయచేసి ముందుగా ఖాతాల నిర్వహణలో ఒక ఖాతాను ఎంచుకోండి.',
     },
     sendMoney: {
       screenTitle: 'డబ్బు పంపండి',
       simulatedUpiBanner:
-        'విద్యాపరమైన అప్లికేషన్ — నిజమైన డబ్బు బదిలీ చేయబడదు.',
+        'విద్యాపరమైన ప్రోటోటైప్ — నిజమైన బ్యాంకు డబ్బు బదిలీ చేయబడదు.',
       backendLimitNote:
-        'కాంటాక్ట్స్, మొబైల్ నంబర్ లేదా UPI ID ద్వారా డబ్బు పంపండి. చెల్లింపు ముందు వివరాలు సరిచూసి పిన్‌తో నిర్ధారించండి.',
+        'కాంటాక్ట్స్, మొబైల్ నంబర్ లేదా UPI ID ద్వారా డబ్బు పంపండి.',
       recipientMethodLabel: 'స్వీకర్త విధానాన్ని ఎంచుకోండి',
       methodContacts: 'కాంటాక్ట్స్',
       methodMobile: 'మొబైల్',
@@ -1484,26 +1499,34 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       notePlaceholder: 'చెల్లింపు వివరాలు',
       reviewButton: 'వివరాలు పరిశీలించండి',
       reviewCardTitle: 'చెల్లింపు వివరాలు పరిశీలించండి',
+      sourceAccountLabel: 'పంపే బ్యాంకు ఖాతా',
       recipientSummaryLabel: 'స్వీకర్త',
       amountSummaryLabel: 'మొత్తం',
       noteSummaryLabel: 'గమనిక',
       defaultNote: 'చెల్లింపు',
       pinConfirmLabel: 'నిర్ధారించడానికి UPI పిన్ నమోదు చేయండి',
-      pinPendingNote:
-        'చెల్లింపు ముందు మీ పిన్ బ్యాకెండ్ ద్వారా నిర్ధారించబడుతుంది. పిన్ ఎప్పుడూ సేవ్ లేదా చదవబడదు.',
       readDetailsAloud: 'చెల్లింపు వివరాలు వినండి',
       confirmAndPayButton: 'నిర్ధారించి చెల్లించండి',
       editDetailsButton: 'వివరాలు మార్చండి',
       viewHistoryButton: 'లావాదేవీల చరిత్ర చూడండి',
-      processingMessage: 'పిన్ నిర్ధారించి చెల్లింపు పంపుతోంది...',
+      processingMessage: 'నిర్ధారణ తనిఖీ చేసి చెల్లింపు పంపుతోంది...',
       demoBlockedError:
         'చెల్లింపులు పూర్తి చేయడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.',
       pinVerificationPendingError:
-        'చెల్లింపు పంపే ముందు పిన్ నిర్ధారణ తప్పనిసరి.',
-      transferFailedError: 'చెల్లింపు పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
-      recipientVerifiedPrefix: 'ధృవీకరించిన స్వీకర్త',
+        'మీ పిన్ నిర్ధారణ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      transferFailedError: 'ప్రస్తుతం చెల్లింపు పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      recipientVerifiedPrefix: 'ధృవీకరించిన స్వర్‌పే స్వీకర్త',
+      externalUpiBadge: 'బయటి UPI స్వీకర్త (స్వర్‌పే బయట)',
+      externalUpiNotice:
+        'ఈ UPI ID స్వర్‌పేలో నమోదై లేదు (బయటి UPI యాప్). ఈ విద్యాపరమైన ప్రోటోటైప్‌లో బయటి బ్యాంక్/NPCI బదిలీలు పూర్తి చేయబడవు.',
+      externalUpiBlockedSubmit:
+        'బయటి UPI బదిలీలు ఈ విద్యాపరమైన ప్రోటోటైప్‌లో పూర్తి చేయబడవు. దయచేసి స్వర్‌పేలో నమోదైన స్వీకర్తను ఎంచుకోండి.',
+      alreadyProcessedNotice:
+        'ఈ చెల్లింపు ఇప్పటికే పూర్తయింది. మళ్ళీ డబ్బు కట్ కాలేదు.',
+      unverifiedRecipientError:
+        'ఈ స్వీకర్తను నిర్ధారించలేకపోయాము. దయచేసి మొబైల్ నంబర్ లేదా UPI ID సరిచూసుకోండి.',
       voiceFieldPrompt:
-        'స్వీకర్త, మొత్తం మరియు గమనిక నమోదు చేయండి. పిన్ ఇచ్చే ముందు వివరాలు వినిపించబడతాయి.',
+        'స్వీకర్త, మొత్తం మరియు గమనిక నమోదు చేయండి. నిర్ధారించే ముందు వివరాలు వినిపించబడతాయి.',
     },
     history: {
       screenTitle: 'లావాదేవీల చరిత్ర',
@@ -1530,14 +1553,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     business: {
       screenTitle: 'వ్యాపార సారాంశం',
-      subtitle: 'ప్రస్తుత వ్యాపార ఖాతా యొక్క రోజువారీ ఆదాయం & ఖర్చులు',
+      subtitle: 'ప్రస్తుత కరెంట్ ఖాతా యొక్క రోజువారీ ఆదాయం & ఖర్చులు',
       demoNotice:
-        'వ్యాపార సారాంశం చూడటానికి వ్యాపార ఖాతాతో లాగిన్ అవ్వండి.',
+        'వ్యాపార సారాంశం చూడటానికి కరెంట్ ఖాతాతో లాగిన్ అవ్వండి.',
       notBusinessNotice:
-        'ప్రస్తుతం ఎంచుకున్న ఖాతా వ్యాపార ఖాతా అయినప్పుడు మాత్రమే వ్యాపార సారాంశం కనిపిస్తుంది.',
-      accessRestrictedTitle: 'వ్యాపార ఖాతా అవసరం',
+        'ప్రస్తుతం ఎంచుకున్న ఖాతా కరెంట్ ఖాతా అయినప్పుడు మాత్రమే వ్యాపార సారాంశం కనిపిస్తుంది.',
+      accessRestrictedTitle: 'కరెంట్ ఖాతా అవసరం',
       switchBusinessHint:
-        'వ్యక్తిగత ఖాతాలో వ్యాపార డ్యాష్‌బోర్డ్ కనిపించదు. ఖాతాల నిర్వహణలో వ్యాపార ఖాతాను ఎంచుకోండి.',
+        'పొదుపు ఖాతాలో వ్యాపార డ్యాష్‌బోర్డ్ కనిపించదు. ఖాతాల నిర్వహణలో కరెంట్ ఖాతాను ఎంచుకోండి.',
       openManageAccountsBtn: 'ఖాతాలు మార్చండి / నిర్వహించండి',
       scopeBadgeDaily: 'పరిధి: ఈరోజు రోజువారీ సారాంశం (IST)',
       scopeBadge: 'పరిధి: ఖాతా మొత్తం లెక్కలు',
@@ -1545,9 +1568,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       dailyExpenses: 'ఈరోజు ఖర్చులు',
       allTimeIncome: 'మొత్తం ఆదాయం',
       allTimeExpenses: 'మొత్తం ఖర్చులు',
-      netBalance: 'నికర బ్యాలెన్స్',
+      netBalance: 'నికర లావాదేవీలు',
       transactionCount: 'ఈరోజు లావాదేవీలు',
-      currentBalance: 'ప్రస్తుత బ్యాలెన్స్',
       txnsSuffix: 'లావాదేవీలు',
       allTimeFootnote:
         'గమనిక: బ్యాకెండ్ నేటి తేదీ ఫిల్టర్ లేని మొత్తం కాలం లెక్కలను పంపింది. అందుకే ఇవి మొత్తం లెక్కలుగా చూపబడ్డాయి.',
@@ -1651,7 +1673,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     help: {
       screenTitle: 'సహాయం & చాట్',
       ruleBasedBadge:
-        'నియమ-ఆధారిత సహాయకుడు (ఆఫ్‌లైన్ మార్గదర్శి — బాహ్య AI కీలు జతచేయబడలేదు)',
+        'సహాయ మార్గదర్శి (ఆఫ్‌లైన్ FAQ)',
       welcomeMessage:
         'నమస్కారం! QR స్కాన్ చేయడం, డబ్బు పంపడం, బ్యాలెన్స్ చూడడం లేదా ఖాతాల గురించి అడగండి.',
       inputPlaceholder: 'మీ ప్రశ్నను ఇక్కడ టైప్ చేయండి...',
@@ -1690,9 +1712,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         },
         {
           id: 'accounts',
-          question: 'వ్యక్తిగత మరియు వ్యాపార ఖాతాలను ఎలా మార్చాలి?',
+          question: 'పొదుపు మరియు కరెంట్ ఖాతాలను ఎలా మార్చాలి?',
           answer:
-            'హోమ్‌లో ఖాతాల నిర్వహణ తెరిచి ఖాతాలను ఎంచుకోండి. వ్యాపార ఖాతా ఎంచుకుంటే వ్యాపార సారాంశం కనిపిస్తుంది.',
+            'హోమ్‌లో ఖాతాల నిర్వహణ తెరిచి ఖాతాలను ఎంచుకోండి. కరెంట్ ఖాతా ఎంచుకుంటే వ్యాపార సారాంశం కనిపిస్తుంది.',
           route: 'ManageAccounts',
           actionLabel: 'ఖాతాల నిర్వహణ తెరవండి',
         },

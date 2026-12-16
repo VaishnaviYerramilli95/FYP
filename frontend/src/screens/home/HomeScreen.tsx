@@ -13,7 +13,6 @@ import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { AppScreenProps } from '../../types';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
-import { formatCurrencyINR } from '../../utils/validation';
 
 type HomeTileRoute =
   | 'SendMoney'
@@ -183,16 +182,6 @@ export const HomeScreen: React.FC<AppScreenProps<'Home'>> = ({
             ) : null}
           </View>
         </TouchableOpacity>
-        {activeAccount && activeAccount.balance !== undefined ? (
-          <View style={styles.balanceBanner}>
-            <Text style={styles.balanceBannerLabel}>
-              {t.home.availableBalanceLabel}
-            </Text>
-            <Text style={styles.balanceBannerValue}>
-              {formatCurrencyINR(activeAccount.balance)}
-            </Text>
-          </View>
-        ) : null}
       </View>
 
       {loginNotice ? (

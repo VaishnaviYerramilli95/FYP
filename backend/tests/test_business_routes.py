@@ -267,7 +267,7 @@ def run_all_business_http_tests():
         assert body["income_transactions"] == 2
         assert body["expense_transactions"] == 2
         assert body["transaction_count"] == 4
-        assert body["current_balance"] == "12000.00"
+        assert "current_balance" not in body
         recent_ids = {item["transaction_id"] for item in body["recent_transactions"]}
         assert str(tx_personal_same_user) not in recent_ids
         assert str(tx_other_user) not in recent_ids

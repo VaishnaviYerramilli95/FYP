@@ -35,7 +35,6 @@ export interface BankAccount {
   accountType: AccountType;
   maskedAccountNumber: string;
   upiId?: string;
-  balance?: string;
   isSimulated?: boolean;
   createdAt: string;
 }
@@ -60,7 +59,6 @@ export interface BackendBankAccount {
   masked_account_number: string;
   upi_id?: string | null;
   is_active: boolean;
-  balance: string;
   created_at: string;
 }
 
@@ -139,7 +137,9 @@ export interface MobilePinLoginResponse {
 
 export interface BalanceEnquiryRequest {
   account_id?: string;
-  pin: string;
+  auth_method?: 'pin' | 'biometric';
+  pin?: string;
+  biometric_token?: string;
 }
 
 export interface BalanceEnquiryResponse {
@@ -156,9 +156,11 @@ export interface RecipientLookupRequest {
 
 export interface RecipientLookupResponse {
   found: boolean;
-  full_name: string;
-  phone?: string;
-  upi_id?: string;
+  recipient_type?: 'swarpay_registered' | 'external_upi' | 'unregistered';
+  full_name?: string | null;
+  phone?: string | null;
+  upi_id?: string | null;
+  message?: string | null;
 }
 
 export interface BackendRegisterRequest {
@@ -195,7 +197,6 @@ export interface UserProfile {
   full_name: string;
   phone: string;
   account_type: AccountType;
-  balance: string | number;
   biometric_enabled?: boolean;
 }
 
@@ -218,8 +219,11 @@ export interface SendMoneyRequest {
 
 export interface SendMoneyResponse {
   message: string;
+  already_processed?: boolean;
   transaction_id: string;
   amount: string;
+  sender_name?: string | null;
+  receiver_name?: string | null;
   receiver_phone?: string;
   receiver_upi_id?: string;
   status: string;
@@ -279,7 +283,6 @@ export interface BusinessSummaryResponse {
   total_expenses: string;
   income_transactions: number;
   expense_transactions: number;
-  current_balance: string;
   period?: 'today' | 'all_time';
   summary_date?: string;
   today_income?: string;

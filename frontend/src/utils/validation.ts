@@ -16,7 +16,7 @@ const DEFAULT_MESSAGES: ValidationMessages = {
   pinMismatch: 'PIN and Confirm PIN do not match.',
   accountNameRequired: 'Please enter a display name for the account.',
   simulatedAccRequired:
-    'Please enter or generate a simulated account identifier (at least 4 digits).',
+    'Please enter your account identifier (at least 4 digits).',
   invalidAmount: 'Enter a valid amount greater than zero.',
   invalidUpi: 'Enter a valid UPI ID (example: name@swarpay).',
 };
@@ -128,6 +128,37 @@ export function formatAmountForSpeech(
     : numeric.toFixed(2);
 
   return language === 'te' ? `${formatted} రూపాయలు` : `${formatted} rupees`;
+}
+
+export function buildAccountNumberVoiceConfirmation(
+  rawAccountNumber: string,
+  language: AppLanguage
+): string {
+  const digits = normalizeDigits(rawAccountNumber);
+  if (digits.length < 4) {
+    return '';
+  }
+  const tail = digits.slice(-4);
+  return language === 'te'
+    ? `ఖాతా నంబర్ నమోదు చేయబడింది. చివరి నాలుగు అంకెలు ${tail}.`
+    : `Account number entered successfully. The last four digits are ${tail}.`;
+}
+
+export function buildTransferSuccessSpeech(
+  recipientName: string,
+  amount: string | number,
+  language: AppLanguage
+): string {
+  const cleanName = recipientName.trim();
+  const spokenAmount = formatAmountForSpeech(amount, language);
+  if (language === 'te') {
+    return cleanName
+      ? `${cleanName}కి ${spokenAmount} పంపడం విజయవంతమైంది.`
+      : `${spokenAmount} పంపడం విజయవంతమైంది.`;
+  }
+  return cleanName
+    ? `Your payment of ${spokenAmount} to ${cleanName} was successful.`
+    : `Your payment of ${spokenAmount} was successful.`;
 }
 
 export function formatDateTime(isoString: string): string {

@@ -69,7 +69,6 @@ class BankAccountOut(BaseModel):
     masked_account_number: str
     upi_id: Optional[str] = None
     is_active: bool
-    balance: str
     created_at: str
 
 
@@ -80,15 +79,24 @@ class BankAccountsListResponse(BaseModel):
 
 class BalanceEnquiryRequest(BaseModel):
     account_id: Optional[str] = None
-    pin: str = Field(..., min_length=4, max_length=6)
+    auth_method: Literal["pin", "biometric"] = "pin"
+    pin: Optional[str] = None
+    biometric_token: Optional[str] = None
 
-    @field_validator("pin")
-    @classmethod
-    def validate_pin_digits(cls, value: str) -> str:
-        cleaned = (value or "").strip()
+    @model_validator(mode="after")
+    def validate_balance_authorization(self) -> "BalanceEnquiryRequest":
+        if self.auth_method == "biometric":
+            token = (self.biometric_token or "").strip()
+            if len(token) < 16:
+                raise ValueError("Valid biometric authorization token is required.")
+            self.biometric_token = token
+            return self
+
+        cleaned = (self.pin or "").strip()
         if not re.match(r"^(\d{4}|\d{6})$", cleaned):
             raise ValueError("PIN must be 4 or 6 numeric digits.")
-        return cleaned
+        self.pin = cleaned
+        return self
 
 
 class BalanceEnquiryResponse(BaseModel):

@@ -15,6 +15,8 @@ import {
   transliterateLatinWordToTelugu,
 } from '../src/utils/speechText';
 import {
+  buildAccountNumberVoiceConfirmation,
+  buildTransferSuccessSpeech,
   formatAmountForSpeech,
   validateConfirmPin,
   validateFullName,
@@ -237,6 +239,37 @@ async function runDispatchTests() {
   assert.equal(transliterateLatinWordToTelugu('Srikanth'), 'శ్రీకంత్');
   assert.equal(transliterateLatinWordToTelugu('Lakshmi'), 'లక్ష్మి');
   assert.equal(transliterateLatinWordToTelugu('SwarPay'), 'స్వర్‌పే');
+
+  assert.equal(
+    buildAccountNumberVoiceConfirmation('990011001012', 'en'),
+    'Account number entered successfully. The last four digits are 1012.'
+  );
+  assert.equal(
+    buildAccountNumberVoiceConfirmation('990011001012', 'te'),
+    'ఖాతా నంబర్ నమోదు చేయబడింది. చివరి నాలుగు అంకెలు 1012.'
+  );
+  assert.equal(buildAccountNumberVoiceConfirmation('12', 'en'), '');
+  assert.equal(
+    buildAccountNumberVoiceConfirmation('990011001012', 'en').includes('99001100'),
+    false
+  );
+
+  assert.equal(
+    buildTransferSuccessSpeech('Vaishnavi', '500', 'en'),
+    'Your payment of 500 rupees to Vaishnavi was successful.'
+  );
+  assert.equal(
+    prepareSpeechText(buildTransferSuccessSpeech('Vaishnavi', '500', 'te'), 'te'),
+    'వైష్ణవికి 500 రూపాయలు పంపడం విజయవంతమైంది.'
+  );
+  assert.equal(
+    'generateDemoAccountBtn' in TRANSLATIONS.en.auth,
+    false
+  );
+  assert.equal(
+    'currentBalance' in TRANSLATIONS.en.business,
+    false
+  );
 
   console.log('ALL_SWARPAY_UNIT_TESTS_PASSED');
 }

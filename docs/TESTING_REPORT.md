@@ -26,7 +26,7 @@
 | QR & Business Unit Tests | `npm test` (`tests/qrBusiness.test.ts`) | **`ALL_QR_BUSINESS_UNIT_TESTS_PASSED`** (Exit 0) | PhonePe, Google Pay, Paytm & standard UPI QR decoding, fixed/omitted amounts, notes, URL-decoded names, invalid scheme/PA/amount/currency rejection, duplicate scan cooldown guard, safe Personal/Business/Unknown classification, IST daily totals, failed tx exclusion, bilingual business speech formatting |
 | TypeScript Type Check | `npx tsc --noEmit --noUnusedLocals --noUnusedParameters` | **Implemented and automated-tested** (Exit 0) | Strict TypeScript validation across every screen, context, navigation route, component, bank logo registry, and biometric service with zero unused locals/parameters |
 | Expo SDK 51 Public Config Check | `npx expo config --type public` | **Implemented and automated-tested** (Exit 0) | Validated Android package `com.swarpay.app`, SDK `51.0.0`, `expo-camera`, `expo-image-picker`, and `expo-local-authentication` plugins, and Android `USE_BIOMETRIC`/`USE_FINGERPRINT` permissions |
-| Expo Web Production Export | `npx expo export --platform web --output-dir .expo/verify-web-dist` | **Implemented and automated-tested** (`App exported to: .expo/verify-web-dist`) | Metro bundled 652 modules (`1.62 MB` JS bundle + 36 asset files including all 13 Indian bank PNG logos) with zero unresolved imports |
+| Expo Web Production Export | `npx expo export --platform web --output-dir .expo/verify-web-dist` | **Implemented and automated-tested** (`App exported to: .expo/verify-web-dist`) | Metro bundled 652 modules (`1.63 MB` JS bundle + 36 asset files including all 13 Indian bank PNG logos) with zero unresolved imports |
 
 ---
 
