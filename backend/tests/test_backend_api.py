@@ -507,6 +507,9 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     assert ext_body["receiver_name"] == "Friend PhonePe"
     assert ext_body["receiver_upi_id"] == "friend@ybl"
     assert ext_body["sender_name"] == "Sender"
+    assert ext_body["already_processed"] is False
+    assert ext_body["message"] == "Transaction recorded in SwarPay ledger"
+    assert "utr" not in ext_body
 
     ext_replay = client.post(
         "/transactions/send",
@@ -524,6 +527,7 @@ def test_transfers_lookup_idempotency_and_history(api_env):
     assert ext_replay.status_code == 200
     assert ext_replay.json()["already_processed"] is True
     assert ext_replay.json()["transaction_id"] == ext_body["transaction_id"]
+    assert ext_replay.json()["message"] == "This payment has already been processed."
 
     assert (
         client.post(

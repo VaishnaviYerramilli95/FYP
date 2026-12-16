@@ -43,8 +43,8 @@ import {
 import { AppScreenProps, SendMoneyRequest } from '../../types';
 import { resolveLocalizedError } from '../../utils/errorHelpers';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
+import { buildPaymentOutcomePresentation } from '../../utils/paymentOutcome';
 import {
-  buildTransferSuccessSpeech,
   formatCurrencyINR,
   normalizeDigits,
   validateMobileNumber,
@@ -127,6 +127,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
   const [reviewStep, setReviewStep] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warningMessage, setWarningMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [contactsModalOpen, setContactsModalOpen] = useState(false);
@@ -152,6 +153,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     setPin('');
     setReviewStep(false);
     setError(null);
+    setWarningMessage(null);
     setSuccessMessage(null);
     idempotencyKeyRef.current = generateUuidV4();
   }, [params]);
@@ -246,6 +248,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       return;
     }
     setError(null);
+    setWarningMessage(null);
     setSuccessMessage(null);
 
     if (method === 'mobile' || method === 'contacts') {
@@ -307,50 +310,41 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     status: string;
     already_processed?: boolean;
     receiver_name?: string | null;
+    sender_name?: string | null;
+    receiver_phone?: string | null;
+    receiver_upi_id?: string | null;
+    is_external_upi?: boolean;
   }) => {
-    if (response.already_processed) {
-      const replayText = `${t.sendMoney.alreadyProcessedNotice} (${t.history.referenceLabel}: ${response.transaction_id})`;
-      setSuccessMessage(replayText);
-      void speak(t.sendMoney.alreadyProcessedNotice);
-    } else {
-      const recipientLabel =
-        (response.receiver_name || '').trim() ||
-        verifiedRecipientName ||
-        selectedContactName ||
-        (method === 'upi' ? recipientUpi.trim() : recipientMobile.trim());
-      const displayMessage = buildTransferSuccessSpeech(
-        recipientLabel,
-        response.amount,
-        language,
-        response.status
-      );
-      const trimmedRecipient = recipientLabel.trim();
-      const recipientDigits = normalizeDigits(trimmedRecipient);
-      let spokenRecipient = trimmedRecipient;
-      if (/^0?\d{10}$/.test(trimmedRecipient) || (recipientDigits.length >= 10 && recipientDigits === trimmedRecipient)) {
-        const digitSpeech = formatPhoneNumberForSpeech(trimmedRecipient, language).replace(/\.$/, '');
-        spokenRecipient =
-          language === 'en' && digitSpeech
-            ? `${digitSpeech.charAt(0).toLowerCase()}${digitSpeech.slice(1)}`
-            : digitSpeech;
-      } else if (trimmedRecipient.includes('@')) {
-        spokenRecipient = formatUpiHandleForSpeech(trimmedRecipient, language);
-      }
-      const spokenConfirmation = buildTransferSuccessSpeech(
-        spokenRecipient,
-        response.amount,
-        language,
-        response.status
-      );
-      setSuccessMessage(
-        `${displayMessage} (${t.history.referenceLabel}: ${response.transaction_id})`
-      );
-      void speak(spokenConfirmation);
+    setError(null);
+    setWarningMessage(null);
+    setSuccessMessage(null);
+
+    const outcome = buildPaymentOutcomePresentation(response, {
+      language,
+      fallbackRecipientName: verifiedRecipientName || selectedContactName,
+      fallbackRecipientHandle:
+        method === 'upi' ? recipientUpi.trim() : recipientMobile.trim(),
+    });
+
+    if (outcome.variant === 'error') {
+      setError(outcome.displayText);
+      return;
     }
-    setAmount('');
-    setDescription('');
-    setReviewStep(false);
-    resetIdempotencyKey();
+
+    if (outcome.variant === 'warning') {
+      setWarningMessage(outcome.displayText);
+      void speak(outcome.speechText);
+    } else {
+      setSuccessMessage(outcome.displayText);
+      void speak(outcome.speechText);
+    }
+
+    if (outcome.shouldResetForm) {
+      setAmount('');
+      setDescription('');
+      setReviewStep(false);
+      resetIdempotencyKey();
+    }
   };
 
   const handleBiometricPay = async () => {
@@ -359,6 +353,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     }
 
     setError(null);
+    setWarningMessage(null);
     setSuccessMessage(null);
 
     if (isDemoPreview || !isAuthenticated) {
@@ -428,6 +423,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
     }
 
     setError(null);
+    setWarningMessage(null);
     setSuccessMessage(null);
 
     const pinError = validatePin(pin, t.validation);
@@ -551,6 +547,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
         />
 
         <ErrorMessage message={error} variant="error" />
+        <ErrorMessage message={warningMessage} variant="warning" />
         <ErrorMessage message={successMessage} variant="success" />
 
         {!reviewStep ? (
@@ -944,7 +941,7 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
           </>
         )}
 
-        {successMessage ? (
+        {successMessage || warningMessage ? (
           <PrimaryButton
             title={t.sendMoney.viewHistoryButton}
             iconName="receipt-outline"

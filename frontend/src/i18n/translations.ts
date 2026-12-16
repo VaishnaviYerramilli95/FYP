@@ -241,6 +241,10 @@ export interface TranslationDictionary {
     confirmAndPayButton: string;
     editDetailsButton: string;
     viewHistoryButton: string;
+    paymentSuccessTitle: string;
+    paymentFailedTitle: string;
+    transactionPendingTitle: string;
+    pendingFollowupNotice: string;
     processingMessage: string;
     demoBlockedError: string;
     pinVerificationPendingError: string;
@@ -546,7 +550,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       telugu: 'తెలుగు',
       logout: 'Logout',
       demoModeBanner:
-        'Preview Mode: Sign in with your account to use live features.',
+        'Preview Mode: Sign in with your account to use all features.',
       listenInstructions: 'Listen to Instructions',
       speaking: 'Speaking...',
       stopVoice: 'Stop Voice',
@@ -570,9 +574,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       newUserSubtitle: 'Create your SwarPay account and set a secret PIN',
       existingUserTitle: 'I already have an account – Login',
       existingUserSubtitle: 'Sign in with your mobile number and PIN',
-      demoPreviewButton: 'Preview App Screens (Demo Mode)',
+      demoPreviewButton: 'Preview App',
       demoPreviewHint:
-        'Use Demo Preview to explore the app UI without signing in to a live backend account.',
+        'Explore SwarPay screens before signing in.',
       voiceInstructions:
         'Welcome to SwarPay. To create a new account, tap I am a new user Register. If you already have an account, tap I already have an account Login.',
     },
@@ -816,7 +820,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     sendMoney: {
       screenTitle: 'Send Money',
       simulatedUpiBanner:
-        'Practice payment only — no real bank transfer occurs.',
+        'Note: Payments are recorded in SwarPay without live bank settlement.',
       backendLimitNote:
         'Send money using Contacts, Mobile Number, or UPI ID.',
       recipientMethodLabel: 'Choose Recipient Method',
@@ -851,18 +855,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       confirmAndPayButton: 'Confirm & Pay',
       editDetailsButton: 'Edit Details',
       viewHistoryButton: 'View Transaction History',
+      paymentSuccessTitle: 'Payment Successful',
+      paymentFailedTitle: 'Payment Failed',
+      transactionPendingTitle: 'Transaction Pending',
+      pendingFollowupNotice: 'Please check Transaction History for updates.',
       processingMessage: 'Verifying authorization and processing payment...',
       demoBlockedError:
         'Please sign in with your account to complete payments.',
       pinVerificationPendingError:
-        'Authorization could not be verified. Please check your PIN and try again.',
-      transferFailedError: 'Unable to complete the payment right now. Please try again.',
+        'Authorization could not be verified. Please check your UPI PIN and try again.',
+      transferFailedError: 'Unable to complete the payment. Please try again.',
       recipientVerifiedPrefix: 'Verified SwarPay recipient',
-      externalUpiBadge: 'External UPI Recipient (Outside SwarPay)',
+      externalUpiBadge: 'External UPI Recipient',
       externalUpiNotice: 'External UPI recipient outside SwarPay.',
       externalUpiBlockedSubmit: 'Unable to complete this transfer right now.',
       alreadyProcessedNotice:
-        'This transaction was already processed earlier. No duplicate transfer was made.',
+        'This payment has already been processed.',
       unverifiedRecipientError:
         'We could not verify this recipient. Please check the mobile number or UPI ID.',
       voiceFieldPrompt:
@@ -1190,14 +1198,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     },
     errors: {
       invalidCredentials: 'Incorrect mobile number or PIN. Please try again.',
-      invalidPin: 'Incorrect PIN. Please try again.',
+      invalidPin: 'Incorrect UPI PIN. Please try again.',
       mobileAlreadyRegistered:
         'This mobile number is already registered. Please log in.',
       upiAlreadyLinked: 'This UPI ID is already linked to another account.',
       insufficientBalance: 'Your balance is insufficient.',
       sameAccountTransfer: 'You cannot transfer money to the same account.',
       recipientNotFound:
-        'We could not verify this recipient. Please check the details and try again.',
+        'Recipient details could not be verified. Please try again.',
       biometricFailed:
         'Biometric verification failed. Please use your PIN instead.',
       biometricNotEnabled:
@@ -1252,7 +1260,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       telugu: 'తెలుగు',
       logout: 'లాగౌట్',
       demoModeBanner:
-        'ప్రివ్యూ మోడ్: పూర్తి సేవల కోసం మీ ఖాతాతో లాగిన్ అవ్వండి.',
+        'ప్రివ్యూ మోడ్: అన్ని సేవల కోసం మీ ఖాతాతో లాగిన్ అవ్వండి.',
       listenInstructions: 'సూచనలు వినండి',
       speaking: 'మాట్లాడుతోంది...',
       stopVoice: 'మాట ఆపండి',
@@ -1276,9 +1284,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       newUserSubtitle: 'కొత్త స్వర్‌పే ఖాతా మరియు రహస్య పిన్ సృష్టించండి',
       existingUserTitle: 'నాకు ఇప్పటికే ఖాతా ఉంది – లాగిన్',
       existingUserSubtitle: 'మీ మొబైల్ నంబర్ మరియు పిన్‌తో లాగిన్ అవ్వండి',
-      demoPreviewButton: 'యాప్ స్క్రీన్‌లను చూడండి (డెమో మోడ్)',
+      demoPreviewButton: 'యాప్ ప్రివ్యూ చూడండి',
       demoPreviewHint:
-        'బ్యాకెండ్ లాగిన్ లేకుండా యాప్ స్క్రీన్‌లను చూడడానికి డెమో ప్రివ్యూ ఉపయోగించండి.',
+        'లాగిన్ కాకముందే స్వర్‌పే స్క్రీన్లను చూడండి.',
       voiceInstructions:
         'స్వర్‌పేకు స్వాగతం. కొత్త ఖాతా తెరవడానికి, నేను కొత్త వినియోగదారుడిని రిజిస్టర్ బటన్ నొక్కండి. ఇప్పటికే ఖాతా ఉంటే, లాగిన్ బటన్ నొక్కండి.',
     },
@@ -1522,7 +1530,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     sendMoney: {
       screenTitle: 'డబ్బు పంపండి',
       simulatedUpiBanner:
-        'అభ్యాస చెల్లింపు మాత్రమే — నిజమైన బ్యాంకు బదిలీ జరగదు.',
+        'గమనిక: చెల్లింపులు ప్రత్యక్ష బ్యాంకు సెటిల్‌మెంట్ లేకుండా స్వర్‌పేలో మాత్రమే నమోదవుతాయి.',
       backendLimitNote:
         'కాంటాక్ట్స్, మొబైల్ నంబర్ లేదా UPI ID ద్వారా డబ్బు పంపండి.',
       recipientMethodLabel: 'స్వీకర్త విధానాన్ని ఎంచుకోండి',
@@ -1557,18 +1565,22 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       confirmAndPayButton: 'నిర్ధారించి చెల్లించండి',
       editDetailsButton: 'వివరాలు మార్చండి',
       viewHistoryButton: 'లావాదేవీల చరిత్ర చూడండి',
+      paymentSuccessTitle: 'చెల్లింపు విజయవంతమైంది',
+      paymentFailedTitle: 'చెల్లింపు విఫలమైంది',
+      transactionPendingTitle: 'లావాదేవీ పెండింగ్‌లో ఉంది',
+      pendingFollowupNotice: 'తాజా స్థితి కోసం లావాదేవీల చరిత్రను తనిఖీ చేయండి.',
       processingMessage: 'నిర్ధారణ తనిఖీ చేసి చెల్లింపు పంపుతోంది...',
       demoBlockedError:
         'చెల్లింపులు పూర్తి చేయడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.',
       pinVerificationPendingError:
-        'మీ పిన్ నిర్ధారణ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
-      transferFailedError: 'ప్రస్తుతం చెల్లింపు పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+        'మీ UPI పిన్ నిర్ధారణ పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      transferFailedError: 'చెల్లింపు పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
       recipientVerifiedPrefix: 'ధృవీకరించిన స్వర్‌పే స్వీకర్త',
-      externalUpiBadge: 'బయటి UPI స్వీకర్త (స్వర్‌పే బయట)',
+      externalUpiBadge: 'బయటి UPI స్వీకర్త',
       externalUpiNotice: 'స్వర్‌పే బయట ఉన్న UPI స్వీకర్త.',
       externalUpiBlockedSubmit: 'ప్రస్తుతం ఈ బదిలీ పూర్తి కాలేదు.',
       alreadyProcessedNotice:
-        'ఈ చెల్లింపు ఇప్పటికే పూర్తయింది. మళ్ళీ డబ్బు కట్ కాలేదు.',
+        'ఈ చెల్లింపు ఇప్పటికే ప్రాసెస్ చేయబడింది.',
       unverifiedRecipientError:
         'ఈ స్వీకర్తను నిర్ధారించలేకపోయాము. దయచేసి మొబైల్ నంబర్ లేదా UPI ID సరిచూసుకోండి.',
       voiceFieldPrompt:
@@ -1894,14 +1906,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     errors: {
       invalidCredentials:
         'మొబైల్ నంబర్ లేదా పిన్ తప్పుగా ఉంది. దయచేసి మళ్ళీ ప్రయత్నించండి.',
-      invalidPin: 'పిన్ తప్పుగా ఉంది. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      invalidPin: 'తప్పు UPI పిన్. దయచేసి మళ్ళీ ప్రయత్నించండి.',
       mobileAlreadyRegistered:
         'ఈ మొబైల్ నంబర్ ఇప్పటికే నమోదై ఉంది. దయచేసి లాగిన్ అవ్వండి.',
       upiAlreadyLinked: 'ఈ UPI ID ఇప్పటికే మరొక ఖాతాతో జతచేయబడింది.',
       insufficientBalance: 'మీ ఖాతాలో తగినంత బ్యాలెన్స్ లేదు.',
       sameAccountTransfer: 'అదే ఖాతాకు డబ్బు బదిలీ చేయలేరు.',
       recipientNotFound:
-        'ఈ స్వీకర్తను నిర్ధారించలేకపోయాము. దయచేసి వివరాలు సరిచూసి మళ్ళీ ప్రయత్నించండి.',
+        'స్వీకర్త వివరాలను నిర్ధారించలేకపోయాము. దయచేసి మళ్ళీ ప్రయత్నించండి.',
       biometricFailed:
         'బయోమెట్రిక్ నిర్ధారణ విఫలమైంది. దయచేసి పిన్ ఉపయోగించండి.',
       biometricNotEnabled:

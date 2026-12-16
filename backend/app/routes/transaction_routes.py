@@ -123,7 +123,7 @@ def _check_existing_transaction(
         )
     return _transaction_response(
         existing,
-        message="This transaction was already processed earlier. No duplicate transfer was made.",
+        message="This payment has already been processed.",
         already_processed=True,
     )
 
@@ -431,7 +431,7 @@ def send_money(
     if is_external_upi:
         return _transaction_response(
             transaction_document,
-            message="Demo transaction recorded in SwarPay ledger",
+            message="Transaction recorded in SwarPay ledger",
         )
     return _transaction_response(transaction_document)
 

@@ -266,14 +266,14 @@ async function runDispatchTests() {
   );
   assert.equal(
     buildTransferSuccessSpeech('Friend PhonePe', '250', 'en', 'recorded'),
-    'Demo payment of 250 rupees to Friend PhonePe has been recorded.'
+    'Your payment of 250 rupees to Friend PhonePe was successful.'
   );
   assert.equal(
     prepareSpeechText(
       buildTransferSuccessSpeech('Vaishnavi', '250', 'te', 'recorded'),
       'te'
     ),
-    'వైష్ణవికి 250 రూపాయలు డెమో చెల్లింపు నమోదు చేయబడింది.'
+    'వైష్ణవికి 250 రూపాయలు పంపడం విజయవంతమైంది.'
   );
   assert.equal(
     'generateDemoAccountBtn' in TRANSLATIONS.en.auth,
