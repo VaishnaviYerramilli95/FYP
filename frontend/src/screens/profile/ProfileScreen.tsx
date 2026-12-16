@@ -14,7 +14,8 @@ import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { userService } from '../../services/api';
 import { formatPhoneNumberForSpeech } from '../../services/speech';
-import { ApiError, AppScreenProps, UserProfile } from '../../types';
+import { AppScreenProps, UserProfile } from '../../types';
+import { resolveLocalizedError } from '../../utils/errorHelpers';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 
 export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
@@ -36,12 +37,11 @@ export const ProfileScreen: React.FC<AppScreenProps<'Profile'>> = ({
       const response = await userService.getMyProfile();
       setLoadedProfile(response.user);
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || t.profile.loadFailedError);
+      setError(resolveLocalizedError(err, language, t.profile.loadFailedError));
     } finally {
       setLoading(false);
     }
-  }, [t.profile.loadFailedError]);
+  }, [language, t.profile.loadFailedError]);
 
   useEffect(() => {
     if (isAuthenticated && !isDemoPreview) {

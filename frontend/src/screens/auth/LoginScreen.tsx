@@ -30,7 +30,7 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
   navigation,
 }) => {
   const { signInWithMobilePin, signInWithBiometric, enterDemoPreview } = useAuth();
-  const { language, t, speak } = useLanguage();
+  const { language, t, speak, announceError } = useLanguage();
 
   const [mobile, setMobile] = useState('');
   const [pin, setPin] = useState('');
@@ -116,6 +116,10 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
     setSuccessMessage(null);
 
     if (nextMobileError || nextPinError) {
+      const firstError = nextMobileError || nextPinError;
+      if (firstError) {
+        void announceError(firstError, undefined, { force: true });
+      }
       return;
     }
 

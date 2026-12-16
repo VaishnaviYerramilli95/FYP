@@ -14,11 +14,11 @@ import { useBankAccounts } from '../../context/BankAccountContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { businessService } from '../../services/api';
 import {
-  ApiError,
   AppScreenProps,
   BusinessSummaryResponse,
   BusinessTransactionItem,
 } from '../../types';
+import { resolveLocalizedError } from '../../utils/errorHelpers';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { formatCurrencyINR } from '../../utils/validation';
 import { dispatchVoiceCommand } from '../voice/commandDispatcher';
@@ -88,14 +88,13 @@ export const BusinessSummaryScreen: React.FC<
         }
       }
     } catch (err) {
-      const apiErr = err as ApiError;
       setSummary(null);
       setTransactions([]);
-      setError(apiErr.message || t.business.loadFailedError);
+      setError(resolveLocalizedError(err, language, t.business.loadFailedError));
     } finally {
       setLoading(false);
     }
-  }, [isBusinessActive, t.business.loadFailedError, targetAccountId]);
+  }, [isBusinessActive, language, t.business.loadFailedError, targetAccountId]);
 
   useEffect(() => {
     if (isAuthenticated && !isDemoPreview && isBusinessActive) {

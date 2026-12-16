@@ -3,13 +3,24 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { TRANSLATIONS, TranslationDictionary } from '../i18n/translations';
-import { checkTtsAvailability, speakText, stopSpeech } from '../services/speech';
+import {
+  checkTtsAvailability,
+  speakText,
+  SpeechSource,
+  stopSpeech,
+} from '../services/speech';
 import { AppLanguage } from '../types';
+import {
+  createErrorAnnouncer,
+  ErrorSpeechAnnounceOptions,
+  ErrorTranslationKey,
+} from '../utils/errorHelpers';
 
 const LANGUAGE_STORAGE_KEY = 'swarpay_selected_language';
 
@@ -20,7 +31,16 @@ interface LanguageContextValue {
   t: TranslationDictionary;
   setLanguage: (lang: AppLanguage) => Promise<void>;
   toggleLanguage: () => Promise<void>;
-  speak: (text: string, onDone?: () => void) => Promise<void>;
+  speak: (
+    text: string,
+    onDone?: () => void,
+    options?: { source?: SpeechSource; interruptGuidance?: boolean }
+  ) => Promise<void>;
+  announceError: (
+    errorKeyOrMessage: ErrorTranslationKey | string | unknown,
+    fallbackMessage?: string,
+    options?: ErrorSpeechAnnounceOptions
+  ) => Promise<string>;
   stopSpeaking: () => Promise<void>;
 }
 
@@ -32,8 +52,30 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [language, setLanguageState] = useState<AppLanguage>('en');
+  const languageRef = useRef<AppLanguage>('en');
   const [isLanguageLoaded, setIsLanguageLoaded] = useState(false);
   const [ttsVoiceAvailable, setTtsVoiceAvailable] = useState(true);
+
+  const errorAnnouncerRef = useRef(
+    createErrorAnnouncer({
+      getLanguage: () => languageRef.current,
+      speak: async (text, targetLanguage, opts) => {
+        const availability = await speakText(text, targetLanguage, {
+          source: opts?.source ?? 'error',
+          interruptGuidance: opts?.interruptGuidance,
+        });
+        setTtsVoiceAvailable(
+          availability.available &&
+            (!availability.voicesEnumerated || availability.hasMatchingVoice) &&
+            !availability.skippedDueToMissingVoice
+        );
+      },
+    })
+  );
+
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
 
   useEffect(() => {
     let active = true;
@@ -77,6 +119,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         const stored = await AsyncStorage.getItem(LANGUAGE_STORAGE_KEY);
         if (mounted && (stored === 'en' || stored === 'te')) {
+          languageRef.current = stored;
           setLanguageState(stored);
         }
       } catch {
@@ -94,6 +137,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const setLanguage = useCallback(async (nextLang: AppLanguage) => {
     await stopSpeech();
+    languageRef.current = nextLang;
+    errorAnnouncerRef.current.reset();
     setLanguageState(nextLang);
     try {
       await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, nextLang);
@@ -107,8 +152,16 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [language, setLanguage]);
 
   const speak = useCallback(
-    async (text: string, onDone?: () => void) => {
-      const availability = await speakText(text, language, { onDone });
+    async (
+      text: string,
+      onDone?: () => void,
+      options?: { source?: SpeechSource; interruptGuidance?: boolean }
+    ) => {
+      const availability = await speakText(text, language, {
+        source: options?.source,
+        interruptGuidance: options?.interruptGuidance,
+        onDone,
+      });
       setTtsVoiceAvailable(
         availability.available &&
           (!availability.voicesEnumerated || availability.hasMatchingVoice) &&
@@ -116,6 +169,24 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
       );
     },
     [language]
+  );
+
+  const announceError = useCallback(
+    async (
+      errorKeyOrMessage: ErrorTranslationKey | string | unknown,
+      fallbackMessage?: string,
+      options?: ErrorSpeechAnnounceOptions
+    ) => {
+      return errorAnnouncerRef.current.announce(
+        errorKeyOrMessage,
+        fallbackMessage,
+        {
+          ...options,
+          language: options?.language ?? languageRef.current,
+        }
+      );
+    },
+    []
   );
 
   const stopSpeaking = useCallback(async () => {
@@ -132,6 +203,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
         setLanguage,
         toggleLanguage,
         speak,
+        announceError,
         stopSpeaking,
       }}
     >

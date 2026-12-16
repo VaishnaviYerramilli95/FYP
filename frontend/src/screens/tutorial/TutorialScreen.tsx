@@ -157,7 +157,7 @@ export const TutorialScreen: React.FC<AppScreenProps<'Tutorial'>> = ({
   const isLast = stepIndex === totalSteps - 1;
 
   useEffect(() => {
-    void speak(currentStep.voiceText);
+    void speak(currentStep.voiceText, undefined, { source: 'guidance' });
     return () => {
       void stopSpeaking();
     };

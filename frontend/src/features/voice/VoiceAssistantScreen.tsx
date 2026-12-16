@@ -90,7 +90,6 @@ export const VoiceAssistantScreen: React.FC<
       onOpenScanQR: () => navigation.navigate('ScanQR'),
       onOpenBusinessSummary: (params) => {
         if (activeAccount?.accountType !== 'current') {
-          void speak(t.voice.businessAccountRequiredSpeech);
           setErrorFeedback(t.voice.businessAccountRequiredSpeech);
           navigation.navigate('ManageAccounts');
           return;

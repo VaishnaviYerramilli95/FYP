@@ -36,7 +36,7 @@ import {
 export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
   navigation,
 }) => {
-  const { t, speak } = useLanguage();
+  const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraAvailable, setCameraAvailable] = useState<boolean>(true);
   const [mountError, setMountError] = useState<string | null>(null);
@@ -95,7 +95,6 @@ export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
         const result = parsePaymentQrPayload(rawPayload, t.qr.invalidQrError);
         if (!result.valid) {
           setScanError(result.reason);
-          void speak(result.reason);
           return;
         }
 
@@ -106,7 +105,7 @@ export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
         setIsDecoding(false);
       }
     },
-    [navigation, speak, t.qr.invalidQrError]
+    [navigation, t.qr.invalidQrError]
   );
 
   const handleBarcodeScanned = useCallback(
@@ -185,7 +184,6 @@ export const ScanQrScreen: React.FC<AppScreenProps<'ScanQR'>> = ({
       if (!scanned || scanned.length === 0 || !scanned[0]?.data) {
         setIsDecoding(false);
         setScanError(t.qr.imageScanNoQrFound);
-        void speak(t.qr.imageScanNoQrFound);
         return;
       }
 

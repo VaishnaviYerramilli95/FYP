@@ -51,7 +51,7 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
   disabled = false,
   style,
 }) => {
-  const { language, ttsVoiceAvailable, t, speak, stopSpeaking } = useLanguage();
+  const { language, ttsVoiceAvailable, t, speak, announceError, stopSpeaking } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [phase, setPhase] = useState<VoiceRecognitionPhase>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -115,7 +115,11 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
         setPhase('error');
         const msg = result.errorMessage || t.voice.unknownCommandPrompt;
         setErrorMsg(msg);
-        onRecognitionError?.(msg);
+        if (onRecognitionError) {
+          onRecognitionError(msg);
+        } else {
+          void announceError(msg, undefined, { force: true });
+        }
         return;
       }
 
@@ -158,7 +162,11 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
       setPhase('error');
       const msg = capture.result.errorMessage || t.voice.unknownCommandPrompt;
       setErrorMsg(msg);
-      onRecognitionError?.(msg);
+      if (onRecognitionError) {
+        onRecognitionError(msg);
+      } else {
+        void announceError(msg, undefined, { force: true });
+      }
       return;
     }
 
@@ -178,7 +186,7 @@ export const VoiceActionButton: React.FC<VoiceActionButtonProps> = ({
         return;
       }
       setIsSpeaking(true);
-      await speak(textToSpeak, () => setIsSpeaking(false));
+      await speak(textToSpeak, () => setIsSpeaking(false), { source: 'guidance' });
       return;
     }
 

@@ -54,7 +54,7 @@ export const InputField: React.FC<InputFieldProps> = ({
   onBlur,
   ...rest
 }) => {
-  const { t, speak } = useLanguage();
+  const { t, speak, announceError } = useLanguage();
   const [hidden, setHidden] = useState(isSecret);
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
@@ -82,7 +82,7 @@ export const InputField: React.FC<InputFieldProps> = ({
       if (parsed.error || !parsed.value) {
         const errText = parsed.error || t.voice.invalidVoiceFieldValue;
         setVoiceError(errText);
-        void speak(errText);
+        void announceError(errText, undefined, { force: true });
         return;
       }
       onVoiceValue?.(parsed.value);
@@ -98,6 +98,7 @@ export const InputField: React.FC<InputFieldProps> = ({
     const clean = rawTranscript.trim();
     if (!clean) {
       setVoiceError(t.voice.invalidVoiceFieldValue);
+      void announceError(t.voice.invalidVoiceFieldValue, undefined, { force: true });
       return;
     }
     onVoiceValue?.(clean);
@@ -157,7 +158,10 @@ export const InputField: React.FC<InputFieldProps> = ({
               return `${label}: ${transcript}`;
             }}
             onTranscript={handleVoiceTranscript}
-            onRecognitionError={(msg) => setVoiceError(msg)}
+            onRecognitionError={(msg) => {
+              setVoiceError(msg);
+              void announceError(msg, undefined, { force: true });
+            }}
           />
         ) : !isSecret && onVoiceInputPress ? (
           <TouchableOpacity

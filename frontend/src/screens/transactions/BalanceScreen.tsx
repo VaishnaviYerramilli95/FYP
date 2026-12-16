@@ -21,7 +21,8 @@ import {
   getBiometricCredential,
 } from '../../services/biometrics';
 import { formatAmountForSpeech } from '../../services/speech';
-import { ApiError, AppScreenProps } from '../../types';
+import { AppScreenProps } from '../../types';
+import { resolveLocalizedError } from '../../utils/errorHelpers';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
   formatCurrencyINR,
@@ -134,8 +135,7 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
       setRevealedAmount(response.balance);
       setBalanceRevealed(true);
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || t.balance.pendingMessage);
+      setError(resolveLocalizedError(err, language, t.balance.pendingMessage));
       setBalanceRevealed(false);
       setRevealedAmount(null);
     } finally {
@@ -181,8 +181,7 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
       setRevealedAmount(response.balance);
       setBalanceRevealed(true);
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || t.balance.pendingMessage);
+      setError(resolveLocalizedError(err, language, t.balance.pendingMessage));
       setBalanceRevealed(false);
       setRevealedAmount(null);
     } finally {

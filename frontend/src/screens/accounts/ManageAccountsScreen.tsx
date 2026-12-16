@@ -18,7 +18,8 @@ import {
   parseSpokenNameOrText,
   parseSpokenUpiId,
 } from '../../features/voice/fieldParsers';
-import { AccountType, ApiError, AppScreenProps, BankAccount } from '../../types';
+import { AccountType, AppScreenProps, BankAccount } from '../../types';
+import { resolveLocalizedError } from '../../utils/errorHelpers';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
   buildAccountNumberVoiceConfirmation,
@@ -123,8 +124,7 @@ export const ManageAccountsScreen: React.FC<
       setUpiId('');
       setAccountType('savings');
     } catch (err) {
-      const apiErr = err as ApiError;
-      setFormError(apiErr.message || t.common.unexpectedError);
+      setFormError(resolveLocalizedError(err, language, t.common.unexpectedError));
     } finally {
       setSubmitting(false);
     }
@@ -135,8 +135,7 @@ export const ManageAccountsScreen: React.FC<
     try {
       await selectActiveAccount(accountId);
     } catch (err) {
-      const apiErr = err as ApiError;
-      setFormError(apiErr.message || t.common.unexpectedError);
+      setFormError(resolveLocalizedError(err, language, t.common.unexpectedError));
     }
   };
 
@@ -149,8 +148,7 @@ export const ManageAccountsScreen: React.FC<
       await removeAccount(accountPendingRemoval.id);
       setAccountPendingRemoval(null);
     } catch (err) {
-      const apiErr = err as ApiError;
-      setFormError(apiErr.message || t.common.unexpectedError);
+      setFormError(resolveLocalizedError(err, language, t.common.unexpectedError));
       setAccountPendingRemoval(null);
     }
   };

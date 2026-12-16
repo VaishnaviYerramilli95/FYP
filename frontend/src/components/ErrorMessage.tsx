@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../context/LanguageContext';
 import { COLORS, RADII, SPACING } from '../utils/theme';
 
 export interface ErrorMessageProps {
@@ -12,6 +13,25 @@ export const ErrorMessage: React.FC<ErrorMessageProps> = ({
   message,
   variant = 'error',
 }) => {
+  const { language, announceError } = useLanguage();
+  const lastAnnouncedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const trimmed = typeof message === 'string' ? message.trim() : '';
+    if (variant !== 'error' || !trimmed) {
+      lastAnnouncedRef.current = null;
+      return;
+    }
+
+    const signature = `${language}::${trimmed}`;
+    if (lastAnnouncedRef.current === signature) {
+      return;
+    }
+
+    lastAnnouncedRef.current = signature;
+    void announceError(trimmed, undefined, { language });
+  }, [announceError, language, message, variant]);
+
   if (!message) {
     return null;
   }

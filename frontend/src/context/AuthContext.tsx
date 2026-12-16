@@ -32,6 +32,7 @@ import {
   getAuthToken,
   saveAuthToken,
 } from '../utils/tokenStorage';
+import { resolveLocalizedError } from '../utils/errorHelpers';
 import { useLanguage } from './LanguageContext';
 
 const TUTORIAL_COMPLETED_KEY = 'swarpay_tutorial_completed';
@@ -99,7 +100,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [isLoading, setIsLoading] = useState(true);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -273,9 +274,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           }
           return {
             success: false,
-            errorMessage: err.isNetworkError
-              ? t.common.serverUnreachableError
-              : err.message || t.auth.loginFailedError,
+            errorMessage: resolveLocalizedError(
+              err,
+              language,
+              t.auth.loginFailedError
+            ),
           };
         }
         return {
@@ -284,7 +287,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         };
       }
     },
-    [finalizeAuthenticatedSession, t]
+    [finalizeAuthenticatedSession, language, t]
   );
 
   const signInWithBiometric = useCallback(async (): Promise<AuthActionResult> => {
@@ -341,9 +344,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         return {
           success: false,
-          errorMessage: err.isNetworkError
-            ? t.common.serverUnreachableError
-            : err.message || t.biometrics.cancelledOrFailed,
+          errorMessage: resolveLocalizedError(
+            err,
+            language,
+            t.biometrics.cancelledOrFailed
+          ),
         };
       }
       return {
@@ -351,7 +356,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         errorMessage: t.biometrics.cancelledOrFailed,
       };
     }
-  }, [finalizeAuthenticatedSession, t]);
+  }, [finalizeAuthenticatedSession, language, t]);
 
   const enableBiometricLogin = useCallback(
     async (pin: string): Promise<AuthActionResult> => {
@@ -395,9 +400,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         if (isStructuredApiError(err)) {
           return {
             success: false,
-            errorMessage: err.isNetworkError
-              ? t.common.serverUnreachableError
-              : err.message || t.auth.loginFailedError,
+            errorMessage: resolveLocalizedError(
+              err,
+              language,
+              t.auth.loginFailedError
+            ),
           };
         }
         return {
@@ -406,7 +413,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         };
       }
     },
-    [profile?.phone, session?.phone, t]
+    [language, profile?.phone, session?.phone, t]
   );
 
   const disableBiometricLogin = useCallback(async (): Promise<AuthActionResult> => {
@@ -423,13 +430,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       );
       return { success: true };
     } catch (err) {
-      const apiErr = err as ApiError;
       return {
         success: false,
-        errorMessage: apiErr.message || t.common.unexpectedError,
+        errorMessage: resolveLocalizedError(
+          err,
+          language,
+          t.common.unexpectedError
+        ),
       };
     }
-  }, [session, t.common.unexpectedError]);
+  }, [language, session, t.common.unexpectedError]);
 
   const registerWithMobilePin = useCallback(
     async (payload: MobilePinRegisterPayload): Promise<AuthActionResult> => {
@@ -475,9 +485,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           }
           return {
             success: false,
-            errorMessage: err.isNetworkError
-              ? t.common.serverUnreachableError
-              : err.message || t.auth.registerFailedError,
+            errorMessage: resolveLocalizedError(
+              err,
+              language,
+              t.auth.registerFailedError
+            ),
           };
         }
         return {
@@ -486,7 +498,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         };
       }
     },
-    [t]
+    [language, t]
   );
 
   const signInWithLegacyBackend = useCallback(
@@ -514,9 +526,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         if (isStructuredApiError(err)) {
           return {
             success: false,
-            errorMessage: err.isNetworkError
-              ? t.common.serverUnreachableError
-              : err.message || t.auth.loginFailedError,
+            errorMessage: resolveLocalizedError(
+              err,
+              language,
+              t.auth.loginFailedError
+            ),
           };
         }
         return {
@@ -525,7 +539,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         };
       }
     },
-    [hasCompletedTutorial, t]
+    [hasCompletedTutorial, language, t]
   );
 
   const refreshProfile = useCallback(async () => {

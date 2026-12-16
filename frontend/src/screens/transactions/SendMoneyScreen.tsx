@@ -40,7 +40,8 @@ import {
   formatPhoneNumberForSpeech,
   formatUpiHandleForSpeech,
 } from '../../services/speech';
-import { ApiError, AppScreenProps, SendMoneyRequest } from '../../types';
+import { AppScreenProps, SendMoneyRequest } from '../../types';
+import { resolveLocalizedError } from '../../utils/errorHelpers';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import {
   buildTransferSuccessSpeech,
@@ -278,9 +279,19 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
           setVerifiedRecipientName(lookup.full_name || null);
         }
       } catch (err) {
-        const apiErr = err as ApiError;
-        if (apiErr.status === 404) {
-          setError(apiErr.message || t.sendMoney.unverifiedRecipientError);
+        if (
+          err &&
+          typeof err === 'object' &&
+          'status' in err &&
+          (err as { status?: number | null }).status === 404
+        ) {
+          setError(
+            resolveLocalizedError(
+              err,
+              language,
+              t.sendMoney.unverifiedRecipientError
+            )
+          );
           return;
         }
       }
@@ -403,8 +414,9 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       const response = await transactionService.sendMoney(payload);
       handlePaymentSuccessResponse(response);
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || t.sendMoney.transferFailedError);
+      setError(
+        resolveLocalizedError(err, language, t.sendMoney.transferFailedError)
+      );
     } finally {
       setSubmitting(false);
     }
@@ -447,8 +459,13 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
           return;
         }
       } catch (err) {
-        const pinApiErr = err as ApiError;
-        setError(pinApiErr.message || t.sendMoney.pinVerificationPendingError);
+        setError(
+          resolveLocalizedError(
+            err,
+            language,
+            t.sendMoney.pinVerificationPendingError
+          )
+        );
         return;
       }
 
@@ -475,8 +492,9 @@ export const SendMoneyScreen: React.FC<AppScreenProps<'SendMoney'>> = ({
       const response = await transactionService.sendMoney(payload);
       handlePaymentSuccessResponse(response);
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || t.sendMoney.transferFailedError);
+      setError(
+        resolveLocalizedError(err, language, t.sendMoney.transferFailedError)
+      );
     } finally {
       setSubmitting(false);
     }

@@ -19,7 +19,8 @@ import {
   formatPhoneNumberForSpeech,
   formatUpiHandleForSpeech,
 } from '../../services/speech';
-import { ApiError, AppScreenProps, TransactionItem } from '../../types';
+import { AppScreenProps, TransactionItem } from '../../types';
+import { resolveLocalizedError } from '../../utils/errorHelpers';
 import { COLORS, RADII, SPACING, TYPOGRAPHY } from '../../utils/theme';
 import { formatCurrencyINR, formatDateTime } from '../../utils/validation';
 
@@ -48,12 +49,11 @@ export const TransactionHistoryScreen: React.FC<
       const response = await transactionService.getHistory(0, 20, targetAccountId);
       setItems(response.transactions);
     } catch (err) {
-      const apiErr = err as ApiError;
-      setError(apiErr.message || t.history.loadFailedError);
+      setError(resolveLocalizedError(err, language, t.history.loadFailedError));
     } finally {
       setLoading(false);
     }
-  }, [activeAccount, backendSyncPending, t.history.loadFailedError]);
+  }, [activeAccount, backendSyncPending, language, t.history.loadFailedError]);
 
   useFocusEffect(
     useCallback(() => {

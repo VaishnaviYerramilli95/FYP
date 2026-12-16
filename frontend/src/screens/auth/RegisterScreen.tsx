@@ -38,7 +38,7 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
 }) => {
   const { registerWithMobilePin, activateRegisteredSession } = useAuth();
   const { refreshAccounts } = useBankAccounts();
-  const { language, t, speak } = useLanguage();
+  const { language, t, speak, announceError } = useLanguage();
 
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
@@ -128,7 +128,7 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
     setUpiError(nextUpiError);
     setFormError(null);
 
-    if (
+    const firstValidationError =
       nextNameError ||
       nextMobileError ||
       nextPinError ||
@@ -136,8 +136,9 @@ export const RegisterScreen: React.FC<AuthScreenProps<'Register'>> = ({
       nextBankError ||
       nextHolderError ||
       nextSimAccError ||
-      nextUpiError
-    ) {
+      nextUpiError;
+    if (firstValidationError) {
+      void announceError(firstValidationError, undefined, { force: true });
       return;
     }
 

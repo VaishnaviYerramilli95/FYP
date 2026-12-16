@@ -488,6 +488,25 @@ export interface TranslationDictionary {
     disableSuccess: string;
     fallbackToPinHint: string;
   };
+  errors: {
+    invalidCredentials: string;
+    invalidPin: string;
+    mobileAlreadyRegistered: string;
+    upiAlreadyLinked: string;
+    insufficientBalance: string;
+    sameAccountTransfer: string;
+    recipientNotFound: string;
+    biometricFailed: string;
+    biometricNotEnabled: string;
+    networkError: string;
+    requestTimeout: string;
+    sessionExpired: string;
+    businessAccountRequired: string;
+    accountNotFound: string;
+    duplicateTransferRef: string;
+    serverError: string;
+    genericRequestFailed: string;
+  };
   navigation: {
     login: string;
     register: string;
@@ -1169,6 +1188,33 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       disableSuccess: 'Biometric authentication has been disabled.',
       fallbackToPinHint: 'Use UPI PIN below if biometrics fail or are unavailable.',
     },
+    errors: {
+      invalidCredentials: 'Incorrect mobile number or PIN. Please try again.',
+      invalidPin: 'Incorrect PIN. Please try again.',
+      mobileAlreadyRegistered:
+        'This mobile number is already registered. Please log in.',
+      upiAlreadyLinked: 'This UPI ID is already linked to another account.',
+      insufficientBalance: 'Your balance is insufficient.',
+      sameAccountTransfer: 'You cannot transfer money to the same account.',
+      recipientNotFound:
+        'We could not verify this recipient. Please check the details and try again.',
+      biometricFailed:
+        'Biometric verification failed. Please use your PIN instead.',
+      biometricNotEnabled:
+        'Biometric authentication is not enabled for this account.',
+      networkError: 'Please check your internet connection.',
+      requestTimeout: 'The request timed out. Please try again.',
+      sessionExpired: 'Your session has expired. Please sign in again.',
+      businessAccountRequired:
+        'Business Summary is available only for Current Accounts.',
+      accountNotFound:
+        'Selected account was not found. Please check Manage Accounts.',
+      duplicateTransferRef:
+        'This payment reference was already used for another transfer.',
+      serverError:
+        'Service is temporarily unavailable. Please try again later.',
+      genericRequestFailed: 'Unable to complete the request. Please try again.',
+    },
     navigation: {
       login: 'Login',
       register: 'Register',
@@ -1844,6 +1890,37 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       enrollSuccess: 'ఈ పరికరంలో బయోమెట్రిక్ నిర్ధారణ ఆన్ చేయబడింది.',
       disableSuccess: 'బయోమెట్రిక్ నిర్ధారణ ఆఫ్ చేయబడింది.',
       fallbackToPinHint: 'బయోమెట్రిక్స్ పనిచేయకపోతే క్రింద UPI పిన్ ఉపయోగించండి.',
+    },
+    errors: {
+      invalidCredentials:
+        'మొబైల్ నంబర్ లేదా పిన్ తప్పుగా ఉంది. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      invalidPin: 'పిన్ తప్పుగా ఉంది. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      mobileAlreadyRegistered:
+        'ఈ మొబైల్ నంబర్ ఇప్పటికే నమోదై ఉంది. దయచేసి లాగిన్ అవ్వండి.',
+      upiAlreadyLinked: 'ఈ UPI ID ఇప్పటికే మరొక ఖాతాతో జతచేయబడింది.',
+      insufficientBalance: 'మీ ఖాతాలో తగినంత బ్యాలెన్స్ లేదు.',
+      sameAccountTransfer: 'అదే ఖాతాకు డబ్బు బదిలీ చేయలేరు.',
+      recipientNotFound:
+        'ఈ స్వీకర్తను నిర్ధారించలేకపోయాము. దయచేసి వివరాలు సరిచూసి మళ్ళీ ప్రయత్నించండి.',
+      biometricFailed:
+        'బయోమెట్రిక్ నిర్ధారణ విఫలమైంది. దయచేసి పిన్ ఉపయోగించండి.',
+      biometricNotEnabled:
+        'ఈ ఖాతాకు బయోమెట్రిక్ నిర్ధారణ ఆన్ చేయబడలేదు.',
+      networkError: 'దయచేసి మీ ఇంటర్నెట్ కనెక్షన్ తనిఖీ చేయండి.',
+      requestTimeout:
+        'అభ్యర్థన సమయం ముగిసింది. దయచేసి మళ్ళీ ప్రయత్నించండి.',
+      sessionExpired:
+        'మీ సెషన్ గడువు ముగిసింది. దయచేసి మళ్ళీ లాగిన్ అవ్వండి.',
+      businessAccountRequired:
+        'వ్యాపార సారాంశం కరెంట్ ఖాతాకు మాత్రమే అందుబాటులో ఉంటుంది.',
+      accountNotFound:
+        'ఎంచుకున్న ఖాతా కనుగొనబడలేదు. దయచేసి ఖాతాల నిర్వహణలో సరిచూడండి.',
+      duplicateTransferRef:
+        'ఈ చెల్లింపు రిఫరెన్స్ ఇప్పటికే వేరే బదిలీలో ఉపయోగించబడింది.',
+      serverError:
+        'సేవ తాత్కాలికంగా అందుబాటులో లేదు. దయచేసి కొద్దిసేపటి తర్వాత ప్రయత్నించండి.',
+      genericRequestFailed:
+        'అభ్యర్థనను పూర్తి చేయలేకపోయాము. దయచేసి మళ్ళీ ప్రయత్నించండి.',
     },
     navigation: {
       login: 'లాగిన్',

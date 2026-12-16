@@ -19,7 +19,11 @@ export interface TtsAvailability {
   voiceName?: string;
 }
 
+export type SpeechSource = 'guidance' | 'error' | 'normal';
+
 let activeSpeechGeneration = 0;
+let activeSpeechSource: SpeechSource = 'normal';
+let isSpeechActive = false;
 
 function getLocaleCode(language: AppLanguage): string {
   return language === 'te' ? 'te-IN' : 'en-IN';
@@ -93,6 +97,8 @@ export async function checkTtsAvailability(
 
 export async function stopSpeech(): Promise<void> {
   activeSpeechGeneration += 1;
+  activeSpeechSource = 'normal';
+  isSpeechActive = false;
   try {
     await Speech.stop();
   } catch {
@@ -114,6 +120,8 @@ export async function speakText(
   text: string,
   language: AppLanguage,
   options?: {
+    source?: SpeechSource;
+    interruptGuidance?: boolean;
     onStart?: () => void;
     onDone?: () => void;
     onError?: () => void;
@@ -128,8 +136,23 @@ export async function speakText(
     };
   }
 
+  const nextSource: SpeechSource = options?.source ?? 'normal';
+  if (
+    nextSource === 'error' &&
+    activeSpeechSource === 'guidance' &&
+    isSpeechActive &&
+    !options?.interruptGuidance
+  ) {
+    return {
+      available: true,
+      hasMatchingVoice: true,
+      voicesEnumerated: false,
+    };
+  }
+
   await stopSpeech();
   const generation = activeSpeechGeneration;
+  activeSpeechSource = nextSource;
 
   const locale = getLocaleCode(language);
   const availability = await checkTtsAvailability(language);
@@ -144,6 +167,8 @@ export async function speakText(
     availability.voicesEnumerated &&
     !availability.hasMatchingVoice
   ) {
+    activeSpeechSource = 'normal';
+    isSpeechActive = false;
     options?.onDone?.();
     return {
       ...availability,
@@ -167,9 +192,27 @@ export async function speakText(
       if (preferred) {
         utterance.voice = preferred;
       }
-      utterance.onstart = () => options?.onStart?.();
-      utterance.onend = () => options?.onDone?.();
-      utterance.onerror = () => options?.onError?.();
+      utterance.onstart = () => {
+        if (generation === activeSpeechGeneration) {
+          isSpeechActive = true;
+        }
+        options?.onStart?.();
+      };
+      utterance.onend = () => {
+        if (generation === activeSpeechGeneration) {
+          isSpeechActive = false;
+          activeSpeechSource = 'normal';
+        }
+        options?.onDone?.();
+      };
+      utterance.onerror = () => {
+        if (generation === activeSpeechGeneration) {
+          isSpeechActive = false;
+          activeSpeechSource = 'normal';
+        }
+        options?.onError?.();
+      };
+      isSpeechActive = true;
       options?.onStart?.();
       window.speechSynthesis.speak(utterance);
       return availability;
@@ -178,17 +221,38 @@ export async function speakText(
   }
 
   try {
+    isSpeechActive = true;
     options?.onStart?.();
     Speech.speak(cleanText, {
       language: locale,
       voice: availability.voiceIdentifier,
       rate: 0.9,
-      onDone: () => options?.onDone?.(),
-      onStopped: () => options?.onDone?.(),
-      onError: () => options?.onError?.(),
+      onDone: () => {
+        if (generation === activeSpeechGeneration) {
+          isSpeechActive = false;
+          activeSpeechSource = 'normal';
+        }
+        options?.onDone?.();
+      },
+      onStopped: () => {
+        if (generation === activeSpeechGeneration) {
+          isSpeechActive = false;
+          activeSpeechSource = 'normal';
+        }
+        options?.onDone?.();
+      },
+      onError: () => {
+        if (generation === activeSpeechGeneration) {
+          isSpeechActive = false;
+          activeSpeechSource = 'normal';
+        }
+        options?.onError?.();
+      },
     });
     return availability;
   } catch {
+    isSpeechActive = false;
+    activeSpeechSource = 'normal';
     options?.onError?.();
     return {
       available: false,
