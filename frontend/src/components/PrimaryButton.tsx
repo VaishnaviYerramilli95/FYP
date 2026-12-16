@@ -117,5 +117,6 @@ const styles = StyleSheet.create({
   label: {
     ...TYPOGRAPHY.button,
     textAlign: 'center',
+    flexShrink: 1,
   },
 });

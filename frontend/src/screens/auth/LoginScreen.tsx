@@ -260,16 +260,17 @@ export const LoginScreen: React.FC<AuthScreenProps<'Login'>> = ({
 const styles = StyleSheet.create({
   brandHeader: {
     alignItems: 'center',
+    paddingTop: SPACING.sm,
     marginBottom: SPACING.md,
   },
   logoCircle: {
-    width: 68,
-    height: 68,
-    borderRadius: RADII.full,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: SPACING.xs,
+    marginBottom: SPACING.sm,
   },
   brandTitle: {
     ...TYPOGRAPHY.title,

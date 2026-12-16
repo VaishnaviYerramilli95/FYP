@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   NativeSyntheticEvent,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -126,9 +127,10 @@ export const InputField: React.FC<InputFieldProps> = ({
         ) : null}
 
         <TextInput
-          style={[styles.input, style]}
+          style={[styles.input, rest.multiline ? styles.multilineInput : null, style]}
           placeholderTextColor={COLORS.muted}
           secureTextEntry={isSecret ? hidden : false}
+          textAlignVertical={rest.multiline ? 'top' : 'center'}
           accessibilityLabel={label}
           value={value}
           onBlur={handleBlur}
@@ -213,12 +215,13 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 56,
+    minHeight: 60,
     backgroundColor: COLORS.surface,
     borderWidth: 1.5,
     borderColor: COLORS.border,
     borderRadius: RADII.md,
     paddingHorizontal: SPACING.md,
+    paddingVertical: 4,
   },
   inputWrapperError: {
     borderColor: COLORS.error,
@@ -228,20 +231,28 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 17,
+    minHeight: 48,
     color: COLORS.textPrimary,
-    paddingVertical: SPACING.sm,
+    paddingVertical: Platform.OS === 'android' ? 10 : SPACING.sm,
+    includeFontPadding: false,
+  },
+  multilineInput: {
+    lineHeight: 24,
+    paddingTop: SPACING.sm,
   },
   micButton: {
     paddingLeft: SPACING.sm,
     paddingVertical: SPACING.xs,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   toggleButton: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingLeft: SPACING.sm,
     paddingVertical: SPACING.xs,
+    minHeight: 44,
   },
   toggleText: {
     fontSize: 14,

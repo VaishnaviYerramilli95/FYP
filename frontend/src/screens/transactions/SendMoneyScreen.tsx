@@ -1017,6 +1017,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
   },
   authToggleBtnActive: {
     backgroundColor: COLORS.primary,
@@ -1028,6 +1029,8 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.caption,
     color: COLORS.primary,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   authToggleTextActive: {
     color: COLORS.textOnPrimary,

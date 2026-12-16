@@ -115,7 +115,7 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
     }
 
     const bioRes = await authenticateWithBiometrics(
-      t.biometrics.loginPrompt,
+      t.biometrics.balancePrompt,
       t.common.cancel
     );
     if (!bioRes.success) {
@@ -305,6 +305,8 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
                 setError(null);
               }}
               accessibilityRole="button"
+              accessibilityLabel={t.biometrics.checkWithPinBtn}
+              accessibilityState={{ selected: authMethod === 'pin' }}
               style={[
                 styles.authToggleBtn,
                 authMethod === 'pin' ? styles.authToggleBtnActive : null,
@@ -321,7 +323,7 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
                   authMethod === 'pin' ? styles.authToggleTextActive : null,
                 ]}
               >
-                {t.biometrics.payWithPinBtn}
+                {t.biometrics.checkWithPinBtn}
               </Text>
             </TouchableOpacity>
 
@@ -335,6 +337,11 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
                 setError(null);
               }}
               accessibilityRole="button"
+              accessibilityLabel={t.biometrics.checkWithBiometricsBtn}
+              accessibilityState={{
+                selected: authMethod === 'biometric',
+                disabled: !biometricAvailable,
+              }}
               style={[
                 styles.authToggleBtn,
                 authMethod === 'biometric' ? styles.authToggleBtnActive : null,
@@ -358,14 +365,14 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
                     : null,
                 ]}
               >
-                {t.biometrics.payWithBiometricsBtn}
+                {t.biometrics.checkWithBiometricsBtn}
               </Text>
             </TouchableOpacity>
           </View>
 
           {authMethod === 'pin' ? (
             <InputField
-              label={t.auth.pinLabel}
+              label={t.balance.pinInputLabel}
               placeholder={t.auth.pinPlaceholder}
               value={pin}
               onChangeText={(text) => {
@@ -413,7 +420,7 @@ export const BalanceScreen: React.FC<AppScreenProps<'Balance'>> = ({
             <PrimaryButton
               title={
                 authMethod === 'biometric'
-                  ? t.biometrics.payWithBiometricsBtn
+                  ? t.biometrics.checkWithBiometricsBtn
                   : error || statusMessage
                     ? t.common.retry
                     : t.balance.revealButton
@@ -566,6 +573,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: SPACING.sm,
+    paddingVertical: SPACING.xs,
   },
   authToggleBtnActive: {
     backgroundColor: COLORS.primary,
@@ -577,6 +585,8 @@ const styles = StyleSheet.create({
     ...TYPOGRAPHY.caption,
     color: COLORS.primary,
     fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
   },
   authToggleTextActive: {
     color: COLORS.textOnPrimary,

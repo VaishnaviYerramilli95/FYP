@@ -195,6 +195,7 @@ export interface TranslationDictionary {
     accountBalanceLabel: string;
     hiddenValue: string;
     unavailableValue: string;
+    pinInputLabel: string;
     enterPinPrompt: string;
     revealButton: string;
     hideButton: string;
@@ -473,11 +474,14 @@ export interface TranslationDictionary {
     loginButton: string;
     loginPrompt: string;
     enrollPrompt: string;
+    balancePrompt: string;
     payPrompt: string;
     enterPinToEnable: string;
     authMethodLabel: string;
     payWithBiometricsBtn: string;
     payWithPinBtn: string;
+    checkWithBiometricsBtn: string;
+    checkWithPinBtn: string;
     cancelledOrFailed: string;
     notEnrolledHint: string;
     enrollSuccess: string;
@@ -561,7 +565,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       pinLabel: 'App PIN',
       pinPlaceholder: 'Enter 4 or 6 digit PIN',
       loginButton: 'Login',
-      verifyingLogin: 'Verifying with SwarPay server...',
+      verifyingLogin: 'Signing in...',
       loginSuccessTitle: 'Login Successful',
       loginSuccessMessage: 'You are now signed in to SwarPay.',
       loginSuccessSpeech: 'Login successful. Welcome back to SwarPay.',
@@ -578,7 +582,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       confirmPinPlaceholder: 'Re-enter your PIN',
       initialAccountSectionTitle: 'Initial Bank Account',
       initialAccountSectionHint:
-        'Bank accounts are separate from your profile. Account type belongs to each account. Do not enter real bank numbers.',
+        'Enter your account details and choose Savings or Current Account. Do not enter real bank numbers.',
       accountNameLabel: 'Account Display Name',
       accountNamePlaceholder: 'e.g. My Savings or Kirana Shop',
       accountTypeLabel: 'Account Type',
@@ -638,7 +642,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         {
           title: 'Welcome to SwarPay',
           description:
-            'SwarPay is a simulated voice-first digital payment app designed to help you pay easily in Telugu or English.',
+            'SwarPay is a voice-first digital payment app designed to help you pay easily in Telugu or English.',
           voiceText:
             'Step 1. Welcome to SwarPay. SwarPay is a simple voice-guided payment app in Telugu and English.',
           highlightTip: 'Large buttons and voice instructions are available on every screen.',
@@ -776,8 +780,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       accountBalanceLabel: 'Account Balance',
       hiddenValue: '₹ ••••••',
       unavailableValue: 'Unavailable',
-      enterPinPrompt: 'Enter your 4 or 6 digit PIN to verify and view balance',
-      revealButton: 'Verify PIN & Reveal Balance',
+      pinInputLabel: 'UPI PIN',
+      enterPinPrompt: 'Verify with your UPI PIN or biometrics to view balance',
+      revealButton: 'Verify UPI PIN & Reveal Balance',
       hideButton: 'Hide Balance',
       speakBalanceButton: 'Speak Balance Aloud',
       balanceSpeechPrefix: 'Available balance for',
@@ -792,7 +797,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     sendMoney: {
       screenTitle: 'Send Money',
       simulatedUpiBanner:
-        'Academic Demonstration: No real bank money is transferred.',
+        'Practice payment only — no real bank transfer occurs.',
       backendLimitNote:
         'Send money using Contacts, Mobile Number, or UPI ID.',
       recipientMethodLabel: 'Choose Recipient Method',
@@ -835,10 +840,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       transferFailedError: 'Unable to complete the payment right now. Please try again.',
       recipientVerifiedPrefix: 'Verified SwarPay recipient',
       externalUpiBadge: 'External UPI Recipient (Outside SwarPay)',
-      externalUpiNotice:
-        'This UPI ID belongs to an external UPI app and is not registered in SwarPay. Live external bank or NPCI transfers cannot be completed in this academic prototype.',
-      externalUpiBlockedSubmit:
-        'External UPI transfers cannot be completed in this academic prototype. Please use a SwarPay-registered recipient.',
+      externalUpiNotice: 'External UPI recipient outside SwarPay.',
+      externalUpiBlockedSubmit: 'Unable to complete this transfer right now.',
       alreadyProcessedNotice:
         'This transaction was already processed earlier. No duplicate transfer was made.',
       unverifiedRecipientError:
@@ -891,8 +894,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       netBalance: 'Net Activity',
       transactionCount: 'Transactions Today',
       txnsSuffix: 'txns',
-      allTimeFootnote:
-        'Note: Current backend returned all-time figures without a today-only summary_date. They are labelled accurately as all-time totals.',
+      allTimeFootnote: 'Showing overall totals for this account.',
       refreshButton: 'Refresh Summary',
       readSummaryAloud: 'Speak Business Summary',
       askVoiceButton: 'Ask Business Question by Voice',
@@ -1138,7 +1140,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       aboutProjectValue:
         'Voice-First UPI Assistant for Illiterate and Low-Literacy Users',
       aboutDisclosure:
-        'Academic prototype environment. Accounts and balances are academic server records and are not connected to live NPCI or commercial banking systems.',
+        'Accounts and balances are managed in the SwarPay practice environment.',
     },
     biometrics: {
       sectionTitle: 'Biometric Authentication',
@@ -1151,11 +1153,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loginButton: 'Login with Fingerprint / Face ID',
       loginPrompt: 'Verify your fingerprint or face to sign in to SwarPay',
       enrollPrompt: 'Confirm your fingerprint or face to link biometrics',
+      balancePrompt: 'Verify your fingerprint or face to view your balance',
       payPrompt: 'Confirm fingerprint or face to authorize payment',
       enterPinToEnable: 'Enter your 4 or 6 digit PIN to enable biometric login',
       authMethodLabel: 'Choose Authorization Method',
       payWithBiometricsBtn: 'Pay using Biometrics',
       payWithPinBtn: 'Pay using UPI PIN',
+      checkWithBiometricsBtn: 'Check using Biometrics',
+      checkWithPinBtn: 'Check using UPI PIN',
       cancelledOrFailed:
         'Biometric verification was cancelled or failed. You can use your PIN instead.',
       notEnrolledHint:
@@ -1239,7 +1244,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       pinLabel: 'యాప్ పిన్',
       pinPlaceholder: '4 లేదా 6 అంకెల పిన్ నమోదు చేయండి',
       loginButton: 'లాగిన్',
-      verifyingLogin: 'స్వర్‌పే సర్వర్‌తో తనిఖీ చేస్తోంది...',
+      verifyingLogin: 'లాగిన్ అవుతోంది...',
       loginSuccessTitle: 'లాగిన్ విజయవంతమైంది',
       loginSuccessMessage: 'మీరు స్వర్‌పేలోకి లాగిన్ అయ్యారు.',
       loginSuccessSpeech: 'లాగిన్ విజయవంతమైంది. స్వర్‌పేకు తిరిగి స్వాగతం.',
@@ -1256,7 +1261,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       confirmPinPlaceholder: 'పిన్ మళ్ళీ నమోదు చేయండి',
       initialAccountSectionTitle: 'మొదటి బ్యాంకు ఖాతా వివరాలు',
       initialAccountSectionHint:
-        'బ్యాంకు ఖాతాలు మీ ప్రొఫైల్ నుండి వేరుగా ఉంటాయి. ఖాతా రకం ప్రతి బ్యాంకు ఖాతాకు ఉంటుంది. నిజమైన బ్యాంకు నంబర్లు ఇవ్వకండి.',
+        'మీ ఖాతా వివరాలు నమోదు చేసి పొదుపు లేదా కరెంట్ ఖాతా ఎంచుకోండి. నిజమైన బ్యాంకు నంబర్లు ఇవ్వకండి.',
       accountNameLabel: 'ఖాతా పేరు',
       accountNamePlaceholder: 'ఉదా: నా పొదుపు ఖాతా లేదా కిరాణా షాప్',
       accountTypeLabel: 'ఖాతా రకం',
@@ -1316,7 +1321,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
         {
           title: 'స్వర్‌పేకు స్వాగతం',
           description:
-            'స్వర్‌పే అనేది తెలుగు మరియు ఇంగ్లీష్ వాయిస్ సహాయంతో సులభంగా చెల్లింపులు చేయడానికి రూపొందించిన డెమో యాప్.',
+            'స్వర్‌పే అనేది తెలుగు మరియు ఇంగ్లీష్ వాయిస్ సహాయంతో సులభంగా చెల్లింపులు చేయడానికి రూపొందించిన యాప్.',
           voiceText:
             'మొదటి దశ. స్వర్‌పేకు స్వాగతం. తెలుగు మరియు ఇంగ్లీష్ వాయిస్ సహాయంతో మీరు సులభంగా చెల్లింపులు చేయవచ్చు.',
           highlightTip: 'ప్రతి స్క్రీన్‌లో పెద్ద బటన్లు మరియు వాయిస్ సూచనలు ఉంటాయి.',
@@ -1454,8 +1459,9 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       accountBalanceLabel: 'ఖాతా బ్యాలెన్స్',
       hiddenValue: '₹ ••••••',
       unavailableValue: 'అందుబాటులో లేదు',
-      enterPinPrompt: 'బ్యాలెన్స్ చూడటానికి మీ 4 లేదా 6 అంకెల పిన్ నమోదు చేయండి',
-      revealButton: 'పిన్ నిర్ధారించి బ్యాలెన్స్ చూడండి',
+      pinInputLabel: 'UPI పిన్',
+      enterPinPrompt: 'బ్యాలెన్స్ చూడటానికి మీ UPI పిన్ లేదా బయోమెట్రిక్స్‌తో నిర్ధారించండి',
+      revealButton: 'UPI పిన్ నిర్ధారించి బ్యాలెన్స్ చూడండి',
       hideButton: 'బ్యాలెన్స్ దాచండి',
       speakBalanceButton: 'బ్యాలెన్స్ వాయిస్‌లో వినండి',
       balanceSpeechPrefix: 'ఎంచుకున్న ఖాతా బ్యాలెన్స్',
@@ -1470,7 +1476,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
     sendMoney: {
       screenTitle: 'డబ్బు పంపండి',
       simulatedUpiBanner:
-        'విద్యాపరమైన ప్రోటోటైప్ — నిజమైన బ్యాంకు డబ్బు బదిలీ చేయబడదు.',
+        'అభ్యాస చెల్లింపు మాత్రమే — నిజమైన బ్యాంకు బదిలీ జరగదు.',
       backendLimitNote:
         'కాంటాక్ట్స్, మొబైల్ నంబర్ లేదా UPI ID ద్వారా డబ్బు పంపండి.',
       recipientMethodLabel: 'స్వీకర్త విధానాన్ని ఎంచుకోండి',
@@ -1513,10 +1519,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       transferFailedError: 'ప్రస్తుతం చెల్లింపు పూర్తి కాలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.',
       recipientVerifiedPrefix: 'ధృవీకరించిన స్వర్‌పే స్వీకర్త',
       externalUpiBadge: 'బయటి UPI స్వీకర్త (స్వర్‌పే బయట)',
-      externalUpiNotice:
-        'ఈ UPI ID స్వర్‌పేలో నమోదై లేదు (బయటి UPI యాప్). ఈ విద్యాపరమైన ప్రోటోటైప్‌లో బయటి బ్యాంక్/NPCI బదిలీలు పూర్తి చేయబడవు.',
-      externalUpiBlockedSubmit:
-        'బయటి UPI బదిలీలు ఈ విద్యాపరమైన ప్రోటోటైప్‌లో పూర్తి చేయబడవు. దయచేసి స్వర్‌పేలో నమోదైన స్వీకర్తను ఎంచుకోండి.',
+      externalUpiNotice: 'స్వర్‌పే బయట ఉన్న UPI స్వీకర్త.',
+      externalUpiBlockedSubmit: 'ప్రస్తుతం ఈ బదిలీ పూర్తి కాలేదు.',
       alreadyProcessedNotice:
         'ఈ చెల్లింపు ఇప్పటికే పూర్తయింది. మళ్ళీ డబ్బు కట్ కాలేదు.',
       unverifiedRecipientError:
@@ -1568,8 +1572,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       netBalance: 'నికర లావాదేవీలు',
       transactionCount: 'ఈరోజు లావాదేవీలు',
       txnsSuffix: 'లావాదేవీలు',
-      allTimeFootnote:
-        'గమనిక: బ్యాకెండ్ నేటి తేదీ ఫిల్టర్ లేని మొత్తం కాలం లెక్కలను పంపింది. అందుకే ఇవి మొత్తం లెక్కలుగా చూపబడ్డాయి.',
+      allTimeFootnote: 'ఈ ఖాతా మొత్తం లావాదేవీల లెక్కలు చూపబడుతున్నాయి.',
       refreshButton: 'మళ్ళీ లోడ్ చేయండి',
       readSummaryAloud: 'వ్యాపార సారాంశం వినండి',
       askVoiceButton: 'వాయిస్‌తో వ్యాపార ప్రశ్న అడగండి',
@@ -1813,7 +1816,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       aboutProjectValue:
         'Voice-First UPI Assistant for Illiterate and Low-Literacy Users',
       aboutDisclosure:
-        'ఇది విద్యాపరమైన ప్రోటోటైప్ అప్లికేషన్ మాత్రమే. ఖాతాలు మరియు చెల్లింపులు నిజమైన బ్యాంకులు లేదా NPCIతో అనుసంధానం చేయబడవు.',
+        'ఖాతాలు మరియు బ్యాలెన్స్ వివరాలు స్వర్‌పే అభ్యాస వాతావరణంలో నిర్వహించబడతాయి.',
     },
     biometrics: {
       sectionTitle: 'బయోమెట్రిక్ నిర్ధారణ',
@@ -1826,11 +1829,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationDictionary> = {
       loginButton: 'వేలిముద్ర / ఫేస్‌తో లాగిన్ అవ్వండి',
       loginPrompt: 'స్వర్‌పేలోకి లాగిన్ అవ్వడానికి మీ వేలిముద్ర లేదా ముఖాన్ని చూపించండి',
       enrollPrompt: 'బయోమెట్రిక్ జతచేయడానికి వేలిముద్ర లేదా ముఖాన్ని నిర్ధారించండి',
+      balancePrompt: 'మీ బ్యాలెన్స్ చూడటానికి వేలిముద్ర లేదా ముఖాన్ని నిర్ధారించండి',
       payPrompt: 'చెల్లింపును నిర్ధారించడానికి వేలిముద్ర లేదా ముఖాన్ని చూపించండి',
       enterPinToEnable: 'బయోమెట్రిక్ ఆన్ చేయడానికి మీ 4 లేదా 6 అంకెల పిన్ నమోదు చేయండి',
       authMethodLabel: 'నిర్ధారణ విధానాన్ని ఎంచుకోండి',
       payWithBiometricsBtn: 'బయోమెట్రిక్స్‌తో చెల్లించండి',
       payWithPinBtn: 'UPI పిన్‌తో చెల్లించండి',
+      checkWithBiometricsBtn: 'బయోమెట్రిక్స్‌తో చూడండి',
+      checkWithPinBtn: 'UPI పిన్‌తో చూడండి',
       cancelledOrFailed:
         'బయోమెట్రిక్ నిర్ధారణ రద్దు అయింది లేదా విఫలమైంది. దయచేసి UPI పిన్ వాడండి.',
       notEnrolledHint:
